@@ -1,11 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import {
-  Body,
   Button,
   Card,
+  color,
   Columns,
+  font,
+  LinkList,
+  LinkRow,
   Page,
   Row,
   Section,
@@ -13,41 +16,39 @@ import {
   space,
   StatusBadge,
 } from '@sannidhi/ui';
-import { AlertList } from '@/components/alert-list';
-import { CallList } from '@/components/call-list';
-import { Observations } from '@/components/observations';
-import { PlanEditor } from '@/components/plan-editor';
+import { useMemberCrumbs } from '@/components/member-frame';
 import { QueryView } from '@/components/query-view';
 import { MoodTimeline, SpeechPace } from '@/components/timeline';
 import { useT } from '@/i18n';
 import { useFormat } from '@/lib/format';
-import { useMember, useMemberCalls } from '@/lib/queries';
-import { homeFor, useSession } from '@/lib/session';
+import { useAlerts, useMember, useMemberCalls } from '@/lib/queries';
+import { useSession } from '@/lib/session';
 
-/** One member, shown according to what the viewer is allowed to see. */
-export default function MemberScreen() {
+/**
+ * A member at a glance: how they are and why, the mood trend, and rows that open the
+ * details (calls, plan, notes, alerts, circle) on their own pages.
+ */
+export default function MemberOverview() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useT();
   const { relativeDay } = useFormat();
   const { user } = useSession();
   const member = useMember(id);
-  const level = t.member.level as Record<string, string>;
-  const rootCrumb = {
-    label: user?.role === 'care_circle' ? t.nav.people : t.nav.members,
-    onPress: () => user && router.navigate(homeFor(user.role)),
-  };
   const calls = useMemberCalls(id);
+  const alerts = useAlerts();
+  const crumbs = useMemberCrumbs();
+  const open = (section: string) => router.push(`/member/${id}/${section}` as never);
 
   return (
     <QueryView query={member}>
       {(m) => {
         const p = m.permissions;
-        const subtitle = [m.age, m.city, m.condition].filter(Boolean).join(' · ');
+        const newAlerts = (alerts.data ?? []).filter((a) => a.member_id === m.id && !a.acknowledged).length;
         return (
           <Page
-            crumbs={[rootCrumb, { label: m.name }]}
+            crumbs={crumbs(m)}
             title={m.name}
-            subtitle={subtitle}
+            subtitle={[m.age, m.city, m.condition].filter(Boolean).join(' · ')}
             actions={
               user?.role === 'care_lead' ? (
                 <Button
@@ -58,74 +59,77 @@ export default function MemberScreen() {
                 />
               ) : null
             }>
-            <View style={{ gap: space.sm }}>
-              <Row>
+            <Card style={styles.status}>
+              <Row style={{ justifyContent: 'space-between' }}>
                 <StatusBadge value={m.status} size="lg" />
                 {m.next_call ? <Small>{t.member.nextCall(relativeDay(m.next_call))}</Small> : null}
               </Row>
-              {m.status_reasons.map((r) => (
-                <Body key={r}>• {r}</Body>
-              ))}
-            </View>
+              {m.status_reasons.length ? (
+                <View style={{ gap: space.xs }}>
+                  {m.status_reasons.map((r) => (
+                    <Text key={r} style={styles.reason}>
+                      • {r}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
+            </Card>
 
             <Columns
               main={
-                <>
-                  {p.see_scores && calls.data ? (
-                    <Section title={t.member.last30}>
-                      <Card>
-                        <MoodTimeline calls={calls.data} />
-                        {p.see_speech_markers ? <SpeechPace calls={calls.data} /> : null}
-                      </Card>
-                    </Section>
-                  ) : null}
-
-                  {p.see_summaries || p.see_status ? (
-                    <Section title={t.member.recentCalls}>
-                      <QueryView query={calls} loadingLabel={t.member.loadingCalls}>
-                        {(list) => <CallList calls={list} />}
-                      </QueryView>
-                    </Section>
-                  ) : null}
-
-                  {p.edit_plan || m.plan ? (
-                    <Section title={t.member.carePlan}>
-                      <PlanEditor memberId={m.id} plan={m.plan} canEdit={!!p.edit_plan} />
-                    </Section>
-                  ) : null}
-                </>
+                p.see_scores && calls.data ? (
+                  <Section title={t.member.last30}>
+                    <Card>
+                      <MoodTimeline calls={calls.data} />
+                      {p.see_speech_markers ? <SpeechPace calls={calls.data} /> : null}
+                    </Card>
+                  </Section>
+                ) : null
               }
               side={
-                <>
-                  {p.see_alerts ? (
-                    <Section title={t.member.alerts}>
-                      <AlertList memberId={m.id} emptyText={t.alerts.noneForMember} />
-                    </Section>
-                  ) : null}
-
-                  <Section title={t.member.notes}>
-                    <Observations memberId={m.id} canAdd={!!p.add_observation} />
-                  </Section>
-
-                  {m.circle.length ? (
-                    <Section title={t.member.careCircle}>
-                      <Card>
-                        {m.circle.map((c) => (
-                          <Row key={c.user_id} style={{ justifyContent: 'space-between' }}>
-                            <Body>
-                              {c.name} · {c.relation}
-                            </Body>
-                            <Small>{level[c.access_level] ?? c.access_level}</Small>
-                          </Row>
-                        ))}
-                        <Small>
-                          {t.member.careLead(m.care_lead.name)}
-                          {m.care_lead.verified ? ` · ${t.common.verified}` : ''}
-                        </Small>
-                      </Card>
-                    </Section>
-                  ) : null}
-                </>
+                <Section title={t.member.sections}>
+                  <LinkList>
+                    {p.see_summaries || p.see_status ? (
+                      <LinkRow
+                        icon="call-outline"
+                        title={t.member.recentCalls}
+                        hint={calls.data ? t.member.callsCount(calls.data.length) : undefined}
+                        onPress={() => open('calls')}
+                      />
+                    ) : null}
+                    {p.see_alerts ? (
+                      <LinkRow
+                        icon="notifications-outline"
+                        title={t.member.alerts}
+                        hint={t.member.alertsOpen(newAlerts)}
+                        emphasis={newAlerts > 0}
+                        onPress={() => open('alerts')}
+                      />
+                    ) : null}
+                    {p.edit_plan || m.plan ? (
+                      <LinkRow
+                        icon="calendar-outline"
+                        title={t.member.carePlan}
+                        hint={t.member.planSummary}
+                        onPress={() => open('plan')}
+                      />
+                    ) : null}
+                    <LinkRow
+                      icon="document-text-outline"
+                      title={t.member.notes}
+                      hint={t.member.notesHint}
+                      onPress={() => open('notes')}
+                    />
+                    {m.circle.length ? (
+                      <LinkRow
+                        icon="people-outline"
+                        title={t.member.careCircle}
+                        hint={t.member.circleHint(m.circle.length)}
+                        onPress={() => open('circle')}
+                      />
+                    ) : null}
+                  </LinkList>
+                </Section>
               }
             />
           </Page>
@@ -134,3 +138,8 @@ export default function MemberScreen() {
     </QueryView>
   );
 }
+
+const styles = StyleSheet.create({
+  status: { gap: space.md },
+  reason: { fontSize: font.body, color: color.text, lineHeight: 26 },
+});

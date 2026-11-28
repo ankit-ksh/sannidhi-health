@@ -100,6 +100,18 @@ export const hi: Dict = {
     subtitle: 'सन्निधि आपके लिए कैसी दिखे और सुनाई दे।',
     language: 'भाषा',
     languageHint: 'पूरा ऐप एक समय में एक ही भाषा में चलता है।',
+    account: 'खाता',
+    profileHint: 'आपका नाम, भूमिका और व्यक्ति बदलना',
+  },
+
+  home: {
+    greeting: (name) => `नमस्ते, ${name}`,
+    today: 'आज आपके सदस्य कैसे हैं।',
+    attention: 'आज ध्यान दें',
+    allGood: 'आज सब ठीक हैं।',
+    seeAllMembers: (n) => `सभी देखें (${n})`,
+    latestAlerts: 'ताज़ा अलर्ट',
+    seeAllAlerts: 'सभी देखें',
   },
 
   lead: {
@@ -148,6 +160,14 @@ export const hi: Dict = {
     notes: 'नोट',
     careCircle: 'देखभाल मंडली',
     careLead: (name) => `देखभाल प्रमुख: ${name}`,
+    moreReasons: (n) => `+${n} और`,
+    overview: 'सार',
+    sections: 'और जानकारी',
+    callsCount: (n) => `30 दिनों में ${n} कॉल`,
+    alertsOpen: (n) => (n ? `${n} नए` : 'कोई नया नहीं'),
+    planSummary: 'सन्निधि कब कॉल करती है और क्या पूछती है',
+    notesHint: 'परिवार और देखभाल प्रमुख ने क्या देखा',
+    circleHint: (n) => `${n} लोग`,
     level: { alerts: 'सिर्फ़ अलर्ट', updates: 'अपडेट', primary: 'मुख्य देखभालकर्ता' },
   },
 

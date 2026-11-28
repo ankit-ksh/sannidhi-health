@@ -16,15 +16,19 @@ export interface NavLink {
   alertBadge?: boolean;
   /** Sidebar placement on wide screens (see NavItem.sidebar). */
   sidebar?: 'top' | 'bottom' | 'hidden';
+  /** Phone bottom tab (default true). */
+  tab?: boolean;
 }
 
-/** What each role sees in the sidebar. Access itself is enforced by the API. */
+/** What each role sees in the sidebar and bottom tabs. Access is enforced by the API. */
 export function navFor(role: Role, t: Dict): NavLink[] {
-  const common: NavLink[] = [
-    { key: 'settings', label: t.nav.settings, icon: 'settings-outline', href: '/settings', match: ['/settings'], sidebar: 'bottom' },
-    // The account row at the foot of the sidebar opens Profile; phones get a tab.
-    { key: 'profile', label: t.nav.profile, icon: 'person-circle-outline', href: '/profile', match: ['/profile'], sidebar: 'hidden' },
-  ];
+  const home = (href: Href, match: string[]): NavLink => ({
+    key: 'home',
+    label: t.nav.home,
+    icon: 'home-outline',
+    href,
+    match,
+  });
   const alerts: NavLink = {
     key: 'alerts',
     label: t.nav.alerts,
@@ -33,23 +37,38 @@ export function navFor(role: Role, t: Dict): NavLink[] {
     match: ['/alerts'],
     alertBadge: true,
   };
+  const common: NavLink[] = [
+    {
+      key: 'settings',
+      label: t.nav.settings,
+      icon: 'settings-outline',
+      href: '/settings',
+      match: ['/settings', '/profile'],
+      sidebar: 'bottom',
+    },
+    // Wide: the account row opens Profile. Phones: Settings › Profile.
+    {
+      key: 'profile',
+      label: t.nav.profile,
+      icon: 'person-circle-outline',
+      href: '/profile',
+      match: [],
+      sidebar: 'hidden',
+      tab: false,
+    },
+  ];
+
   if (role === 'care_lead') {
     return [
-      { key: 'members', label: t.nav.members, icon: 'people-outline', href: '/lead', match: ['/lead', '/member', '/call'] },
+      home('/lead', ['/lead']),
+      { key: 'members', label: t.nav.members, icon: 'people-outline', href: '/members', match: ['/members', '/member', '/call'] },
       alerts,
       ...common,
     ];
   }
   if (role === 'care_circle') {
-    return [
-      { key: 'people', label: t.nav.people, icon: 'heart-outline', href: '/circle', match: ['/circle', '/member'] },
-      alerts,
-      ...common,
-    ];
+    return [home('/circle', ['/circle', '/member']), alerts, ...common];
   }
-  // Members: home with one big button, plus their own profile and settings.
-  return [
-    { key: 'home', label: t.nav.home, icon: 'home-outline', href: '/me', match: ['/me', '/call'] },
-    ...common,
-  ];
+  // Members: home with one big button.
+  return [home('/me', ['/me', '/call']), ...common];
 }

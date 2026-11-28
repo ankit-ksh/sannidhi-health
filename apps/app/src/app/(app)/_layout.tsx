@@ -35,6 +35,7 @@ function Shell() {
     icon: link.icon,
     badge: link.alertBadge ? open : undefined,
     sidebar: link.sidebar,
+    tab: link.tab,
     active: link.match.some((p) => pathname.startsWith(p)),
     onPress: () => router.navigate(link.href),
   }));
@@ -45,7 +46,15 @@ function Shell() {
       bare={focused}
       onHome={() => router.navigate(homeFor(user.role))}
       account={(slot) => <Account {...slot} />}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }} />
+      {/* Pages swap in place with a short fade: the app frame never moves. */}
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: color.bg },
+          animation: 'fade',
+          animationDuration: 150,
+        }}
+      />
     </AppShell>
   );
 }

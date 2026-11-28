@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Body, color, Icon, radius, Row, Small, space, status, StatusBadge } from '@sannidhi/ui';
+import { Body, color, font, Icon, radius, Small, space, StatusBadge } from '@sannidhi/ui';
 import { QueryView } from '@/components/query-view';
 import { useT } from '@/i18n';
 import type { AlertItem } from '@/lib/api';
@@ -34,7 +34,7 @@ export function AlertList({
         return (
           <View style={{ gap: space.md }}>
             {items.map((a) => (
-              <AlertCard key={a.id} alert={a} navigate={!memberId} />
+              <AlertCard key={a.id} alert={a} navigate={!memberId} brief={!!limit} />
             ))}
           </View>
         );
@@ -43,7 +43,16 @@ export function AlertList({
   );
 }
 
-function AlertCard({ alert: a, navigate }: { alert: AlertItem; navigate: boolean }) {
+function AlertCard({
+  alert: a,
+  navigate,
+  brief,
+}: {
+  alert: AlertItem;
+  navigate: boolean;
+  brief: boolean;
+}) {
+  const lines = a.message.split('; ');
   const t = useT();
   const { relativeDay } = useFormat();
   const ack = useAcknowledgeAlert();
@@ -58,26 +67,34 @@ function AlertCard({ alert: a, navigate }: { alert: AlertItem; navigate: boolean
       onPress={open}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.card,
-        !a.acknowledged && { borderColor: status[a.level].border, borderWidth: 2 },
         (pressed || hovered) && { backgroundColor: color.bg },
       ]}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Row>
+      <View style={{ gap: space.xs }}>
+        <View style={styles.top}>
           <StatusBadge value={a.level} />
-          <Small>
-            {a.member_name} · {relativeDay(a.created_at)}
-          </Small>
-        </Row>
-        <View style={styles.right}>
-          {a.acknowledged ? (
-            <Small>{t.alerts.seen}</Small>
-          ) : (
-            <Text style={styles.newTag}>{t.alerts.isNew}</Text>
-          )}
-          {navigate ? <Icon name="chevron-forward" size={18} color={color.textMuted} /> : null}
+          <View style={styles.right}>
+            {a.acknowledged ? (
+              <Small>{t.alerts.seen}</Small>
+            ) : (
+              <View style={styles.newMark}>
+                <View style={styles.dot} />
+                <Text style={styles.newText}>{t.alerts.isNew}</Text>
+              </View>
+            )}
+            {navigate ? <Icon name="chevron-forward" size={18} color={color.textMuted} /> : null}
+          </View>
         </View>
-      </Row>
-      <Body>{a.message}</Body>
+        <Small>
+          {a.member_name} · {relativeDay(a.created_at)}
+        </Small>
+      </View>
+      {/* Reasons arrive joined with "; ". In a short list show the first; the rest is a tap away. */}
+      <View style={{ gap: space.xs }}>
+        {(brief ? lines.slice(0, 1) : lines).map((line) => (
+          <Body key={line}>{line}</Body>
+        ))}
+        {brief && lines.length > 1 ? <Small>{t.member.moreReasons(lines.length - 1)}</Small> : null}
+      </View>
     </Pressable>
   );
 }
@@ -91,15 +108,9 @@ const styles = StyleSheet.create({
     padding: space.lg,
     gap: space.md,
   },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   right: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  newTag: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: color.primaryText,
-    backgroundColor: color.primary,
-    paddingHorizontal: space.sm,
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-    overflow: 'hidden',
-  },
+  newMark: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.primary },
+  newText: { fontSize: font.small, fontWeight: '700', color: color.primary },
 });

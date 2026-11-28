@@ -101,6 +101,18 @@ export const en = {
     subtitle: 'How Sannidhi looks and sounds for you.',
     language: 'Language',
     languageHint: 'The whole app uses one language at a time.',
+    account: 'Account',
+    profileHint: 'Your name, role and switching person',
+  },
+
+  home: {
+    greeting: (name: string) => `Hello, ${name}`,
+    today: 'Here is how your members are doing today.',
+    attention: 'Needs attention today',
+    allGood: 'Everyone is doing okay today.',
+    seeAllMembers: (n: number) => `See all (${n})`,
+    latestAlerts: 'Latest alerts',
+    seeAllAlerts: 'See all',
   },
 
   lead: {
@@ -149,6 +161,14 @@ export const en = {
     notes: 'Notes',
     careCircle: 'Care Circle',
     careLead: (name: string) => `Care Lead: ${name}`,
+    moreReasons: (n: number) => `+${n} more`,
+    overview: 'Overview',
+    sections: 'More about them',
+    callsCount: (n: number) => (n === 1 ? '1 call in 30 days' : `${n} calls in 30 days`),
+    alertsOpen: (n: number) => (n ? `${n} new` : 'None new'),
+    planSummary: 'When Sannidhi calls and what it asks',
+    notesHint: 'What family and the Care Lead noticed',
+    circleHint: (n: number) => (n === 1 ? '1 person' : `${n} people`),
     level: { alerts: 'Alerts only', updates: 'Updates', primary: 'Primary caregiver' },
   },
 

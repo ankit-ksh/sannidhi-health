@@ -6,8 +6,8 @@ import { useMembers } from '@/lib/queries';
 
 const needsAttention = (status: string | null) => status === 'amber' || status === 'red';
 
-/** Care Lead home: who needs attention first, then everyone else. Alerts have their own page. */
-export default function LeadHome() {
+/** All members: who needs attention first, then everyone else. */
+export default function MembersPage() {
   const t = useT();
   const members = useMembers();
   return (

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { color, font, radius, Small, space, status, StatusBadge } from '@sannidhi/ui';
+import { color, font, radius, Small, space, StatusBadge } from '@sannidhi/ui';
 import { useT } from '@/i18n';
 import type { MemberSummary } from '@/lib/api';
 import { useFormat } from '@/lib/format';
@@ -9,7 +9,8 @@ import { useFormat } from '@/lib/format';
 export function MemberCard({ m }: { m: MemberSummary }) {
   const t = useT();
   const { relativeDay } = useFormat();
-  const tone = m.status ? status[m.status] : null;
+  const [reason] = m.status_reasons;
+  const more = m.status_reasons.length - 1;
   return (
     <Pressable
       accessibilityRole="button"
@@ -17,35 +18,29 @@ export function MemberCard({ m }: { m: MemberSummary }) {
       onPress={() => router.push({ pathname: '/member/[id]', params: { id: m.id } })}
       style={({ pressed }) => [
         styles.card,
-        tone && { borderLeftColor: tone.border },
         pressed && { opacity: 0.9 },
       ]}>
-      <View style={styles.top}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={styles.name}>{m.name}</Text>
-          <Small>
-            {m.age} · {m.city}
-            {m.condition ? ` · ${m.condition}` : ''}
-          </Small>
+      <View style={{ gap: space.xs }}>
+        <View style={styles.top}>
+          <Text style={styles.name} numberOfLines={1}>
+            {m.name}
+          </Text>
+          <StatusBadge value={m.status} />
         </View>
-        <StatusBadge value={m.status} />
+        <Small>{[m.age, m.city, m.condition].filter(Boolean).join(' · ')}</Small>
       </View>
 
-      {m.status_reasons.length ? (
-        <View style={{ gap: 2 }}>
-          {m.status_reasons.map((r) => (
-            <Text key={r} style={styles.reason}>
-              • {r}
-            </Text>
-          ))}
-        </View>
+      {reason ? (
+        <Text style={styles.reason} numberOfLines={2}>
+          {reason}
+          {more ? <Text style={styles.more}>{`  ${t.member.moreReasons(more)}`}</Text> : null}
+        </Text>
       ) : null}
 
       <View style={styles.meta}>
         {m.last_call_at ? <Small>{t.member.lastCall(relativeDay(m.last_call_at))}</Small> : null}
-        {m.next_call ? <Small>{t.member.nextCall(relativeDay(m.next_call))}</Small> : null}
         {m.open_alerts ? (
-          <Small style={{ color: color.danger, fontWeight: '700' }}>
+          <Small style={{ color: color.primary, fontWeight: '700' }}>
             {t.member.openAlerts(m.open_alerts)}
           </Small>
         ) : null}
@@ -59,13 +54,13 @@ const styles = StyleSheet.create({
     backgroundColor: color.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderLeftWidth: 6,
     borderColor: color.border,
     padding: space.lg,
     gap: space.md,
   },
-  top: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
-  name: { fontSize: font.large, fontWeight: '700', color: color.text },
-  reason: { fontSize: font.small, color: color.text },
+  top: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  name: { flex: 1, minWidth: 0, fontSize: font.large, fontWeight: '700', color: color.text },
+  reason: { fontSize: font.body, color: color.text, lineHeight: 24 },
+  more: { fontSize: font.small, color: color.textMuted, fontWeight: '600' },
   meta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, rowGap: space.xs },
 });
