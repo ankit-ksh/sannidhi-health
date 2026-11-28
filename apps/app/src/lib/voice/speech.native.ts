@@ -1,0 +1,145 @@
+/**
+ * Phone speech: the same API as speech.ts (web), using the phone's own recogniser through
+ * expo-speech-recognition and its Hindi voice through expo-speech. No keys.
+ *
+ * expo-speech-recognition is a native module that Expo Go does not include. There we fall
+ * back to typed answers; our own build (eas build) has it and gets real voice input.
+ */
+import * as Speech from 'expo-speech';
+
+import type { AudioClip, Heard, ListenOptions } from './speech-types';
+
+export type { AudioClip, Heard, ListenOptions } from './speech-types';
+
+type RecognitionPackage = typeof import('expo-speech-recognition');
+
+function loadRecognition(): RecognitionPackage | null {
+  try {
+    // Loaded lazily: importing it in Expo Go throws because the native module is missing.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('expo-speech-recognition') as RecognitionPackage;
+  } catch {
+    return null;
+  }
+}
+
+const recognition = loadRecognition();
+const Recognizer = recognition?.ExpoSpeechRecognitionModule ?? null;
+
+export const canListen = () => {
+  try {
+    return !!Recognizer?.isRecognitionAvailable();
+  } catch {
+    return false;
+  }
+};
+export const canSpeak = () => true;
+
+/** Ask for the microphone and speech permissions once, before the call starts. */
+export async function prepareListening() {
+  if (!Recognizer) return false;
+  const { granted } = await Recognizer.requestPermissionsAsync();
+  return granted;
+}
+
+export async function speak(text: string, { lang = 'hi-IN', slow = false } = {}) {
+  if (!text) return;
+  await Speech.stop();
+  await new Promise<void>((resolve) => {
+    const done = () => resolve();
+    Speech.speak(text, {
+      language: lang,
+      rate: slow ? 0.8 : 0.95,
+      onDone: done,
+      onStopped: done,
+      onError: done,
+    });
+    // Some engines never report completion; never let the call hang on it.
+    setTimeout(done, 2000 + text.length * 110);
+  });
+}
+
+export function stopSpeaking() {
+  void Speech.stop();
+}
+
+/** Listen for one answer. `result` settles once; `cancel` stops without a result. */
+export function listenOnce(opts: ListenOptions = {}) {
+  if (!Recognizer) throw new Error('Speech recognition is not available in this app build');
+  const { lang = 'hi-IN', endOfAnswerMs = 1800, noSpeechMs = 8000 } = opts;
+  const record = Recognizer.supportsRecording();
+
+  let finalText = '';
+  let interim = '';
+  let audio: AudioClip | undefined;
+  let settled = false;
+  let stopping = false;
+  let endTimer: ReturnType<typeof setTimeout> | undefined;
+  let resolveResult: (r: Heard) => void = () => {};
+  const result = new Promise<Heard>((resolve) => {
+    resolveResult = resolve;
+  });
+
+  const subscriptions = [
+    Recognizer.addListener('result', (e) => {
+      clearTimeout(silenceTimer);
+      const text = e.results[0]?.transcript ?? '';
+      if (e.isFinal) {
+        finalText = `${finalText} ${text}`.trim();
+        interim = '';
+      } else {
+        interim = text;
+      }
+      opts.onInterim?.(`${finalText} ${interim}`.trim());
+      clearTimeout(endTimer);
+      endTimer = setTimeout(stop, endOfAnswerMs);
+    }),
+    Recognizer.addListener('audioend', (e) => {
+      if (e.uri) audio = { uri: e.uri, name: 'answer.wav', type: 'audio/wav' };
+    }),
+    Recognizer.addListener('error', (e) => {
+      if (e.error !== 'no-speech' && e.error !== 'aborted') stop();
+    }),
+    // The phone decides when audio has really ended (and writes the file), so we settle here.
+    Recognizer.addListener('end', () => settle()),
+  ];
+
+  const cleanup = () => {
+    clearTimeout(endTimer);
+    clearTimeout(silenceTimer);
+    subscriptions.forEach((s) => s.remove());
+  };
+  const settle = () => {
+    if (settled) return;
+    settled = true;
+    cleanup();
+    const text = `${finalText} ${interim}`.trim();
+    resolveResult(text ? { kind: 'speech', text, audio } : { kind: 'silence' });
+  };
+  const stop = () => {
+    if (stopping || settled) return;
+    stopping = true;
+    Recognizer.stop();
+    setTimeout(settle, 1500); // in case "end" never arrives
+  };
+  const silenceTimer = setTimeout(stop, noSpeechMs);
+
+  Recognizer.start({
+    lang,
+    interimResults: true,
+    continuous: true,
+    // 16 kHz 16-bit WAV: exactly what the API's speech analysis reads.
+    recordingOptions: record
+      ? { persist: true, outputSampleRate: 16000, outputEncoding: 'pcmFormatInt16' }
+      : undefined,
+  });
+
+  return {
+    result,
+    cancel: () => {
+      settled = true;
+      cleanup();
+      Recognizer.abort();
+    },
+  };
+}

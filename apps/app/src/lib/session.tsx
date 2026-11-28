@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
-import { Platform } from 'react-native';
 
 import { setDemoUser, type User } from './api';
+import { getItem, setItem } from './storage';
 
 /**
  * Demo sign-in for Round 2: pick a person from the seeded users.
@@ -19,9 +19,8 @@ interface Session {
 const SessionContext = createContext<Session | null>(null);
 
 function load(): User | null {
-  if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return null;
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = getItem(KEY);
     return raw ? (JSON.parse(raw) as User) : null;
   } catch {
     return null;
@@ -29,9 +28,7 @@ function load(): User | null {
 }
 
 function save(user: User | null) {
-  if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return;
-  if (user) localStorage.setItem(KEY, JSON.stringify(user));
-  else localStorage.removeItem(KEY);
+  setItem(KEY, user ? JSON.stringify(user) : null);
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {

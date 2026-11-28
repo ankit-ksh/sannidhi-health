@@ -6,11 +6,13 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "peerDependencies": {
+    "@expo/vector-icons": "*",
     "react": "*",
     "react-native": "*",
     "react-native-safe-area-context": "*"
   },
   "devDependencies": {
+    "@expo/vector-icons": "^15.1.1",
     "@types/react": "~19.3.0",
     "react": "19.3.0",
     "react-native": "0.88.1",

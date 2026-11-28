@@ -1,7 +1,15 @@
 import { api, type CallResult, type CallStart, type CallTurn } from '@/lib/api';
 
 import { AnswerRecorder } from './recorder';
-import { canListen, canSpeak, listenOnce, speak, stopSpeaking } from './speech';
+import {
+  type AudioClip,
+  canListen,
+  canSpeak,
+  listenOnce,
+  prepareListening,
+  speak,
+  stopSpeaking,
+} from './speech';
 
 export type CallPhase =
   | 'idle'
@@ -34,7 +42,8 @@ const INITIAL: CallState = { phase: 'idle', lines: [], interim: '', result: null
  * is scored when it ends. Subscribe for state; the UI only renders it.
  */
 export class CheckInCall {
-  readonly voice = canListen() && canSpeak();
+  /** False where answers cannot be heard (e.g. Expo Go): the member types instead. */
+  voice = canListen() && canSpeak();
   private state: CallState = INITIAL;
   private listeners = new Set<() => void>();
   private id: string | null = null;
@@ -43,6 +52,8 @@ export class CheckInCall {
   private active = false;
   private recorder: AnswerRecorder | null = null;
   private cancelListen: (() => void) | null = null;
+  /** Answers recorded by the phone's recogniser (the web uses AnswerRecorder instead). */
+  private clips: AudioClip[] = [];
 
   constructor(
     private readonly memberId: string,
@@ -80,6 +91,8 @@ export class CheckInCall {
   start = async () => {
     if (this.active) return;
     this.set({ ...INITIAL, phase: 'connecting' });
+    this.clips = [];
+    if (this.voice) this.voice = await prepareListening().catch(() => false);
     if (this.voice && AnswerRecorder.supported()) {
       const recorder = new AnswerRecorder();
       try {
@@ -119,6 +132,11 @@ export class CheckInCall {
     form.append('duration_s', String(Math.round((Date.now() - this.startedAt) / 1000)));
     form.append('channel', 'app');
     this.recorder?.segments.forEach((wav, i) => form.append('segments', wav, `answer-${i}.wav`));
+    this.clips.forEach((clip, i) => {
+      if (clip instanceof Blob) form.append('segments', clip, `answer-${i}.wav`);
+      // React Native's FormData takes a local file as { uri, name, type }.
+      else form.append('segments', { ...clip, name: `answer-${i}.wav` } as unknown as Blob);
+    });
     this.recorder?.close();
     try {
       const result = await api<CallResult>(`/api/calls/${this.id}/finish`, {
@@ -153,6 +171,7 @@ export class CheckInCall {
     this.cancelListen = null;
     this.recorder?.stop();
     this.set({ interim: '' });
+    if (heard.kind === 'speech' && heard.audio) this.clips.push(heard.audio);
     if (!this.active) return;
     await this.turn(heard.kind === 'speech' ? { text: heard.text } : { event: 'silence' });
   }

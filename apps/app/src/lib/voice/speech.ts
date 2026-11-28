@@ -3,6 +3,10 @@
  * speechSynthesis. No keys. The phone path (Pipecat) replaces this in the finale.
  */
 
+import type { Heard, ListenOptions } from './speech-types';
+
+export type { AudioClip, Heard, ListenOptions } from './speech-types';
+
 // Minimal typing for the Web Speech API (not in TypeScript's DOM lib everywhere).
 interface RecognitionResult {
   isFinal: boolean;
@@ -36,6 +40,11 @@ function recognitionCtor(): RecognitionCtor | null {
 
 export const canListen = () => recognitionCtor() !== null;
 export const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
+
+/** The browser asks for the microphone itself when recognition starts. */
+export async function prepareListening() {
+  return canListen();
+}
 
 function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
   const voices = window.speechSynthesis.getVoices();
@@ -74,17 +83,6 @@ export async function speak(text: string, { lang = 'hi-IN', slow = false } = {})
 
 export function stopSpeaking() {
   if (canSpeak()) window.speechSynthesis.cancel();
-}
-
-export type Heard = { kind: 'speech'; text: string } | { kind: 'silence' };
-
-export interface ListenOptions {
-  lang?: string;
-  /** Pause after speech that ends the answer. Elders pause mid-thought, so not too short. */
-  endOfAnswerMs?: number;
-  /** No speech at all for this long counts as silence. */
-  noSpeechMs?: number;
-  onInterim?: (text: string) => void;
 }
 
 /** Listen for one answer. `result` settles once; `cancel` stops without a result. */
