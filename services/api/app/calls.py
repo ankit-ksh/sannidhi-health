@@ -173,8 +173,9 @@ async def finish_call(call_id: str, duration_s: int = Form(0), channel: str = Fo
     markers = speech_markers(audio) if audio else None
 
     member_lines = [t["text"] for t in s.turns if t["who"] == "member"]
-    fallback = member_lines[-1] if member_lines else ""
-    quote = next((t for t in member_lines if len(t.split()) >= 4), fallback)
+    # What they chose to share matters most; otherwise their fullest answer.
+    shared = f.open_share if len(f.open_share.split()) >= 3 else ""
+    quote = shared or max(member_lines, key=lambda t: len(t.split()), default="")
 
     call = Call(
         member_id=s.member_id, started_at=s.started_at, duration_s=max(duration_s, 1),

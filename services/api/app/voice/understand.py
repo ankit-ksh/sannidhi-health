@@ -16,7 +16,8 @@ HINDI_NUMBERS = {
 DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 
 YES = ["हाँ", "हां", "जी", "ले ली", "ले लिया", "ली थी", "लिया", "ली है", "बिल्कुल",
-       "haan", "han", "ji", "le li", "le liya", "li thi", "liya", "yes", "yeah", "taken",
+       "खाया", "खा लिया", "haan", "han", "ji", "le li", "le liya", "li thi", "liya", "khaya",
+       "kha liya", "yes", "yeah", "taken",
        "sure", "ok", "okay", "theek hai", "ठीक है", "boliye", "बोलिए", "बताइए"]
 NO = ["नहीं", "नही", "ना", "नहि", "भूल", "छूट", "nahi", "nahin", "nai", "na", "no", "not",
       "bhool", "bhul", "missed", "skip"]

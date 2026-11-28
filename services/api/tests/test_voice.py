@@ -15,6 +15,8 @@ def test_understands_hindi_romanised_and_english():
     assert u.yes_no("हाँ, ले ली") is True
     assert u.yes_no("nahi, bhool gaya") is False
     assert u.yes_no("sunna") is None  # "na" inside a word is not a no
+    assert u.yes_no("dal chawal khaya") is True
+    assert u.yes_no("nahi khaya") is None
     assert u.mood_score("aaj mann udaas hai") == 3
     assert u.mood_score("आठ") == 8
     assert u.is_risk("ab jeene ka mann nahi karta")
