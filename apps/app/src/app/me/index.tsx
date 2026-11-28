@@ -64,8 +64,8 @@ export default function MemberHome() {
           </Card>
 
           <Small style={{ textAlign: 'center' }}>
-            Calls ko rokna hai? Kisi bhi call par "band karo" kahiye.{'\n'}
-            To stop calls, say "band karo" on any call.
+            Calls ko rokna hai? Kisi bhi call par “band karo” kahiye.{'\n'}
+            To stop calls, say “band karo” on any call.
           </Small>
         </View>
       ) : null}

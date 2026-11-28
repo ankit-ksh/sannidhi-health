@@ -38,7 +38,7 @@ export default function CircleHome() {
           </View>
           <View style={{ gap: space.md }}>
             <H2>Alerts</H2>
-            <Body muted>When something changes, you'll hear it here first.</Body>
+            <Body muted>When something changes, you’ll hear it here first.</Body>
             <AlertList emptyText="Nothing to worry about right now." />
           </View>
         </>
