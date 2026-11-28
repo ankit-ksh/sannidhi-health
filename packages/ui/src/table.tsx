@@ -7,7 +7,15 @@ import {
   type Updater,
 } from '@tanstack/react-table';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { Icon } from './icon';
 import { useUiText } from './text';
@@ -63,22 +71,33 @@ export interface FilterOption {
   label: string;
 }
 
-/** One filter as a quiet segmented row: All, then each option. */
+/**
+ * One filter: All, then each option, on one line (scrolls sideways when narrow).
+ * `showLabel` prints the group's name first, for screens with more than one filter.
+ */
 export function FilterChips({
   label,
   options,
   value,
   onChange,
+  showLabel,
 }: {
   label: string;
   options: FilterOption[];
   value: string | null;
   onChange: (value: string | null) => void;
+  showLabel?: boolean;
 }) {
   const text = useUiText();
   const all: FilterOption = { value: '', label: text.all };
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.filters}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+      contentContainerStyle={styles.filters}>
+      {showLabel ? <Text style={styles.filterLabel}>{label}</Text> : null}
       {[all, ...options].map((o) => {
         const selected = (value ?? '') === o.value;
         return (
@@ -96,7 +115,7 @@ export function FilterChips({
           </Pressable>
         );
       })}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -267,7 +286,7 @@ export function DataTable<T>({
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={styles.table}>
       {!narrow
         ? table.getHeaderGroups().map((group) => (
-            <View key={group.id} style={styles.headRow}>
+            <View key={group.id} style={[styles.headRow, onRowPress && styles.headRowWithChevron]}>
               {group.headers.map((h) => {
                 const col = byId.get(h.column.id)!;
                 const dir = h.column.getIsSorted();
@@ -314,9 +333,14 @@ export function DataTable<T>({
             i === 0 && narrow && { borderTopWidth: 0 },
             (pressed || hovered) && onRowPress ? { backgroundColor: color.bg } : null,
           ]}>
-          {narrow
-            ? compact(r.original)
-            : r.getVisibleCells().map((cell) => {
+          {narrow ? (
+            <View style={styles.compactInner}>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>{compact(r.original)}</View>
+              {onRowPress ? <Icon name="chevron-forward" size={18} color={color.textMuted} /> : null}
+            </View>
+          ) : (
+            <>
+              {r.getVisibleCells().map((cell) => {
                 const col = byId.get(cell.column.id)!;
                 return (
                   <View
@@ -326,6 +350,13 @@ export function DataTable<T>({
                   </View>
                 );
               })}
+              {onRowPress ? (
+                <View style={styles.chevronCell}>
+                  <Icon name="chevron-forward" size={18} color={color.textMuted} />
+                </View>
+              ) : null}
+            </>
+          )}
         </Pressable>
       ))}
 
@@ -413,17 +444,19 @@ const styles = StyleSheet.create({
     // @ts-expect-error web only: no browser focus ring inside our own border
     outlineStyle: 'none',
   },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  filters: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  filterLabel: { fontSize: font.small, color: color.textMuted, marginRight: space.xs },
   filter: {
     minHeight: 36,
     justifyContent: 'center',
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: 'transparent',
+    borderColor: color.border,
+    backgroundColor: color.surface,
   },
-  filterOn: { backgroundColor: color.primarySoft, borderColor: color.primarySoft },
-  filterText: { fontSize: font.small, color: color.textMuted, fontWeight: '600' },
+  filterOn: { backgroundColor: color.primarySoft, borderColor: color.primary },
+  filterText: { fontSize: font.small, color: color.text, fontWeight: '600' },
   filterTextOn: { color: color.primary, fontWeight: '700' },
   pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.md },
   pagerText: { fontSize: font.small, color: color.textMuted },
@@ -471,6 +504,9 @@ const styles = StyleSheet.create({
     borderTopColor: color.border,
     gap: 2,
   },
+  compactInner: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  chevronCell: { width: 26, alignItems: 'flex-end' },
+  headRowWithChevron: { paddingRight: space.md + 26 },
   cell: { minWidth: 0, paddingHorizontal: space.sm, paddingVertical: space.sm, justifyContent: 'center' },
   cellText: { fontSize: font.small + 1, color: color.text },
   empty: { padding: space.xl, alignItems: 'center' },

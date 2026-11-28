@@ -372,24 +372,39 @@ export function StatusBadge({ value, size = 'md' }: { value: Status | null; size
   );
 }
 
+/**
+ * A choice. Several can be on (days, topics): filled when on. `single` is one-of-many
+ * (language): a radio dot, so the two kinds never look alike.
+ */
 export function Chip({
   label,
   selected,
   onPress,
+  single,
 }: {
   label: string;
   selected?: boolean;
   onPress?: () => void;
+  single?: boolean;
 }) {
   return (
     <Pressable
-      accessibilityRole={onPress ? 'checkbox' : 'text'}
-      accessibilityState={{ checked: !!selected }}
+      accessibilityRole={onPress ? (single ? 'radio' : 'checkbox') : 'text'}
+      accessibilityState={single ? { selected: !!selected } : { checked: !!selected }}
       disabled={!onPress}
       onPress={onPress}
-      style={[styles.chip, selected && styles.chipSelected]}>
-      <Text style={[styles.chipText, selected && { color: color.primaryText }]}>
-        {selected ? '✓ ' : ''}
+      style={({ hovered }: { hovered?: boolean }) => [
+        styles.chip,
+        single && styles.chipSingle,
+        hovered && !selected && { borderColor: color.textMuted },
+        selected && (single ? styles.chipSingleOn : styles.chipSelected),
+      ]}>
+      {single ? (
+        <View style={[styles.radio, selected && styles.radioOn]}>
+          {selected ? <View style={styles.radioDot} /> : null}
+        </View>
+      ) : null}
+      <Text style={[styles.chipText, selected && !single && { color: color.primaryText }]}>
         {label}
       </Text>
     </Pressable>
@@ -585,6 +600,19 @@ const styles = StyleSheet.create({
     backgroundColor: color.surface,
   },
   chipSelected: { backgroundColor: color.primary, borderColor: color.primary },
+  chipSingle: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.md },
+  chipSingleOn: { borderColor: color.primary, backgroundColor: color.primarySoft },
+  radio: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
+    borderColor: color.textMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioOn: { borderColor: color.primary },
+  radioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.primary },
   chipText: { fontSize: font.small, fontWeight: '600', color: color.text },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xl },
   label: { fontSize: font.small, fontWeight: '700', color: color.text, marginTop: space.sm },

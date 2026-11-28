@@ -125,11 +125,14 @@ export function AppShell({
               collapsed && styles.navItemCollapsed,
               (hovered || pressed) && { backgroundColor: color.bg },
             ]}>
-            <Icon
-              name={collapsed ? 'chevron-forward' : 'chevron-back'}
-              size={22}
-              color={color.textMuted}
-            />
+            {/* A real button, not a stray chevron: a small outlined circle. */}
+            <View style={styles.toggleIcon}>
+              <Icon
+                name={collapsed ? 'chevron-forward' : 'chevron-back'}
+                size={16}
+                color={color.text}
+              />
+            </View>
             {collapsed ? null : (
               <Text numberOfLines={1} style={styles.toggleLabel}>
                 {text.collapse}
@@ -336,6 +339,16 @@ const styles = StyleSheet.create({
   },
   navItemCollapsed: { width: 48, paddingHorizontal: 0, justifyContent: 'center', gap: 0 },
   navItemActive: { backgroundColor: color.primary },
+  toggleIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: color.border,
+    backgroundColor: color.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   navLabel: { flex: 1, fontSize: font.body, fontWeight: '600', color: color.text },
   navLabelActive: { color: color.primaryText },
   toggleLabel: { flex: 1, fontSize: font.small, fontWeight: '600', color: color.textMuted },
