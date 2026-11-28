@@ -51,6 +51,20 @@ DEMO_HI: dict[str, str] = {
     "Mother": "माँ",
     "Friend": "दोस्त",
     "Daughter": "बेटी",
+    # Seeded care plans (what the Care Lead dictated).
+    "alert his mother if mood stays low across two calls":
+        "दो कॉल तक मन कम रहे तो उनकी माँ को अलर्ट करें",
+    "inform Priya if she sounds confused": "उलझन में लगें तो प्रिया को बताएँ",
+    "Call Monday and Thursday 8 pm in Hindi, ask sleep, medicines, mood; alert his mother "
+    "if mood stays low across two calls.":
+        "सोमवार और गुरुवार रात 8 बजे हिंदी में कॉल करें; नींद, दवाई और मन पूछें; "
+        "दो कॉल तक मन कम रहे तो उनकी माँ को अलर्ट करें।",
+    "Call Tuesday and Friday 10:30 am in Hindi, speak slowly, ask sleep, medicines, mood "
+    "and light memory questions; inform Priya if she sounds confused.":
+        "मंगलवार और शुक्रवार सुबह 10:30 बजे हिंदी में कॉल करें, धीरे बोलें; नींद, दवाई, मन "
+        "और याददाश्त के हल्के सवाल पूछें; उलझन में लगें तो प्रिया को बताएँ।",
+    "Call Wednesday 6 pm in Hindi, ask sleep, anxiety and mood.":
+        "बुधवार शाम 6 बजे हिंदी में कॉल करें; नींद, घबराहट और मन पूछें।",
 }
 
 

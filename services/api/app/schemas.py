@@ -3,11 +3,20 @@
 Optional fields are left empty when the viewer may not see them.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
+from typing import Annotated
 
-from pydantic import BaseModel
+from pydantic import AfterValidator, BaseModel
 
 from app.i18n import LocalText
+
+
+def _aware(value: datetime) -> datetime:
+    """SQLite drops the timezone; every stored time is UTC, so say so in the response."""
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value
+
+
+UtcDateTime = Annotated[datetime, AfterValidator(_aware)]
 
 
 class UserOut(BaseModel):
@@ -26,13 +35,13 @@ class CircleOut(BaseModel):
 
 
 class PlanOut(BaseModel):
-    dictation: str
+    dictation: LocalText
     days: list[str]
     time: str
     language: str
     topics: list[str]
-    alert_rule: str
-    updated_at: datetime
+    alert_rule: LocalText
+    updated_at: UtcDateTime
 
 
 class PlanIn(BaseModel):
@@ -58,7 +67,7 @@ class ParsedPlanOut(BaseModel):
 
 class CallOut(BaseModel):
     id: int
-    started_at: datetime
+    started_at: UtcDateTime
     duration_s: int
     channel: str
     status: str | None = None
@@ -78,7 +87,7 @@ class AlertOut(BaseModel):
     member_name: LocalText
     level: str
     message: str
-    created_at: datetime
+    created_at: UtcDateTime
     acknowledged: bool
 
 
@@ -90,7 +99,7 @@ class ObservationOut(BaseModel):
     id: int
     author_name: LocalText
     text: str
-    created_at: datetime
+    created_at: UtcDateTime
 
 
 class MemberSummary(BaseModel):
@@ -103,7 +112,7 @@ class MemberSummary(BaseModel):
     access_level: str
     status: str | None = None
     status_reasons: list[str] = []
-    last_call_at: datetime | None = None
+    last_call_at: UtcDateTime | None = None
     next_call: str | None = None
     open_alerts: int = 0
 

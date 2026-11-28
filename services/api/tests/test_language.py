@@ -66,3 +66,8 @@ def test_demo_people_and_places_are_in_devanagari_for_hindi(client):
     assert all(DEVANAGARI.search(u["name"]) for u in users)
     english = client.get("/api/members", headers=as_user("dr-meera")).json()
     assert next(m for m in english if m["id"] == "ravi")["name"] == "Ravi Sharma"
+
+
+def test_times_always_carry_a_timezone(client):
+    calls = client.get("/api/members/ravi/calls", headers=as_user("dr-meera")).json()
+    assert calls[0]["started_at"].endswith(("Z", "+00:00"))
