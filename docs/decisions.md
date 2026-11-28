@@ -25,3 +25,5 @@ Short records of each decision and why it was made. Add new ones at the bottom. 
 | 19 | **Round 2 uses a WebSocket for call audio** instead of Daily or WebRTC | No API key needed, and works reliably in Docker | When the mobile app is built |
 | 20 | **Demo mode with no keys** (browser speech recognition and voice, scripted flow, rule-based scoring) | Submission rule: the repo must start without secret keys | — |
 | 21 | **Role names: Member, Care Lead, Care Circle** | Neutral, respectful, and not limited to doctors and families | — |
+| 22 | **Round 2 styling uses plain React Native StyleSheet with shared tokens** (`apps/app/src/lib/theme.ts`), not NativeWind; no Turborepo yet | Less setup and fewer moving parts with 2 days left; with only one JS package, Turborepo adds nothing yet | After Round 2, if the UI grows |
+| 23 | **Caddy serves the web build and proxies `/api`** in Compose | Same origin means no CORS or URL config, and the same server later handles HTTPS on GCP | — |
