@@ -11,6 +11,9 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.6",
     "tzdata>=2026.6",
+    "praat-parselmouth>=0.4.7",
+    "numpy>=2.5.5",
+    "python-multipart>=0.0.34",
 ]
 
 [dependency-groups]

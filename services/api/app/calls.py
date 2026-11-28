@@ -1,0 +1,210 @@
+"""Live check-in calls: start, take turns, finish (analyse, score, alert).
+
+Round 2 runs the call in the browser (speech recognition + voice) and the conversation here.
+Sessions live in memory: fine for one API process; move to Redis with the worker later.
+"""
+
+import json
+import logging
+import time
+import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import alerts as alert_rules
+from app.access import Level
+from app.auth import current_user, member_access
+from app.db import get_db
+from app.models import Alert, Call, Member, User
+from app.voice.analysis import speech_markers
+from app.voice.script import Line, ScriptedCall
+
+log = logging.getLogger("sannidhi.calls")
+router = APIRouter(prefix="/api/calls", tags=["calls"])
+
+SESSION_TTL_S = 60 * 60
+MAX_SEGMENT_BYTES = 5 * 1024 * 1024
+
+
+@dataclass
+class CallSession:
+    id: str
+    member_id: str
+    started_by: str
+    engine: ScriptedCall
+    started_at: datetime
+    turns: list[dict] = field(default_factory=list)
+    created: float = field(default_factory=time.monotonic)
+
+
+_sessions: dict[str, CallSession] = {}
+
+
+class LineOut(BaseModel):
+    text: str
+    caption: str
+
+
+class TurnOut(BaseModel):
+    reply: LineOut
+    done: bool
+    step: str
+
+
+class StartOut(TurnOut):
+    call_id: str
+    member_name: str
+    slow_voice: bool
+
+
+class StartIn(BaseModel):
+    member_id: str
+
+
+class TurnIn(BaseModel):
+    text: str | None = None
+    event: str | None = None  # "silence"
+
+
+class FinishOut(BaseModel):
+    call_id: int
+    status: str
+    summary: str
+    reasons: list[str]
+
+
+def _gc() -> None:
+    now = time.monotonic()
+    for sid in [s for s, v in _sessions.items() if now - v.created > SESSION_TTL_S]:
+        _sessions.pop(sid, None)
+
+
+def _session(call_id: str, user: User) -> CallSession:
+    s = _sessions.get(call_id)
+    if not s or s.started_by != user.id:
+        raise HTTPException(404, "Call not found or already finished")
+    return s
+
+
+def _say(s: CallSession, line: Line) -> LineOut:
+    s.turns.append({"who": "sannidhi", "text": line.caption})
+    return LineOut(text=line.text, caption=line.caption)
+
+
+@router.post("/start", response_model=StartOut)
+def start_call(body: StartIn, user: User = Depends(current_user),
+               db: Session = Depends(get_db)):
+    member, level, _ = member_access(db, user, body.member_id)
+    if level not in (Level.SELF, Level.FULL):
+        raise HTTPException(403, "Only the member, or their Care Lead for a demo, can start a call")
+    _gc()
+    lead = db.get(User, member.care_lead_id)
+    circle = next((c.user.name.split()[0] for c in member.circle
+                   if c.access_level in ("primary", "alerts")), None)
+    topics = member.plan.topics if member.plan else ["sleep", "medicines", "mood"]
+    engine = ScriptedCall(member.preferred_name, lead.name if lead else "aapke doctor",
+                          topics, member.needs, circle)
+    s = CallSession(id=uuid.uuid4().hex, member_id=member.id, started_by=user.id,
+                    engine=engine, started_at=datetime.now(UTC))
+    _sessions[s.id] = s
+    log.info("call %s started for %s", s.id, member.id)
+    return StartOut(call_id=s.id, member_name=member.preferred_name,
+                    slow_voice="hard_of_hearing" in member.needs,
+                    reply=_say(s, engine.opening()), done=False, step=engine.step)
+
+
+@router.post("/{call_id}/turn", response_model=TurnOut)
+def take_turn(call_id: str, body: TurnIn, user: User = Depends(current_user)):
+    s = _session(call_id, user)
+    if s.engine.done:
+        raise HTTPException(409, "The call has ended")
+    if body.event == "silence":
+        line = s.engine.silence()
+    elif body.text and body.text.strip():
+        s.turns.append({"who": "member", "text": body.text.strip()})
+        line = s.engine.reply(body.text.strip())
+    else:
+        raise HTTPException(422, "Send what the member said, or event=silence")
+    return TurnOut(reply=_say(s, line), done=s.engine.done, step=s.engine.step)
+
+
+def _summary(f) -> str:
+    parts = []
+    if f.sleep_hours is not None:
+        parts.append(f"Slept about {f.sleep_hours:g} hours")
+    if f.meds_taken is not None:
+        parts.append("took medicines" if f.meds_taken else "missed medicines")
+    if f.mood is not None:
+        parts.append(f"mood {f.mood}/10")
+    if f.anxiety:
+        parts.append("felt anxious today")
+    text = (", ".join(parts).capitalize() + ".") if parts else "Short call."
+    if f.risk:
+        text += " Said something that may indicate risk: needs a human check today."
+    if f.emergency:
+        text += " Mentioned a possible physical emergency."
+    if f.rescheduled:
+        text += " Asked to talk later."
+    if f.stop_requested:
+        text += " Asked to stop calls."
+    if f.unclear:
+        text += f" Unclear: {', '.join(f.unclear)}."
+    return text
+
+
+@router.post("/{call_id}/finish", response_model=FinishOut)
+async def finish_call(call_id: str, duration_s: int = Form(0), channel: str = Form("app"),
+                      segments: list[UploadFile] = File(default=[]),
+                      user: User = Depends(current_user), db: Session = Depends(get_db)):
+    s = _session(call_id, user)
+    _sessions.pop(call_id, None)
+    f = s.engine.facts
+
+    audio = []
+    for seg in segments[:60]:
+        data = await seg.read(MAX_SEGMENT_BYTES + 1)
+        if len(data) <= MAX_SEGMENT_BYTES:
+            audio.append(data)
+    markers = speech_markers(audio) if audio else None
+
+    member_lines = [t["text"] for t in s.turns if t["who"] == "member"]
+    fallback = member_lines[-1] if member_lines else ""
+    quote = next((t for t in member_lines if len(t.split()) >= 4), fallback)
+
+    call = Call(
+        member_id=s.member_id, started_at=s.started_at, duration_s=max(duration_s, 1),
+        channel=channel if channel in ("app", "phone") else "app", mode="demo",
+        transcript=s.turns, summary=_summary(f), key_quote=quote, mood=f.mood,
+        sleep_hours=f.sleep_hours, meds_taken=f.meds_taken, risk=f.risk or f.emergency,
+        speech_rate=markers.speech_rate if markers else None,
+        pause_ratio=markers.pause_ratio if markers else None,
+    )
+    db.add(call)
+    db.flush()
+
+    history = list(db.scalars(select(Call).where(Call.member_id == s.member_id)
+                              .order_by(Call.started_at.desc()).limit(12)))
+    previous_status = history[1].status if len(history) > 1 else "green"
+    verdict = alert_rules.evaluate([
+        alert_rules.CallFacts(mood=c.mood, meds_taken=c.meds_taken, risk=c.risk,
+                              speech_rate=c.speech_rate, answered=c.duration_s > 0)
+        for c in history
+    ])
+    call.status = verdict.status
+
+    member = db.get(Member, s.member_id)
+    if verdict.status == "red" or (verdict.status == "amber" and previous_status == "green"):
+        db.add(Alert(member_id=member.id, call_id=call.id, level=verdict.status,
+                     reason="; ".join(verdict.reasons),
+                     family_message=alert_rules.family_message(member.preferred_name,
+                                                               verdict.status)))
+    db.commit()
+    log.info("call %s finished for %s: %s %s", s.id, member.id, verdict.status,
+             json.dumps({"markers": markers.__dict__ if markers else None}))
+    return FinishOut(call_id=call.id, status=verdict.status, summary=call.summary,
+                     reasons=list(verdict.reasons))

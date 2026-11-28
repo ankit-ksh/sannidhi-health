@@ -1,6 +1,6 @@
 """Sannidhi API.
 
-Sign-in and access checks live in app.auth.
+Sign-in and access checks live in app.auth; live calls in app.calls.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app import alerts as alert_rules
 from app.access import Level, Permissions, Role, permissions
 from app.auth import access_level, current_user, member_access
+from app.calls import router as calls_router
 from app.config import get_settings
 from app.db import get_db
 from app.models import Alert, Call, CarePlan, CircleLink, Member, Observation, User
@@ -43,6 +44,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(calls_router)
 
 
 # ---------- helpers ----------

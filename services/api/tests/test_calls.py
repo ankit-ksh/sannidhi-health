@@ -1,0 +1,56 @@
+from tests.conftest import as_user
+
+
+def _start(client, member_id, user):
+    res = client.post("/api/calls/start", headers=as_user(user), json={"member_id": member_id})
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def _say(client, call_id, user, text):
+    res = client.post(f"/api/calls/{call_id}/turn", headers=as_user(user), json={"text": text})
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def test_care_circle_cannot_start_a_call(client):
+    res = client.post("/api/calls/start", headers=as_user("sunita"), json={"member_id": "ravi"})
+    assert res.status_code == 403
+    res = client.post("/api/calls/start", headers=as_user("ravi"), json={"member_id": "kamla"})
+    assert res.status_code == 404
+
+
+def test_member_call_is_saved_with_facts(client):
+    start = _start(client, "kamla", "kamla")
+    assert start["slow_voice"] is True and "Kamla ji" in start["reply"]["caption"]
+    cid = start["call_id"]
+    turn = _say(client, cid, "kamla", "haan aa rahi hai")
+    while not turn["done"]:
+        turn = _say(client, cid, "kamla", {
+            "sleep": "saat ghante", "medicines": "haan le li", "mood": "aath",
+            "memory": "dal chawal", "loneliness": "beti se baat hoti hai",
+        }.get(turn["step"], "bas sab theek"))
+    res = client.post(f"/api/calls/{cid}/finish", headers=as_user("kamla"),
+                      data={"duration_s": "95"})
+    assert res.status_code == 200, res.text
+    out = res.json()
+    assert out["status"] == "green"
+    assert "Slept about 7 hours" in out["summary"]
+    calls = client.get("/api/members/kamla/calls", headers=as_user("priya")).json()
+    assert calls[0]["mood"] == 8 and calls[0]["duration_s"] == 95
+    # A finished call cannot be reused.
+    again = client.post(f"/api/calls/{cid}/finish", headers=as_user("kamla"))
+    assert again.status_code == 404
+
+
+def test_risk_call_turns_member_red_and_alerts_family_without_quoting(client):
+    cid = _start(client, "ravi", "dr-meera")["call_id"]
+    _say(client, cid, "dr-meera", "haan")
+    _say(client, cid, "dr-meera", "ab jeene ka mann nahi karta")
+    _say(client, cid, "dr-meera", "pata nahi")
+    out = client.post(f"/api/calls/{cid}/finish", headers=as_user("dr-meera"),
+                      data={"duration_s": "60"}).json()
+    assert out["status"] == "red"
+    alerts = client.get("/api/alerts", headers=as_user("sunita")).json()
+    red = [a for a in alerts if a["member_id"] == "ravi" and a["level"] == "red"]
+    assert red and "jeene" not in (red[0].get("family_message") or "")
