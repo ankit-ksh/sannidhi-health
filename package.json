@@ -1,0 +1,12 @@
+{
+  "name": "sannidhi",
+  "private": true,
+  "description": "Sannidhi: AI voice check-ins that notice when someone is slipping, before it becomes a crisis",
+  "scripts": {
+    "dev:app": "pnpm --filter app start",
+    "web": "pnpm --filter app web",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "packageManager": "pnpm@11.7.0"
+}

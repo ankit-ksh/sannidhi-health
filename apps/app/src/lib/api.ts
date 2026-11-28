@@ -1,0 +1,143 @@
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+
+/**
+ * Where the API lives, with zero configuration:
+ * - EXPO_PUBLIC_API_URL wins if set.
+ * - Web served by Docker (Caddy/nginx): same origin, /api is proxied.
+ * - Web dev server (port 8081): same host, port 8000. Works over Tailscale too.
+ * - Native (Expo Go): the dev machine's host from Metro, port 8000.
+ */
+function resolveBaseUrl(): string {
+  const fromEnv = process.env.EXPO_PUBLIC_API_URL;
+  if (fromEnv) return fromEnv.replace(/\/$/, '');
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const { protocol, hostname, port } = window.location;
+    return port === '8081' ? `${protocol}//${hostname}:8000` : '';
+  }
+  const host = Constants.expoConfig?.hostUri?.split(':')[0] ?? 'localhost';
+  return `http://${host}:8000`;
+}
+
+export const API_URL = resolveBaseUrl();
+
+let demoUser: string | null = null;
+export function setDemoUser(id: string | null) {
+  demoUser = id;
+}
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(demoUser ? { 'X-Demo-User': demoUser } : {}),
+      ...(init.headers ?? {}),
+    },
+  });
+  if (!res.ok) {
+    let message = `Request failed (${res.status})`;
+    try {
+      const body = await res.json();
+      if (typeof body?.detail === 'string') message = body.detail;
+    } catch {
+      /* keep default message */
+    }
+    throw new ApiError(res.status, message);
+  }
+  return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+// ---------- types (mirror services/api/app/schemas.py) ----------
+
+export type Role = 'care_lead' | 'care_circle' | 'member';
+export type StatusValue = 'green' | 'amber' | 'red';
+
+export interface User {
+  id: string;
+  name: string;
+  role: Role;
+  title: string;
+  verified: boolean;
+}
+
+export interface MemberSummary {
+  id: string;
+  name: string;
+  preferred_name: string;
+  age: number;
+  city: string;
+  condition: string | null;
+  access_level: string;
+  status: StatusValue | null;
+  status_reasons: string[];
+  last_call_at: string | null;
+  next_call: string | null;
+  open_alerts: number;
+}
+
+export interface Plan {
+  dictation: string;
+  days: string[];
+  time: string;
+  language: string;
+  topics: string[];
+  alert_rule: string;
+  updated_at?: string;
+}
+
+export interface MemberDetail extends MemberSummary {
+  language: string;
+  needs: string[];
+  care_lead: User;
+  circle: { user_id: string; name: string; relation: string; access_level: string }[];
+  plan: Plan | null;
+  permissions: Record<string, boolean>;
+}
+
+export interface CallItem {
+  id: number;
+  started_at: string;
+  duration_s: number;
+  channel: string;
+  status: StatusValue | null;
+  summary: string | null;
+  key_quote: string | null;
+  mood: number | null;
+  sleep_hours: number | null;
+  meds_taken: boolean | null;
+  speech_rate: number | null;
+  pause_ratio: number | null;
+  transcript: { who: string; text: string }[] | null;
+}
+
+export interface AlertItem {
+  id: number;
+  member_id: string;
+  member_name: string;
+  level: StatusValue;
+  message: string;
+  created_at: string;
+  acknowledged: boolean;
+}
+
+export interface Observation {
+  id: number;
+  author_name: string;
+  text: string;
+  created_at: string;
+}
+
+export interface ParsedPlan {
+  days: string[];
+  time: string | null;
+  language: string | null;
+  topics: string[];
+  alert_rule: string;
+}
