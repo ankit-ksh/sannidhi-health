@@ -25,6 +25,7 @@ const singletons = new Set([
   'react-native',
   'react-native-web',
   'react-native-safe-area-context',
+  'react-native-svg',
 ]);
 const appOrigin = path.join(__dirname, 'package.json');
 const upstream = config.resolver.resolveRequest;

@@ -1,6 +1,6 @@
 /**
  * Design tokens. Elders first: large type, high contrast, generous touch targets.
- * Status is never colour alone: always colour + icon + word (see StatusBadge).
+ * Status is never colour alone: always colour + icon + word (see StatusBadge; words in text.tsx).
  */
 
 export const color = {
@@ -17,9 +17,9 @@ export const color = {
 } as const;
 
 export const status = {
-  green: { bg: '#E6F4EA', fg: '#1E5E2F', border: '#9ED1AC', icon: 'checkmark-circle', label: 'Doing okay', hi: 'Theek' },
-  amber: { bg: '#FFF4DB', fg: '#7A4B00', border: '#F2C46D', icon: 'alert-circle', label: 'Needs attention', hi: 'Dhyan dein' },
-  red: { bg: '#FDE7E5', fg: '#8A1C12', border: '#F3A59C', icon: 'warning', label: 'Urgent', hi: 'Turant' },
+  green: { bg: '#E6F4EA', fg: '#1E5E2F', border: '#9ED1AC', icon: 'checkmark-circle' },
+  amber: { bg: '#FFF4DB', fg: '#7A4B00', border: '#F2C46D', icon: 'alert-circle' },
+  red: { bg: '#FDE7E5', fg: '#8A1C12', border: '#F3A59C', icon: 'warning' },
 } as const;
 
 export type Status = keyof typeof status;
@@ -42,9 +42,10 @@ export const layout = {
   /** At or above this width the app shows a sidebar instead of a top bar. */
   wide: 900,
   sidebar: 256,
-  content: 960,
-  /** Pages with side-by-side columns get more room. */
-  contentWide: 1280,
+  /** The collapsed sidebar: icons only. */
+  rail: 80,
+  /** One content width for every page (columns fit inside it). */
+  content: 1120,
   /** Columns sit side by side only when their container is at least this wide. */
   columns: 880,
 } as const;

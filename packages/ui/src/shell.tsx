@@ -1,8 +1,20 @@
-import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useState, type ReactNode } from 'react';
+import {
+  LayoutAnimation,
+  Platform,
+  Pressable,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type ViewStyle,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from './icon';
+import { Logo } from './logo';
+import { useUiText } from './text';
 import { color, font, layout, radius, space, touch } from './tokens';
 
 export interface NavItem {
@@ -13,6 +25,12 @@ export interface NavItem {
   onPress: () => void;
   /** Count shown next to the label (e.g. open alerts). Hidden when 0. */
   badge?: number;
+  /**
+   * Where it sits in the sidebar: the main list (default), the bottom group above the
+   * account, or not at all (e.g. Profile, which the account row already opens).
+   * Phones show every item as a bottom tab.
+   */
+  sidebar?: 'top' | 'bottom' | 'hidden';
 }
 
 /** True when there is room for a sidebar (tablet landscape, desktop web). */
@@ -20,75 +38,166 @@ export function useIsWide() {
   return useWindowDimensions().width >= layout.wide;
 }
 
+/** What the account slot is told about the space it has. */
+export interface AccountSlot {
+  /** Sidebar rail: show the avatar only. */
+  collapsed: boolean;
+  /** Sidebar (true) or phone top bar (false). */
+  wide: boolean;
+}
+
+type HoverState = { pressed: boolean; hovered?: boolean };
+
+const EDGES = {
+  bare: ['top', 'left', 'right', 'bottom'],
+  wide: ['top', 'bottom', 'left'],
+  phone: ['top', 'left', 'right'],
+} as const;
+
+/** Web: the sidebar glides between rail and full width (phones use LayoutAnimation). */
+const SMOOTH_WIDTH = (
+  Platform.OS === 'web'
+    ? { transitionProperty: 'width', transitionDuration: '220ms', transitionTimingFunction: 'ease' }
+    : {}
+) as ViewStyle;
+
 /**
  * The app frame. Router-agnostic: the app passes nav items with `active` and `onPress`.
- * Wide: sidebar with brand, navigation and an account footer. Narrow: top bar plus tabs.
+ * Wide: a sidebar that starts collapsed to an icon rail and expands on demand.
+ * Narrow (phones): slim top bar plus bottom tabs. `bare` hides the frame (full-screen call).
  */
 export function AppShell({
   nav,
   account,
+  onHome,
+  bare = false,
   children,
 }: {
   nav: NavItem[];
-  /** Who is signed in and how to switch; shown in the sidebar footer or the top bar. */
-  account: ReactNode;
+  /** Who is signed in; shown in the sidebar footer (phones use the Profile tab). */
+  account: (slot: AccountSlot) => ReactNode;
+  /** Tapping the brand goes home. */
+  onHome: () => void;
+  bare?: boolean;
   children: ReactNode;
 }) {
   const wide = useIsWide();
-  if (wide) {
-    return (
-      <SafeAreaView style={styles.wideRoot} edges={['top', 'bottom', 'left']}>
-        <View style={styles.sidebar} accessibilityRole="menu">
-          <Brand />
-          <View style={styles.navList}>
+  const text = useUiText();
+  const [collapsed, setCollapsed] = useState(true);
+  const insets = useSafeAreaInsets();
+
+  const sidebar = wide && !bare;
+  const phoneFrame = !wide && !bare;
+
+  // One tree in every mode: the page (children) keeps its place, so switching to full
+  // screen or resizing never remounts it (a live call keeps going).
+  return (
+    <SafeAreaView
+      style={wide ? styles.wideRoot : phoneFrame ? styles.appRoot : styles.narrowRoot}
+      edges={EDGES[bare ? 'bare' : wide ? 'wide' : 'phone']}>
+      {phoneFrame ? <StatusBar barStyle="light-content" /> : null}
+      {sidebar ? (
+        <View
+          style={[styles.sidebar, SMOOTH_WIDTH, collapsed && styles.sidebarCollapsed]}
+          accessibilityRole="menu">
+          <View style={[styles.brandArea, collapsed && styles.centered]}>
+            <Brand onPress={onHome} compact={collapsed} />
+          </View>
+          <View style={[styles.navList, collapsed && styles.centered]}>
+            {nav
+              .filter((item) => (item.sidebar ?? 'top') === 'top')
+              .map((item) => (
+                <SidebarItem key={item.key} item={item} collapsed={collapsed} />
+              ))}
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={collapsed ? text.expand : text.collapse}
+            accessibilityState={{ expanded: !collapsed }}
+            onPress={() => {
+              if (Platform.OS !== 'web') LayoutAnimation.easeInEaseOut();
+              setCollapsed(!collapsed);
+            }}
+            style={({ pressed, hovered }: HoverState) => [
+              styles.navItem,
+              collapsed && styles.navItemCollapsed,
+              (hovered || pressed) && { backgroundColor: color.bg },
+            ]}>
+            <Icon
+              name={collapsed ? 'chevron-forward' : 'chevron-back'}
+              size={22}
+              color={color.textMuted}
+            />
+            {collapsed ? null : (
+              <Text numberOfLines={1} style={styles.toggleLabel}>
+                {text.collapse}
+              </Text>
+            )}
+          </Pressable>
+          <View style={[styles.sidebarFooter, collapsed && styles.centered]}>
+            {nav
+              .filter((item) => item.sidebar === 'bottom')
+              .map((item) => (
+                <SidebarItem key={item.key} item={item} collapsed={collapsed} />
+              ))}
+            {account({ collapsed, wide: true })}
+          </View>
+        </View>
+      ) : null}
+      <View style={styles.column}>
+        {phoneFrame ? (
+          <View style={styles.topBar}>
+            <Brand onPress={onHome} inverted />
+          </View>
+        ) : null}
+        <View style={[styles.main, phoneFrame && styles.body]}>{children}</View>
+        {phoneFrame && nav.length > 1 ? (
+          // Phones: bottom tabs within thumb reach (Profile is a tab here).
+          <View
+            style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, space.xs) }]}
+            accessibilityRole="tablist">
             {nav.map((item) => (
-              <SidebarItem key={item.key} item={item} />
+              <TabItem key={item.key} item={item} />
             ))}
           </View>
-          <View style={styles.sidebarFooter}>{account}</View>
-        </View>
-        <View style={styles.main}>{children}</View>
-      </SafeAreaView>
-    );
-  }
-  return (
-    <SafeAreaView style={styles.narrowRoot} edges={['top', 'left', 'right']}>
-      <View style={styles.topBar}>
-        <Brand compact />
-        {account}
+        ) : null}
       </View>
-      {nav.length > 1 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.tabsScroll}
-          contentContainerStyle={styles.tabs}>
-          {nav.map((item) => (
-            <TabItem key={item.key} item={item} />
-          ))}
-        </ScrollView>
-      ) : null}
-      <View style={styles.main}>{children}</View>
     </SafeAreaView>
   );
 }
 
-function Brand({ compact }: { compact?: boolean }) {
+/** The logo mark and name. Used by the shell and by the landing page header. */
+export function Brand({
+  onPress,
+  compact,
+  inverted,
+}: {
+  onPress?: () => void;
+  compact?: boolean;
+  /** White name, for the green app bar. */
+  inverted?: boolean;
+}) {
+  const text = useUiText();
   return (
-    <View style={styles.brand} accessibilityRole="header">
-      <View style={styles.logo}>
-        <Text style={styles.logoText}>स</Text>
-      </View>
-      <View>
-        <Text style={styles.brandName}>Sannidhi</Text>
-        {compact ? null : <Text style={styles.brandTag}>Someone checks in</Text>}
-      </View>
-    </View>
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`${text.appName}, ${text.home}`}
+      disabled={!onPress}
+      onPress={onPress}
+      style={[styles.brand, compact && styles.brandCompact]}>
+      <Logo size={compact ? 44 : 40} onPrimary={inverted} />
+      {compact ? null : (
+        <Text style={[styles.brandName, inverted && { color: color.primaryText }]}>
+          {text.appName}
+        </Text>
+      )}
+    </Pressable>
   );
 }
 
-function Badge({ n, inverted }: { n?: number; inverted?: boolean }) {
+function Badge({ n, inverted, dot }: { n?: number; inverted?: boolean; dot?: boolean }) {
   if (!n) return null;
+  if (dot) return <View style={styles.dot} />;
   return (
     <View style={[styles.badge, inverted && { backgroundColor: color.primaryText }]}>
       <Text style={[styles.badgeText, inverted && { color: color.primary }]}>{n}</Text>
@@ -96,37 +205,61 @@ function Badge({ n, inverted }: { n?: number; inverted?: boolean }) {
   );
 }
 
-function SidebarItem({ item }: { item: NavItem }) {
+function SidebarItem({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
+  const text = useUiText();
   return (
     <Pressable
       accessibilityRole="menuitem"
       accessibilityState={{ selected: item.active }}
-      accessibilityLabel={item.badge ? `${item.label}, ${item.badge} new` : item.label}
+      accessibilityLabel={item.badge ? text.newCount(item.label, item.badge) : item.label}
       onPress={item.onPress}
-      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+      style={({ pressed, hovered }: HoverState) => [
         styles.navItem,
+        collapsed && styles.navItemCollapsed,
         (hovered || pressed) && !item.active && { backgroundColor: color.bg },
         item.active && styles.navItemActive,
       ]}>
-      <Icon name={item.icon} size={22} color={item.active ? color.primaryText : color.textMuted} />
-      <Text style={[styles.navLabel, item.active && styles.navLabelActive]}>{item.label}</Text>
-      <Badge n={item.badge} inverted={item.active} />
+      <View>
+        <Icon name={item.icon} size={22} color={item.active ? color.primaryText : color.textMuted} />
+        {collapsed ? (
+          <View style={styles.dotAnchor}>
+            <Badge n={item.badge} dot />
+          </View>
+        ) : null}
+      </View>
+      {collapsed ? null : (
+        <>
+          <Text
+            numberOfLines={1}
+            style={[styles.navLabel, item.active && styles.navLabelActive]}>
+            {item.label}
+          </Text>
+          <Badge n={item.badge} inverted={item.active} />
+        </>
+      )}
     </Pressable>
   );
 }
 
 function TabItem({ item }: { item: NavItem }) {
+  const text = useUiText();
+  const tint = item.active ? color.primary : color.textMuted;
   return (
     <Pressable
       accessibilityRole="tab"
       accessibilityState={{ selected: item.active }}
+      accessibilityLabel={item.badge ? text.newCount(item.label, item.badge) : item.label}
       onPress={item.onPress}
-      style={[styles.tab, item.active && styles.tabActive]}>
-      <Icon name={item.icon} size={18} color={item.active ? color.primaryText : color.textMuted} />
-      <Text style={[styles.tabLabel, item.active && { color: color.primaryText }]}>
+      style={styles.tab}>
+      <View style={[styles.tabIcon, item.active && styles.tabIconActive]}>
+        <Icon name={item.icon} size={24} color={tint} />
+        <View style={styles.dotAnchor}>
+          <Badge n={item.badge} dot />
+        </View>
+      </View>
+      <Text style={[styles.tabLabel, { color: tint }]} numberOfLines={1}>
         {item.label}
       </Text>
-      <Badge n={item.badge} inverted={item.active} />
     </Pressable>
   );
 }
@@ -135,29 +268,60 @@ const styles = StyleSheet.create({
   wideRoot: { flex: 1, flexDirection: 'row', backgroundColor: color.bg },
   narrowRoot: { flex: 1, backgroundColor: color.bg },
   main: { flex: 1 },
+  column: { flex: 1 },
+  // Floats at the left: inset from every edge, rounded, nearly as tall as the page.
   sidebar: {
     width: layout.sidebar,
+    margin: space.lg,
+    marginRight: 0,
     backgroundColor: color.surface,
-    borderRightWidth: 1,
-    borderRightColor: color.border,
-    paddingVertical: space.xl,
+    borderWidth: 1,
+    borderColor: color.border,
+    borderRadius: radius.lg,
+    paddingVertical: space.lg,
     paddingHorizontal: space.md,
-    gap: space.xl,
+    gap: space.lg,
+    overflow: 'hidden',
+    shadowColor: '#1F1D1A',
+    shadowOpacity: 0.08,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 3,
   },
-  navList: { gap: space.xs, flex: 1 },
-  sidebarFooter: { borderTopWidth: 1, borderTopColor: color.border, paddingTop: space.lg },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.sm },
-  logo: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    backgroundColor: color.primary,
-    alignItems: 'center',
+  sidebarCollapsed: { width: layout.rail, paddingHorizontal: space.md, alignItems: 'center' },
+  // Items sit a little above the middle of the sidebar, apart from the brand.
+  navList: {
+    gap: space.xs,
+    flex: 1,
+    alignSelf: 'stretch',
+    alignItems: 'stretch',
     justifyContent: 'center',
+    paddingBottom: '18%',
   },
-  logoText: { color: color.primaryText, fontSize: font.large, fontWeight: '800' },
+  centered: { alignItems: 'center' },
+  brandArea: {
+    alignSelf: 'stretch',
+    alignItems: 'flex-start',
+    paddingBottom: space.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: color.border,
+  },
+  sidebarFooter: {
+    alignSelf: 'stretch',
+    gap: space.xs,
+    borderTopWidth: 1,
+    borderTopColor: color.border,
+    paddingTop: space.lg,
+  },
+  brand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.sm,
+    minHeight: 44,
+  },
+  brandCompact: { paddingHorizontal: 0 },
   brandName: { fontSize: font.large, fontWeight: '800', color: color.text },
-  brandTag: { fontSize: 13, color: color.textMuted },
   navItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -166,9 +330,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     borderRadius: radius.md,
   },
+  navItemCollapsed: { width: 48, paddingHorizontal: 0, justifyContent: 'center', gap: 0 },
   navItemActive: { backgroundColor: color.primary },
   navLabel: { flex: 1, fontSize: font.body, fontWeight: '600', color: color.text },
   navLabelActive: { color: color.primaryText },
+  toggleLabel: { flex: 1, fontSize: font.small, fontWeight: '600', color: color.textMuted },
   badge: {
     minWidth: 24,
     height: 24,
@@ -179,28 +345,41 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { color: color.primaryText, fontSize: 13, fontWeight: '800' },
+  dotAnchor: { position: 'absolute', top: -3, right: -5 },
+  dot: {
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: color.danger,
+    borderWidth: 2,
+    borderColor: color.surface,
+  },
+  // The phone app: green safe area and app bar, page content on the light background.
+  appRoot: { flex: 1, backgroundColor: color.primary },
+  body: { flex: 1, backgroundColor: color.bg },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,
-    backgroundColor: color.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: color.border,
+    backgroundColor: color.primary,
   },
-  tabsScroll: { flexGrow: 0, backgroundColor: color.surface },
-  tabs: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm },
-  tab: {
+  tabBar: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-    minHeight: touch - 8,
-    paddingHorizontal: space.lg,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: color.border,
+    backgroundColor: color.surface,
+    borderTopWidth: 1,
+    borderTopColor: color.border,
+    paddingTop: space.xs,
+    paddingBottom: space.xs,
   },
-  tabActive: { backgroundColor: color.primary, borderColor: color.primary },
-  tabLabel: { fontSize: font.small, fontWeight: '700', color: color.text },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: touch + 8 },
+  tabIcon: {
+    width: 56,
+    height: 30,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabIconActive: { backgroundColor: color.primarySoft },
+  tabLabel: { fontSize: 13, fontWeight: '700' },
 });

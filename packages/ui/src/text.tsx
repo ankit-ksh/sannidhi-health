@@ -1,0 +1,43 @@
+import { createContext, useContext, type ReactNode } from 'react';
+
+import type { Status } from './tokens';
+
+/**
+ * The few words the design system shows itself. The app fills these from its own
+ * dictionaries, so @sannidhi/ui never decides the language.
+ */
+export interface UiText {
+  appName: string;
+  loading: string;
+  error: string;
+  tryAgain: string;
+  home: string;
+  expand: string;
+  collapse: string;
+  status: Record<Status, string>;
+  statusA11y: (label: string) => string;
+  newCount: (label: string, n: number) => string;
+}
+
+const english: UiText = {
+  appName: 'Sannidhi',
+  loading: 'Loading…',
+  error: 'Something went wrong.',
+  tryAgain: 'Try again',
+  home: 'Home',
+  expand: 'Expand sidebar',
+  collapse: 'Collapse sidebar',
+  status: { green: 'Doing okay', amber: 'Needs attention', red: 'Urgent' },
+  statusA11y: (label) => `Status: ${label}`,
+  newCount: (label, n) => `${label}, ${n} new`,
+};
+
+const UiTextContext = createContext<UiText>(english);
+
+export function UiTextProvider({ value, children }: { value: UiText; children: ReactNode }) {
+  return <UiTextContext.Provider value={value}>{children}</UiTextContext.Provider>;
+}
+
+export function useUiText() {
+  return useContext(UiTextContext);
+}

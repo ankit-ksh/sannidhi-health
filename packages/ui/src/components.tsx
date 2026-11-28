@@ -1,6 +1,9 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,7 +18,14 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from './icon';
+import { useUiText } from './text';
 import { color, font, layout, radius, space, status, touch, type Status } from './tokens';
+
+/** One step in the breadcrumb trail. The last one is the current page (no onPress). */
+export interface Crumb {
+  label: string;
+  onPress?: () => void;
+}
 
 /** A full screen on its own (sign-in, the call): handles the safe area itself. */
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
@@ -31,21 +41,29 @@ export function Page({
   title,
   subtitle,
   actions,
+  crumbs,
   children,
   scroll = true,
-  wide = false,
 }: {
   title?: string;
   subtitle?: string;
   actions?: ReactNode;
+  /** Where this page sits, e.g. Members › Ravi Sharma. Shown above the title. */
+  crumbs?: Crumb[];
   children: ReactNode;
   scroll?: boolean;
-  /** Allow a wider content area (for pages that use Columns). */
-  wide?: boolean;
 }) {
   return (
     <View style={styles.screen}>
-      <Content scroll={scroll} wide={wide}>
+      {crumbs?.length ? (
+        // Pinned above the scrolling content, so "where am I" never scrolls away.
+        <View style={styles.crumbBar}>
+          <View style={styles.crumbInner}>
+            <Breadcrumbs items={crumbs} />
+          </View>
+        </View>
+      ) : null}
+      <Content scroll={scroll}>
         {title ? <PageHeader title={title} subtitle={subtitle} actions={actions} /> : null}
         {children}
       </Content>
@@ -53,17 +71,31 @@ export function Page({
   );
 }
 
-function Content({
-  children,
-  scroll,
-  wide = false,
-}: {
-  children: ReactNode;
-  scroll: boolean;
-  wide?: boolean;
-}) {
+/**
+ * Every page has the same content width, so the main area never jumps between pages.
+ * On web the content fades in softly (phones already animate screen changes natively).
+ */
+function Content({ children, scroll }: { children: ReactNode; scroll: boolean }) {
+  const [enter] = useState(() => new Animated.Value(Platform.OS === 'web' ? 0 : 1));
+  useEffect(() => {
+    Animated.timing(enter, {
+      toValue: 1,
+      duration: 180,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [enter]);
   const body = (
-    <View style={[styles.content, wide && { maxWidth: layout.contentWide }]}>{children}</View>
+    <Animated.View
+      style={[
+        styles.content,
+        {
+          opacity: enter,
+          transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }],
+        },
+      ]}>
+      {children}
+    </Animated.View>
   );
   return scroll ? <ScrollView contentContainerStyle={styles.scroll}>{body}</ScrollView> : body;
 }
@@ -84,6 +116,41 @@ export function PageHeader({
         {subtitle ? <Body muted>{subtitle}</Body> : null}
       </View>
       {actions ? <Row>{actions}</Row> : null}
+    </View>
+  );
+}
+
+/** Where you are, and one tap back to any level above. */
+export function Breadcrumbs({ items }: { items: Crumb[] }) {
+  return (
+    <View accessibilityRole="list" style={styles.crumbs}>
+      {items.map((c, i) => {
+        const last = i === items.length - 1;
+        return (
+          <View key={`${i}-${c.label}`} style={styles.crumb}>
+            {c.onPress && !last ? (
+              <Pressable
+                accessibilityRole="link"
+                onPress={c.onPress}
+                hitSlop={8}
+                style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+                  styles.crumbLink,
+                  (pressed || hovered) && { backgroundColor: color.primarySoft },
+                ]}>
+                <Text style={styles.crumbLinkText}>{c.label}</Text>
+              </Pressable>
+            ) : (
+              <Text
+                style={styles.crumbCurrent}
+                numberOfLines={1}
+                accessibilityState={{ selected: last }}>
+                {c.label}
+              </Text>
+            )}
+            {last ? null : <Icon name="chevron-forward" size={16} color={color.textMuted} />}
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -212,12 +279,14 @@ export function Button({
 
 /** Status is always colour + icon + word, so it works for colour-blind users too. */
 export function StatusBadge({ value, size = 'md' }: { value: Status | null; size?: 'md' | 'lg' }) {
+  const text = useUiText();
   if (!value) return null;
   const s = status[value];
+  const label = text.status[value];
   return (
     <View
       accessible
-      accessibilityLabel={`Status: ${s.label}`}
+      accessibilityLabel={text.statusA11y(label)}
       style={[
         styles.badge,
         { backgroundColor: s.bg, borderColor: s.border },
@@ -225,7 +294,7 @@ export function StatusBadge({ value, size = 'md' }: { value: Status | null; size
       ]}>
       <Icon name={s.icon} size={size === 'lg' ? 20 : 17} color={s.fg} />
       <Text style={[styles.badgeText, { color: s.fg }, size === 'lg' && { fontSize: font.large }]}>
-        {s.label}
+        {label}
       </Text>
     </View>
   );
@@ -285,20 +354,31 @@ export function ErrorText({ children }: { children?: ReactNode }) {
   );
 }
 
-export function Loading({ label = 'Loading…' }: { label?: string }) {
+/** Shown only if loading takes a moment: quick loads don't flash a spinner. */
+export function Loading({ label, delayMs = 250 }: { label?: string; delayMs?: number }) {
+  const text = useUiText();
+  const [visible, setVisible] = useState(delayMs === 0);
+  useEffect(() => {
+    if (delayMs === 0) return;
+    const timer = setTimeout(() => setVisible(true), delayMs);
+    return () => clearTimeout(timer);
+  }, [delayMs]);
+  if (!visible) return <View style={styles.center} />;
   return (
     <View style={styles.center} accessibilityLiveRegion="polite">
       <ActivityIndicator size="large" color={color.primary} />
-      <Body muted>{label}</Body>
+      <Body muted>{label ?? text.loading}</Body>
     </View>
   );
 }
 
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+/** A failed request. `message` is already in the viewer's language; default is generic. */
+export function ErrorState({ message, onRetry }: { message?: string; onRetry?: () => void }) {
+  const text = useUiText();
   return (
     <Card style={{ borderColor: color.danger }}>
-      <Body style={{ color: color.danger }}>Something went wrong: {message}</Body>
-      {onRetry ? <Button label="Try again" variant="secondary" onPress={onRetry} /> : null}
+      <Body style={{ color: color.danger }}>{message ?? text.error}</Body>
+      {onRetry ? <Button label={text.tryAgain} variant="secondary" onPress={onRetry} /> : null}
     </Card>
   );
 }
@@ -317,6 +397,20 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
 }
 
 const styles = StyleSheet.create({
+  crumbBar: { borderBottomWidth: 1, borderBottomColor: color.border, backgroundColor: color.bg },
+  crumbInner: {
+    width: '100%',
+    maxWidth: layout.content,
+    alignSelf: 'center',
+    paddingHorizontal: space.lg,
+    paddingTop: space.lg,
+    paddingBottom: space.sm,
+  },
+  crumbs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: space.xs },
+  crumb: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginRight: space.xs },
+  crumbLink: { paddingHorizontal: space.xs, paddingVertical: 2, borderRadius: radius.sm },
+  crumbLinkText: { fontSize: font.small, fontWeight: '700', color: color.primary },
+  crumbCurrent: { fontSize: font.small, color: color.textMuted, maxWidth: 320 },
   screen: { flex: 1, backgroundColor: color.bg },
   scroll: { flexGrow: 1 },
   pageHeader: {

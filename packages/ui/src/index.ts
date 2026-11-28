@@ -5,4 +5,6 @@
 export * from './tokens';
 export * from './components';
 export * from './icon';
+export * from './logo';
 export * from './shell';
+export * from './text';
