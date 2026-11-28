@@ -5,6 +5,9 @@
   "description": "Sannidhi design system: tokens, components and the app shell (React Native + web)",
   "main": "src/index.ts",
   "types": "src/index.ts",
+  "scripts": {
+    "lint": "node ../../apps/app/node_modules/eslint/bin/eslint.js src"
+  },
   "peerDependencies": {
     "@expo/vector-icons": "*",
     "react": "*",
