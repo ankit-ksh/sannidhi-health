@@ -167,8 +167,9 @@ export interface CallStart extends CallTurn {
 }
 
 export interface CallResult {
-  call_id: number;
-  status: StatusValue;
+  /** null when nothing was saved: the member never answered. */
+  call_id: number | null;
+  status: StatusValue | null;
   summary: string;
   reasons: string[];
 }

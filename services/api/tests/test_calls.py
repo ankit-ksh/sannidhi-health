@@ -44,6 +44,21 @@ def test_member_call_is_saved_with_facts(client):
     assert again.status_code == 404
 
 
+def test_call_with_no_answers_is_not_saved(client):
+    before = client.get("/api/members/kamla/calls", headers=as_user("priya")).json()
+    start = _start(client, "kamla", "kamla")
+    res = client.post(f"/api/calls/{start['call_id']}/finish", headers=as_user("kamla"),
+                      data={"duration_s": "24"})
+    assert res.status_code == 200, res.text
+    out = res.json()
+    assert out["call_id"] is None and out["status"] is None and out["reasons"] == []
+    after = client.get("/api/members/kamla/calls", headers=as_user("priya")).json()
+    assert len(after) == len(before)
+    # Finishing is still one-time.
+    again = client.post(f"/api/calls/{start['call_id']}/finish", headers=as_user("kamla"))
+    assert again.status_code == 404
+
+
 def test_risk_call_turns_member_red_and_alerts_family_without_quoting(client):
     cid = _start(client, "ravi", "dr-meera")["call_id"]
     _say(client, cid, "dr-meera", "haan")

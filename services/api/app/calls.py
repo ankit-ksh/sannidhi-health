@@ -72,10 +72,18 @@ class TurnIn(BaseModel):
 
 
 class FinishOut(BaseModel):
-    call_id: int
-    status: str
+    call_id: int | None  # None: nothing was saved (the member never answered)
+    status: str | None
     summary: str
     reasons: list[str]
+
+
+# A call where the member said nothing tells us nothing about how they are, so it is not
+# saved and does not move their status.
+NOT_SAVED: dict[Lang, str] = {
+    "en": "No answers this time, so nothing was saved.",
+    "hi": "इस बार कोई जवाब नहीं मिला, इसलिए कुछ सेव नहीं हुआ।",
+}
 
 
 def _gc() -> None:
@@ -200,6 +208,9 @@ async def finish_call(call_id: str, duration_s: int = Form(0), channel: str = Fo
     markers = speech_markers(audio) if audio else None
 
     member_lines = [t["text"] for t in s.turns if t["who"] == "member"]
+    if not member_lines:
+        log.info("call %s for %s ended with no answers; not saved", s.id, s.member_id)
+        return FinishOut(call_id=None, status=None, summary=NOT_SAVED[lang], reasons=[])
     # What they chose to share matters most; otherwise their fullest answer.
     shared = f.open_share if len(f.open_share.split()) >= 3 else ""
     quote = shared or max(member_lines, key=lambda t: len(t.split()), default="")
