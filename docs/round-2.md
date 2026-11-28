@@ -47,9 +47,9 @@ sequenceDiagram
 
 | Area | Round 2 version |
 |---|---|
-| App | **Expo app, web target only**, served by Docker Compose. Screens for Member, Care Lead and Care Circle |
+| App | **Expo app, web target only**, served by Docker Compose. Screens for Member, Care Lead and Care Circle, inside one app shell (sidebar on wide screens, top bar and tabs on phones) built from the `@sannidhi/ui` design system |
 | Login | **No real login.** Three seeded demo users and a role switcher |
-| Voice call | Browser mic → **WebSocket** → Pipecat bot (no Daily or WebRTC key needed) |
+| Voice call | **In the browser:** Web Speech recognition (hi-IN) and a Hindi voice; each answer goes to the API as text (`/api/calls/{id}/turn`). Only the member's answers are recorded, as 16 kHz WAV, for the speech measures. Typed answers where the browser can't listen. Pipecat comes with phone calls |
 | Speech pipeline (with keys) | Speech-to-text: Wispr Flow API or Sarvam (whichever wins a quick test) · conversation: Claude Haiku 5.5 · text-to-speech: Sarvam Bulbul |
 | **Demo mode (no keys)** | Browser's built-in Hindi speech recognition and voice, a scripted conversation, rule-based scoring. **`docker compose up` always works** |
 | After the call | Claude Sonnet 5.5 scoring (mood, sleep, medicines, risk, summary), with a rule-based fallback · Parselmouth pace and pause measures against the member's own baseline |
@@ -70,7 +70,7 @@ sequenceDiagram
 ## Compose services for Round 2
 
 ```
-web (static Expo web build) · api (FastAPI) · voice (Pipecat) · postgres
+web (static Expo web build) · api (FastAPI, also runs the call conversation) · postgres
 ```
 
 ## Timeline
