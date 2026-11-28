@@ -89,6 +89,14 @@ export default function MemberOverview() {
               side={
                 <Section title={t.member.sections}>
                   <LinkList>
+                    {p.see_scores || p.see_summaries ? (
+                      <LinkRow
+                        icon="stats-chart-outline"
+                        title={t.summary.title}
+                        hint={t.summary.hint}
+                        onPress={() => open('summary')}
+                      />
+                    ) : null}
                     {p.see_summaries || p.see_status ? (
                       <LinkRow
                         icon="call-outline"

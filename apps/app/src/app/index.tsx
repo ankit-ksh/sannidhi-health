@@ -319,8 +319,9 @@ const styles = StyleSheet.create({
   endText: { color: color.primaryText, fontWeight: '700', fontSize: font.small },
   alertCard: {
     position: 'absolute',
+    // Overlaps the phone's lower corner, below its End button.
     right: 0,
-    bottom: 40,
+    bottom: -36,
     width: 260,
     gap: space.sm,
     padding: space.lg,

@@ -133,6 +133,26 @@ export const hi: Dict = {
     backToCalls: 'कॉल',
   },
 
+  summary: {
+    title: 'कॉल का सारांश',
+    hint: 'पिछले 30 दिन कैसे रहे, सभी कॉल को मिलाकर',
+    subtitle: 'पिछले 30 दिन, सभी कॉल को मिलाकर।',
+    calls: 'कॉल',
+    mood: 'औसत मन',
+    sleep: 'औसत नींद',
+    meds: 'दवाई ली',
+    medsOf: (k, n) => `${n} में से ${k}`,
+    hours: (h) => `${h} घंटे`,
+    up: 'बढ़ रहा है',
+    down: 'घट रहा है',
+    steady: 'स्थिर',
+    trendA11y: (label, trend) => `${label}, ${trend}`,
+    changed: 'क्या बदला',
+    nothingChanged: 'हाल की कॉल में चिंता की कोई बात नहीं।',
+    words: 'उनके शब्दों में',
+    none: 'पिछले 30 दिनों में कोई कॉल नहीं।',
+  },
+
   settings: {
     title: 'सेटिंग',
     subtitle: 'सन्निधि आपके लिए कैसी दिखे और सुनाई दे।',

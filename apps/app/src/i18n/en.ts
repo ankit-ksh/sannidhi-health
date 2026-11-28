@@ -134,6 +134,26 @@ export const en = {
     backToCalls: 'Calls',
   },
 
+  summary: {
+    title: 'Calls summary',
+    hint: 'How the last 30 days went, across all calls',
+    subtitle: 'The last 30 days, across all calls.',
+    calls: 'Calls',
+    mood: 'Average mood',
+    sleep: 'Average sleep',
+    meds: 'Medicines taken',
+    medsOf: (k: number, n: number) => `${k} of ${n}`,
+    hours: (h: number) => `${h} h`,
+    up: 'Going up',
+    down: 'Going down',
+    steady: 'Steady',
+    trendA11y: (label: string, trend: string) => `${label}, ${trend}`,
+    changed: 'What changed',
+    nothingChanged: 'Nothing worrying in the recent calls.',
+    words: 'In their words',
+    none: 'No calls in the last 30 days.',
+  },
+
   settings: {
     title: 'Settings',
     subtitle: 'How Sannidhi looks and sounds for you.',
