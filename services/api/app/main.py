@@ -6,9 +6,10 @@ Sign-in and access checks live in app.auth; live calls in app.calls.
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import func, select
+from pydantic import BaseModel
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app import alerts as alert_rules
@@ -19,6 +20,7 @@ from app.config import get_settings
 from app.db import get_db
 from app.i18n import Lang, current_lang, localize, parse_lang, request_lang
 from app.models import Alert, Call, CarePlan, CircleLink, Member, Observation, User
+from app.paging import Page, PageParams, list_page, matches, page_params, split, sql_page
 from app.plan_parser import DAY_ORDER, parse_plan
 from app.schemas import (
     AlertOut,
@@ -157,12 +159,59 @@ def me(user: User = Depends(current_user)) -> User:
     return user
 
 
-@app.get("/api/members", response_model=list[MemberSummary])
-def list_members(user: User = Depends(current_user), db: Session = Depends(get_db),
+def _member_texts(m: Member) -> list[str | None]:
+    """What a member search looks at, in every language we show."""
+    fields = [m.name, m.preferred_name, m.city, m.condition]
+    return [*fields, *(localize(f, "hi") for f in fields if f)]
+
+
+@app.get("/api/members", response_model=Page[MemberSummary])
+def list_members(q: str | None = None, status: str | None = None, sort: str = "attention",
+                 desc: bool = False, p: PageParams = Depends(page_params),
+                 user: User = Depends(current_user), db: Session = Depends(get_db),
                  lang: Lang = Depends(request_lang)):
-    rank = {"red": 0, "amber": 1, "green": 2, None: 3}
-    items = [_summary(db, m, lvl, lang) for m, lvl in _visible_members(db, user)]
-    return sorted(items, key=lambda s: (rank.get(s.status, 3), s.name))  # attention first
+    """Search by name, city or condition; filter by status ("red,amber"); sort; page.
+
+    Status is computed from recent calls, so filtering happens after it is worked out.
+    Fine at the scale of one caseload; store status on the member when that grows.
+    """
+    wanted = split(status)
+    items = []
+    for m, level in _visible_members(db, user):
+        if not matches(q, *_member_texts(m)):
+            continue
+        summary = _summary(db, m, level, lang)
+        if wanted and (summary.status or "none") not in wanted:
+            continue
+        items.append(summary)
+    rank = {"red": 0, "amber": 1, "green": 2}
+    keys = {
+        "attention": lambda x: (rank.get(x.status, 3), localize(x.name, lang)),
+        "name": lambda x: localize(x.name, lang),
+        "last_call": lambda x: x.last_call_at.timestamp() if x.last_call_at else 0,
+        "alerts": lambda x: x.open_alerts,
+    }
+    if sort not in keys:
+        raise HTTPException(422, f"sort must be one of {', '.join(keys)}")
+    items.sort(key=keys[sort], reverse=desc)
+    page, total = list_page(items, p)
+    return Page(items=page, total=total, page=p.page, size=p.size)
+
+
+class Overview(BaseModel):
+    total: int
+    red: int
+    amber: int
+    green: int
+
+
+@app.get("/api/members/overview", response_model=Overview)
+def members_overview(user: User = Depends(current_user), db: Session = Depends(get_db),
+                     lang: Lang = Depends(request_lang)):
+    """How many people are urgent, need attention, are okay (for home pages)."""
+    statuses = [_summary(db, m, level, lang).status for m, level in _visible_members(db, user)]
+    return Overview(total=len(statuses), red=statuses.count("red"),
+                    amber=statuses.count("amber"), green=statuses.count("green"))
 
 
 @app.get("/api/members/{member_id}", response_model=MemberDetail)
@@ -187,9 +236,32 @@ def get_member(member_id: str, user: User = Depends(current_user),
     )
 
 
-@app.get("/api/members/{member_id}/calls", response_model=list[CallOut])
-def member_calls(member_id: str, days: int = 30, user: User = Depends(current_user),
+@app.get("/api/members/{member_id}/calls", response_model=Page[CallOut])
+def member_calls(member_id: str, q: str | None = None, status: str | None = None,
+                 channel: str | None = None, desc: bool = True,
+                 p: PageParams = Depends(page_params), user: User = Depends(current_user),
                  db: Session = Depends(get_db), lang: Lang = Depends(request_lang)):
+    """Every call for this member, newest first; search the summaries, filter, page."""
+    member, _, perms = member_access(db, user, member_id)
+    stmt = select(Call).where(Call.member_id == member.id)
+    if (statuses := split(status)) and perms.see_status:
+        stmt = stmt.where(Call.status.in_(statuses))
+    if channels := split(channel):
+        stmt = stmt.where(Call.channel.in_(channels))
+    if q and q.strip() and perms.see_summaries:
+        like = f"%{q.strip()}%"
+        stmt = stmt.where(or_(Call.summary.ilike(like), Call.summary_hi.ilike(like)))
+    order = Call.started_at.desc() if desc else Call.started_at.asc()
+    rows, total = sql_page(db, stmt.order_by(order, Call.id.desc()), p)
+    return Page(items=[_call_out(c, perms, lang) for c in rows], total=total,
+                page=p.page, size=p.size)
+
+
+@app.get("/api/members/{member_id}/trend", response_model=list[CallOut])
+def member_trend(member_id: str, days: int = Query(30, ge=1, le=90),
+                 user: User = Depends(current_user), db: Session = Depends(get_db),
+                 lang: Lang = Depends(request_lang)):
+    """The last few weeks of calls for the mood chart (bounded by days, so never huge)."""
     member, _, perms = member_access(db, user, member_id)
     since = datetime.now(UTC) - timedelta(days=days)
     calls = db.scalars(
@@ -209,24 +281,59 @@ def get_call(call_id: int, user: User = Depends(current_user), db: Session = Dep
     return _call_out(call, perms, lang)
 
 
-@app.get("/api/alerts", response_model=list[AlertOut])
-def list_alerts(user: User = Depends(current_user), db: Session = Depends(get_db),
-                lang: Lang = Depends(request_lang)):
-    out: list[AlertOut] = []
+def _alert_scope(db: Session, user: User) -> dict[str, tuple[Member, Permissions]]:
+    """Members whose alerts this person may see."""
+    scope = {}
     for member, level in _visible_members(db, user):
         perms = permissions(level)
-        if not perms.see_alerts:
-            continue
-        for a in db.scalars(select(Alert).where(Alert.member_id == member.id)):
-            out.append(AlertOut(
-                id=a.id, member_id=member.id, member_name=member.preferred_name,
-                level=a.level,
-                message=alert_rules.reasons_text(a.reason, lang) if perms.see_alert_reason
-                else alert_rules.family_message(localize(member.preferred_name, lang),
-                                                a.level, lang),
-                created_at=a.created_at, acknowledged=a.acknowledged_at is not None,
-            ))
-    return sorted(out, key=lambda a: (a.acknowledged, -a.created_at.timestamp()))
+        if perms.see_alerts:
+            scope[member.id] = (member, perms)
+    return scope
+
+
+@app.get("/api/alerts", response_model=Page[AlertOut])
+def list_alerts(q: str | None = None, level: str | None = None, state: str | None = None,
+                member_id: str | None = None, p: PageParams = Depends(page_params),
+                user: User = Depends(current_user), db: Session = Depends(get_db),
+                lang: Lang = Depends(request_lang)):
+    """New first, then newest. Search by member; filter by level, new/seen, one member."""
+    scope = _alert_scope(db, user)
+    ids = [mid for mid, (m, _) in scope.items()
+           if (not member_id or mid == member_id) and matches(q, *_member_texts(m))]
+    stmt = select(Alert).where(Alert.member_id.in_(ids))
+    if levels := split(level):
+        stmt = stmt.where(Alert.level.in_(levels))
+    if state == "new":
+        stmt = stmt.where(Alert.acknowledged_at.is_(None))
+    elif state == "seen":
+        stmt = stmt.where(Alert.acknowledged_at.is_not(None))
+    seen_last = case((Alert.acknowledged_at.is_(None), 0), else_=1)
+    rows, total = sql_page(
+        db, stmt.order_by(seen_last, Alert.created_at.desc(), Alert.id.desc()), p)
+    items = []
+    for a in rows:
+        member, perms = scope[a.member_id]
+        items.append(AlertOut(
+            id=a.id, member_id=member.id, member_name=member.preferred_name, level=a.level,
+            message=alert_rules.reasons_text(a.reason, lang) if perms.see_alert_reason
+            else alert_rules.family_message(localize(member.preferred_name, lang),
+                                            a.level, lang),
+            created_at=a.created_at, acknowledged=a.acknowledged_at is not None,
+        ))
+    return Page(items=items, total=total, page=p.page, size=p.size)
+
+
+class AlertCount(BaseModel):
+    new: int
+
+
+@app.get("/api/alerts/count", response_model=AlertCount)
+def count_alerts(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """New (unseen) alerts, for the badge in the navigation."""
+    ids = list(_alert_scope(db, user))
+    n = db.scalar(select(func.count()).select_from(Alert)
+                  .where(Alert.member_id.in_(ids), Alert.acknowledged_at.is_(None))) or 0
+    return AlertCount(new=n)
 
 
 @app.post("/api/alerts/{alert_id}/ack", status_code=204)
@@ -265,16 +372,23 @@ def save_plan(member_id: str, body: PlanIn, user: User = Depends(current_user),
     return plan
 
 
-@app.get("/api/members/{member_id}/observations", response_model=list[ObservationOut])
-def list_observations(member_id: str, user: User = Depends(current_user),
+@app.get("/api/members/{member_id}/observations", response_model=Page[ObservationOut])
+def list_observations(member_id: str, q: str | None = None,
+                      p: PageParams = Depends(page_params), user: User = Depends(current_user),
                       db: Session = Depends(get_db)):
     member, level, _ = member_access(db, user, member_id)
-    query = select(Observation).where(Observation.member_id == member.id)
+    stmt = select(Observation).where(Observation.member_id == member.id)
     if level not in (Level.FULL, Level.PRIMARY):
-        query = query.where(Observation.author_id == user.id)  # only your own notes
-    rows = db.scalars(query.order_by(Observation.created_at.desc()))
-    return [ObservationOut(id=o.id, author_name=db.get(User, o.author_id).name, text=o.text,
-                           created_at=o.created_at) for o in rows]
+        stmt = stmt.where(Observation.author_id == user.id)  # only your own notes
+    if q and q.strip():
+        stmt = stmt.where(Observation.text.ilike(f"%{q.strip()}%"))
+    rows, total = sql_page(
+        db, stmt.order_by(Observation.created_at.desc(), Observation.id.desc()), p)
+    authors = {u.id: u.name for u in db.scalars(
+        select(User).where(User.id.in_({o.author_id for o in rows})))}
+    return Page(items=[ObservationOut(id=o.id, author_name=authors.get(o.author_id, ""),
+                                      text=o.text, created_at=o.created_at) for o in rows],
+                total=total, page=p.page, size=p.size)
 
 
 @app.post("/api/members/{member_id}/observations", response_model=ObservationOut,

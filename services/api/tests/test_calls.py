@@ -37,7 +37,7 @@ def test_member_call_is_saved_with_facts(client):
     out = res.json()
     assert out["status"] == "green"
     assert "Slept about 7 hours" in out["summary"]
-    calls = client.get("/api/members/kamla/calls", headers=as_user("priya")).json()
+    calls = client.get("/api/members/kamla/calls", headers=as_user("priya")).json()["items"]
     assert calls[0]["mood"] == 8 and calls[0]["duration_s"] == 95
     # A finished call cannot be reused.
     again = client.post(f"/api/calls/{cid}/finish", headers=as_user("kamla"))
@@ -45,14 +45,14 @@ def test_member_call_is_saved_with_facts(client):
 
 
 def test_call_with_no_answers_is_not_saved(client):
-    before = client.get("/api/members/kamla/calls", headers=as_user("priya")).json()
+    before = client.get("/api/members/kamla/calls", headers=as_user("priya")).json()["items"]
     start = _start(client, "kamla", "kamla")
     res = client.post(f"/api/calls/{start['call_id']}/finish", headers=as_user("kamla"),
                       data={"duration_s": "24"})
     assert res.status_code == 200, res.text
     out = res.json()
     assert out["call_id"] is None and out["status"] is None and out["reasons"] == []
-    after = client.get("/api/members/kamla/calls", headers=as_user("priya")).json()
+    after = client.get("/api/members/kamla/calls", headers=as_user("priya")).json()["items"]
     assert len(after) == len(before)
     # Finishing is still one-time.
     again = client.post(f"/api/calls/{start['call_id']}/finish", headers=as_user("kamla"))
@@ -67,6 +67,6 @@ def test_risk_call_turns_member_red_and_alerts_family_without_quoting(client):
     out = client.post(f"/api/calls/{cid}/finish", headers=as_user("dr-meera"),
                       data={"duration_s": "60"}).json()
     assert out["status"] == "red"
-    alerts = client.get("/api/alerts", headers=as_user("sunita")).json()
+    alerts = client.get("/api/alerts", headers=as_user("sunita")).json()["items"]
     red = [a for a in alerts if a["member_id"] == "ravi" and a["level"] == "red"]
     assert red and "jeene" not in (red[0].get("family_message") or "")
