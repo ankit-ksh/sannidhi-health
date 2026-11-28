@@ -1,52 +1,74 @@
-const DAY_LABEL: Record<string, string> = {
-  mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun',
-};
-export const DAY_KEYS = Object.keys(DAY_LABEL);
-export const dayLabel = (d: string) => DAY_LABEL[d] ?? d;
+import { useMemo } from 'react';
 
-export const TOPIC_LABEL: Record<string, string> = {
-  sleep: 'Sleep',
-  medicines: 'Medicines',
-  mood: 'Mood',
-  anxiety: 'Anxiety',
-  memory: 'Memory',
-  appetite: 'Appetite',
-  loneliness: 'Loneliness',
-};
-export const TOPIC_KEYS = Object.keys(TOPIC_LABEL);
+import { LOCALE, useLanguage } from '@/i18n';
 
-export const LANGUAGE_LABEL: Record<string, string> = {
-  'hi-IN': 'Hindi',
-  'en-IN': 'English',
-  'mr-IN': 'Marathi',
-  'ta-IN': 'Tamil',
-  'bn-IN': 'Bengali',
-};
+export const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+export const TOPIC_KEYS = [
+  'sleep',
+  'medicines',
+  'mood',
+  'anxiety',
+  'memory',
+  'appetite',
+  'loneliness',
+] as const;
+export const CALL_LANGUAGES = ['hi-IN', 'en-IN', 'mr-IN', 'ta-IN', 'bn-IN'] as const;
 
-const dateFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' });
-const timeFmt = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit' });
-const weekdayFmt = new Intl.DateTimeFormat('en-IN', { weekday: 'long' });
-
-export function shortDate(iso: string) {
-  return dateFmt.format(new Date(iso));
+/** Calls are planned in Indian time, so times show in IST whatever the device is set to. */
+const TZ = 'Asia/Kolkata';
+const istParts = new Intl.DateTimeFormat('en-CA', {
+  timeZone: TZ,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+function ist(d: Date) {
+  const p = Object.fromEntries(istParts.formatToParts(d).map((x) => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour), minute: Number(p.minute) };
 }
+const dayNumber = (d: Date) => Date.parse(`${ist(d).day}T00:00:00Z`) / 86_400_000;
 
-export function relativeDay(iso: string) {
-  const d = new Date(iso);
-  const today = new Date();
-  const days = Math.round(
-    (new Date(d.toDateString()).getTime() - new Date(today.toDateString()).getTime()) / 86_400_000,
-  );
-  if (days === 0) return `Today, ${timeFmt.format(d)}`;
-  if (days === 1) return `Tomorrow, ${timeFmt.format(d)}`;
-  if (days === -1) return `Yesterday, ${timeFmt.format(d)}`;
-  if (days > 1 && days < 7) return `${weekdayFmt.format(d)}, ${timeFmt.format(d)}`;
-  return `${dateFmt.format(d)}, ${timeFmt.format(d)}`;
-}
+/** Dates, times, days and topics in the viewer's language. */
+export function useFormat() {
+  const { lang, t } = useLanguage();
+  return useMemo(() => {
+    const locale = LOCALE[lang];
+    const dateFmt = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: TZ });
+    const timeFmt = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone: TZ });
+    // Hindi says the part of the day ("शाम 8:00"), not am/pm.
+    const clock = (d: Date) => {
+      if (lang !== 'hi') return timeFmt.format(d);
+      const { hour: h, minute } = ist(d);
+      const part =
+        h >= 4 && h < 12 ? 'सुबह' : h >= 12 && h < 16 ? 'दोपहर' : h >= 16 && h < 20 ? 'शाम' : 'रात';
+      return `${part} ${h % 12 || 12}:${String(minute).padStart(2, '0')}`;
+    };
+    const weekdayFmt = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: TZ });
 
-export function time12(hhmm: string) {
-  const [h, m] = hhmm.split(':').map(Number);
-  const d = new Date();
-  d.setHours(h, m, 0, 0);
-  return timeFmt.format(d);
+    const relativeDay = (iso: string) => {
+      const d = new Date(iso);
+      const days = Math.round(dayNumber(d) - dayNumber(new Date()));
+      const time = clock(d);
+      if (days === 0) return t.time.today(time);
+      if (days === 1) return t.time.tomorrow(time);
+      if (days === -1) return t.time.yesterday(time);
+      if (days > 1 && days < 7) return t.time.other(weekdayFmt.format(d), time);
+      return t.time.other(dateFmt.format(d), time);
+    };
+
+    // A plan time like "20:00" is already IST: build that instant in IST.
+    const time12 = (hhmm: string) => clock(new Date(`2026-01-01T${hhmm}:00+05:30`));
+
+    return {
+      relativeDay,
+      time12,
+      shortDate: (iso: string) => dateFmt.format(new Date(iso)),
+      day: (d: string) => (t.day as Record<string, string>)[d] ?? d,
+      topic: (k: string) => (t.topic as Record<string, string>)[k] ?? k,
+      callLanguage: (code: string) => t.callLanguage[code] ?? code,
+    };
+  }, [lang, t]);
 }

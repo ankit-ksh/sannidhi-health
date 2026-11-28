@@ -16,7 +16,11 @@ export function QueryView<T>({
   loadingLabel?: string;
   children: (data: T) => ReactNode;
 }) {
-  if (query.isError) return <ErrorState message={query.error.message} onRetry={query.refetch} />;
+  // The generic, translated message; the technical detail goes to the console.
+  if (query.isError) {
+    console.warn(query.error.message);
+    return <ErrorState onRetry={query.refetch} />;
+  }
   if (query.data === undefined) return <Loading label={loadingLabel} />;
   return <>{children(query.data)}</>;
 }

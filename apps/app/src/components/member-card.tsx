@@ -2,15 +2,18 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { color, font, radius, Small, space, status, StatusBadge } from '@sannidhi/ui';
+import { useT } from '@/i18n';
 import type { MemberSummary } from '@/lib/api';
-import { relativeDay } from '@/lib/format';
+import { useFormat } from '@/lib/format';
 
 export function MemberCard({ m }: { m: MemberSummary }) {
+  const t = useT();
+  const { relativeDay } = useFormat();
   const tone = m.status ? status[m.status] : null;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${m.name}${m.status ? `, ${status[m.status].label}` : ''}. Open details`}
+      accessibilityLabel={t.member.openDetails(m.name, m.status ? t.status[m.status] : '')}
       onPress={() => router.push({ pathname: '/member/[id]', params: { id: m.id } })}
       style={({ pressed }) => [
         styles.card,
@@ -39,11 +42,11 @@ export function MemberCard({ m }: { m: MemberSummary }) {
       ) : null}
 
       <View style={styles.meta}>
-        {m.last_call_at ? <Small>Last call: {relativeDay(m.last_call_at)}</Small> : null}
-        {m.next_call ? <Small>Next call: {relativeDay(m.next_call)}</Small> : null}
+        {m.last_call_at ? <Small>{t.member.lastCall(relativeDay(m.last_call_at))}</Small> : null}
+        {m.next_call ? <Small>{t.member.nextCall(relativeDay(m.next_call))}</Small> : null}
         {m.open_alerts ? (
           <Small style={{ color: color.danger, fontWeight: '700' }}>
-            {m.open_alerts} open alert{m.open_alerts > 1 ? 's' : ''}
+            {t.member.openAlerts(m.open_alerts)}
           </Small>
         ) : null}
       </View>

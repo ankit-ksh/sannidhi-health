@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Body, Button, Card, ErrorText, Small, space, TextField } from '@sannidhi/ui';
-import { relativeDay } from '@/lib/format';
+import { useT } from '@/i18n';
+import { useFormat } from '@/lib/format';
 import { useAddObservation, useObservations } from '@/lib/queries';
 
 /** Notes from family or the Care Lead ("He sounded very quiet on Sunday"). */
 export function Observations({ memberId, canAdd }: { memberId: string; canAdd: boolean }) {
+  const t = useT();
+  const { relativeDay } = useFormat();
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const list = useObservations(memberId);
@@ -17,23 +20,23 @@ export function Observations({ memberId, canAdd }: { memberId: string; canAdd: b
       {canAdd ? (
         <Card>
           <TextField
-            accessibilityLabel="Add a note"
+            accessibilityLabel={t.notes.a11y}
             multiline
             value={text}
-            onChangeText={(t) => {
-              setText(t);
+            onChangeText={(value) => {
+              setText(value);
               setError(null);
             }}
-            placeholder="Anything you noticed? Speak it with Wispr Flow or type it."
+            placeholder={t.notes.placeholder}
           />
           <ErrorText>{error ?? add.error?.message}</ErrorText>
           <Button
-            label="Add note"
+            label={t.notes.add}
             loading={add.isPending}
             onPress={() =>
               text.trim()
                 ? add.mutate(text, { onSuccess: () => setText('') })
-                : setError('Write or speak a note first.')
+                : setError(t.notes.empty)
             }
           />
         </Card>
@@ -48,7 +51,7 @@ export function Observations({ memberId, canAdd }: { memberId: string; canAdd: b
           </Card>
         ))
       ) : (
-        <Small>No notes yet.</Small>
+        <Small>{t.notes.none}</Small>
       )}
     </View>
   );

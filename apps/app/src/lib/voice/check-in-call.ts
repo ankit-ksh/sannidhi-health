@@ -163,7 +163,7 @@ export class CheckInCall {
 
   /** Say Sannidhi's line, then finish or wait for the member. */
   private async respond(turn: CallTurn) {
-    this.add({ who: 'sannidhi', text: turn.reply.caption });
+    this.add({ who: 'sannidhi', text: turn.reply.text });
     this.set({ phase: 'speaking' });
     await speak(turn.reply.text, { slow: this.slow });
     if (!this.active) return;

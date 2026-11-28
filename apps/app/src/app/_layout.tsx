@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { LanguageProvider } from '@/i18n';
 import { SessionProvider } from '@/lib/session';
 import { color } from '@sannidhi/ui';
 
@@ -14,15 +15,17 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <SessionProvider>
-          <StatusBar style="dark" />
-          <Stack
-            screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }}>
-            <Stack.Screen name="index" options={{ title: 'Sannidhi' }} />
-            <Stack.Screen name="(app)" />
-            <Stack.Screen name="call" options={{ title: 'Call', presentation: 'fullScreenModal' }} />
-          </Stack>
-        </SessionProvider>
+        <LanguageProvider>
+          <SessionProvider>
+            <StatusBar style="dark" />
+            <Stack
+              screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }}>
+              <Stack.Screen name="index" />
+              <Stack.Screen name="start" />
+              <Stack.Screen name="(app)" />
+            </Stack>
+          </SessionProvider>
+        </LanguageProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
   );

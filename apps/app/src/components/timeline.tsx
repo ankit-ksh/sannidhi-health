@@ -2,22 +2,25 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { color, font, Icon, Small, space, status } from '@sannidhi/ui';
 import type { CallItem } from '@/lib/api';
-import { shortDate } from '@/lib/format';
+import { useT } from '@/i18n';
+import { useFormat } from '@/lib/format';
 
 const BAR_MAX = 120;
 
 /** 30-day mood timeline: one bar per call, coloured and marked by that call's status. */
 export function MoodTimeline({ calls }: { calls: CallItem[] }) {
+  const t = useT();
+  const { shortDate } = useFormat();
   const ordered = [...calls].reverse(); // oldest → newest
   const withMood = ordered.filter((c) => c.mood != null);
-  if (!withMood.length) return <Small>No mood scores yet.</Small>;
+  if (!withMood.length) return <Small>{t.timeline.noMood}</Small>;
 
   const summary = withMood
-    .map((c) => `${shortDate(c.started_at)}: mood ${c.mood}`)
+    .map((c) => t.timeline.point(shortDate(c.started_at), c.mood ?? 0))
     .join(', ');
 
   return (
-    <View accessible accessibilityLabel={`Mood over the last 30 days. ${summary}`}>
+    <View accessible accessibilityLabel={t.timeline.a11y(summary)}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         <View style={styles.chart}>
           {withMood.map((c) => {
@@ -44,13 +47,14 @@ export function MoodTimeline({ calls }: { calls: CallItem[] }) {
           })}
         </View>
       </ScrollView>
-      <Small>Mood (1–10) after each call. The alert icon marks a call that needs attention.</Small>
+      <Small>{t.timeline.legend}</Small>
     </View>
   );
 }
 
 /** Speech pace in the latest calls vs the member's own usual pace. */
 export function SpeechPace({ calls }: { calls: CallItem[] }) {
+  const t = useT();
   const rates = calls.map((c) => c.speech_rate).filter((r): r is number => r != null);
   if (rates.length < 4) return null;
   const recent = rates.slice(0, 2);
@@ -64,10 +68,7 @@ export function SpeechPace({ calls }: { calls: CallItem[] }) {
         {change > 0 ? '+' : ''}
         {change}%
       </Text>
-      <Small>
-        Speaking pace in the last 2 calls vs their usual
-        {slower ? ' (noticeably slower)' : ''}. Measured from the voice, not the words.
-      </Small>
+      <Small>{t.timeline.pace(slower)}</Small>
     </View>
   );
 }

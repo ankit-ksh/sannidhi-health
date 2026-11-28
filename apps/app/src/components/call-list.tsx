@@ -3,22 +3,25 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Body, Card, color, font, Row, Small, space, StatusBadge } from '@sannidhi/ui';
 import type { CallItem } from '@/lib/api';
-import { relativeDay } from '@/lib/format';
+import { useT } from '@/i18n';
+import { useFormat } from '@/lib/format';
 
 function CallRow({ call }: { call: CallItem }) {
+  const t = useT();
+  const { relativeDay } = useFormat();
   const [open, setOpen] = useState(false);
   const facts = [
-    call.mood != null ? `Mood ${call.mood}/10` : null,
-    call.sleep_hours != null ? `Sleep ${call.sleep_hours} h` : null,
-    call.meds_taken != null ? (call.meds_taken ? 'Medicines taken' : 'Medicines missed') : null,
+    call.mood != null ? t.calls.mood(call.mood) : null,
+    call.sleep_hours != null ? t.calls.sleep(call.sleep_hours) : null,
+    call.meds_taken != null ? (call.meds_taken ? t.calls.medsTaken : t.calls.medsMissed) : null,
   ].filter(Boolean);
 
   return (
     <Card>
       <Row style={{ justifyContent: 'space-between' }}>
         <Small>
-          {relativeDay(call.started_at)} · {Math.round(call.duration_s / 60)} min ·{' '}
-          {call.channel === 'app' ? 'App call' : 'Phone call'}
+          {relativeDay(call.started_at)} · {t.calls.minutes(Math.round(call.duration_s / 60))} ·{' '}
+          {call.channel === 'app' ? t.calls.app : t.calls.phone}
         </Small>
         <StatusBadge value={call.status} />
       </Row>
@@ -31,15 +34,15 @@ function CallRow({ call }: { call: CallItem }) {
           accessibilityState={{ expanded: open }}
           onPress={() => setOpen(!open)}
           style={styles.toggle}>
-          <Text style={styles.toggleText}>{open ? 'Hide transcript' : 'Show transcript'}</Text>
+          <Text style={styles.toggleText}>{open ? t.calls.hideTranscript : t.calls.showTranscript}</Text>
         </Pressable>
       ) : null}
       {open && call.transcript ? (
         <View style={{ gap: space.sm }}>
-          {call.transcript.map((t, i) => (
+          {call.transcript.map((line, i) => (
             <Text key={i} style={styles.line}>
-              <Text style={{ fontWeight: '700' }}>{t.who === 'sannidhi' ? 'Sannidhi' : 'Member'}: </Text>
-              {t.text}
+              <Text style={{ fontWeight: '700' }}>{line.who === 'sannidhi' ? t.calls.sannidhi : t.calls.memberSpeaker}: </Text>
+              {line.text}
             </Text>
           ))}
         </View>
@@ -49,8 +52,9 @@ function CallRow({ call }: { call: CallItem }) {
 }
 
 export function CallList({ calls, limit = 5 }: { calls: CallItem[]; limit?: number }) {
+  const t = useT();
   const [all, setAll] = useState(false);
-  if (!calls.length) return <Small>No calls yet.</Small>;
+  if (!calls.length) return <Small>{t.calls.none}</Small>;
   const shown = all ? calls : calls.slice(0, limit);
   return (
     <View style={{ gap: space.md }}>
@@ -60,7 +64,7 @@ export function CallList({ calls, limit = 5 }: { calls: CallItem[]; limit?: numb
       {calls.length > limit ? (
         <Pressable accessibilityRole="button" onPress={() => setAll(!all)} style={styles.toggle}>
           <Text style={styles.toggleText}>
-            {all ? 'Show fewer calls' : `Show all ${calls.length} calls`}
+            {all ? t.calls.showFewer : t.calls.showAll(calls.length)}
           </Text>
         </Pressable>
       ) : null}

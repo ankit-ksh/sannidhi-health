@@ -14,33 +14,34 @@ import {
   TextField,
 } from '@sannidhi/ui';
 import { type ParsedPlan, type Plan } from '@/lib/api';
-import {
-  DAY_KEYS,
-  LANGUAGE_LABEL,
-  TOPIC_KEYS,
-  TOPIC_LABEL,
-  dayLabel,
-  time12,
-} from '@/lib/format';
+import { useT } from '@/i18n';
+import { CALL_LANGUAGES, DAY_KEYS, TOPIC_KEYS, useFormat } from '@/lib/format';
 import { useParsePlan, useSavePlan } from '@/lib/queries';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function PlanSummary({ plan }: { plan: Plan }) {
+  const t = useT();
+  const f = useFormat();
   return (
     <View style={{ gap: space.xs }}>
       <Body>
-        {plan.days.map(dayLabel).join(', ')} at {time12(plan.time)} in{' '}
-        {LANGUAGE_LABEL[plan.language] ?? plan.language}
+        {t.plan.when(
+          plan.days.map(f.day).join(t.plan.listJoin),
+          f.time12(plan.time),
+          f.callLanguage(plan.language),
+        )}
       </Body>
-      <Small>Asks about: {plan.topics.map((t) => TOPIC_LABEL[t] ?? t).join(', ')}</Small>
-      {plan.alert_rule ? <Small>Alert rule: {plan.alert_rule}</Small> : null}
+      <Small>{t.plan.asks(plan.topics.map(f.topic).join(t.plan.listJoin))}</Small>
+      {plan.alert_rule ? <Small>{t.plan.rule(plan.alert_rule)}</Small> : null}
     </View>
   );
 }
 
 /** Care plan: dictate it (Wispr Flow), turn it into settings, check, save. */
 export function PlanEditor({ memberId, plan, canEdit }: { memberId: string; plan: Plan | null; canEdit: boolean }) {
+  const t = useT();
+  const f = useFormat();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Plan | null>(plan);
   const [dictation, setDictation] = useState('');
@@ -63,10 +64,10 @@ export function PlanEditor({ memberId, plan, canEdit }: { memberId: string; plan
   if (!editing || !draft) {
     return (
       <Card>
-        {plan ? <PlanSummary plan={plan} /> : <Body muted>No care plan yet.</Body>}
+        {plan ? <PlanSummary plan={plan} /> : <Body muted>{t.plan.none}</Body>}
         {canEdit ? (
           <Button
-            label={plan ? 'Change care plan' : 'Create care plan'}
+            label={plan ? t.plan.change : t.plan.create}
             variant="secondary"
             onPress={() => {
               setDraft(plan ?? { dictation: '', days: [], time: '10:00', language: 'hi-IN', topics: [], alert_rule: '' });
@@ -80,13 +81,13 @@ export function PlanEditor({ memberId, plan, canEdit }: { memberId: string; plan
     );
   }
 
-  const toggle = (list: string[], key: string) =>
+  const toggle = (list: string[], key: string): string[] =>
     list.includes(key) ? list.filter((k) => k !== key) : [...list, key];
 
   const submit = () => {
-    if (!draft.days.length) return setError('Pick at least one day.');
-    if (!TIME_RE.test(draft.time)) return setError('Time must look like 20:00.');
-    if (!draft.topics.length) return setError('Pick at least one thing to ask about.');
+    if (!draft.days.length) return setError(t.plan.needDay);
+    if (!TIME_RE.test(draft.time)) return setError(t.plan.badTime);
+    if (!draft.topics.length) return setError(t.plan.needTopic);
     setError(null);
     save.mutate(
       { ...draft, days: DAY_KEYS.filter((d) => draft.days.includes(d)) },
@@ -96,17 +97,17 @@ export function PlanEditor({ memberId, plan, canEdit }: { memberId: string; plan
 
   return (
     <Card>
-      <FieldLabel>Say the plan (dictate with Wispr Flow)</FieldLabel>
+      <FieldLabel>{t.plan.dictate}</FieldLabel>
       <TextField
-        accessibilityLabel="Care plan dictation"
+        accessibilityLabel={t.plan.dictateA11y}
         multiline
         value={dictation}
         onChangeText={setDictation}
-        placeholder='e.g. "Call Monday and Thursday 8 pm in Hindi, ask sleep, medicines, mood; alert his mother if mood stays low across two calls."'
+        placeholder={t.plan.dictatePlaceholder}
         minHeight={110}
       />
       <Button
-        label="Turn into settings"
+        label={t.plan.toSettings}
         variant="secondary"
         disabled={!dictation.trim()}
         loading={parse.isPending}
@@ -114,51 +115,51 @@ export function PlanEditor({ memberId, plan, canEdit }: { memberId: string; plan
       />
       <ErrorText>{parse.error?.message}</ErrorText>
 
-      <FieldLabel>Days</FieldLabel>
+      <FieldLabel>{t.plan.days}</FieldLabel>
       <Row>
         {DAY_KEYS.map((d) => (
-          <Chip key={d} label={dayLabel(d)} selected={draft.days.includes(d)}
+          <Chip key={d} label={f.day(d)} selected={draft.days.includes(d)}
             onPress={() => setDraft({ ...draft, days: toggle(draft.days, d) })} />
         ))}
       </Row>
 
-      <FieldLabel>Time (24-hour)</FieldLabel>
+      <FieldLabel>{t.plan.time}</FieldLabel>
       <TextField
-        accessibilityLabel="Call time, 24-hour"
+        accessibilityLabel={t.plan.timeA11y}
         value={draft.time}
-        onChangeText={(t) => setDraft({ ...draft, time: t })}
+        onChangeText={(time) => setDraft({ ...draft, time })}
         style={{ maxWidth: 140 }}
         inputMode="numeric"
       />
 
-      <FieldLabel>Language</FieldLabel>
+      <FieldLabel>{t.plan.language}</FieldLabel>
       <Row>
-        {Object.entries(LANGUAGE_LABEL).map(([code, name]) => (
-          <Chip key={code} label={name} selected={draft.language === code}
+        {CALL_LANGUAGES.map((code) => (
+          <Chip key={code} label={f.callLanguage(code)} selected={draft.language === code}
             onPress={() => setDraft({ ...draft, language: code })} />
         ))}
       </Row>
 
-      <FieldLabel>Ask about</FieldLabel>
+      <FieldLabel>{t.plan.topics}</FieldLabel>
       <Row>
-        {TOPIC_KEYS.map((t) => (
-          <Chip key={t} label={TOPIC_LABEL[t]} selected={draft.topics.includes(t)}
-            onPress={() => setDraft({ ...draft, topics: toggle(draft.topics, t) })} />
+        {TOPIC_KEYS.map((k) => (
+          <Chip key={k} label={f.topic(k)} selected={draft.topics.includes(k)}
+            onPress={() => setDraft({ ...draft, topics: toggle(draft.topics, k) })} />
         ))}
       </Row>
 
-      <FieldLabel>Alert rule</FieldLabel>
+      <FieldLabel>{t.plan.alertRule}</FieldLabel>
       <TextField
-        accessibilityLabel="Alert rule"
+        accessibilityLabel={t.plan.alertRule}
         value={draft.alert_rule}
-        onChangeText={(t) => setDraft({ ...draft, alert_rule: t })}
+        onChangeText={(rule) => setDraft({ ...draft, alert_rule: rule })}
       />
 
       <ErrorText>{error}</ErrorText>
       <ErrorText>{save.error?.message}</ErrorText>
       <Row>
-        <Button label="Save plan" onPress={submit} loading={save.isPending} />
-        <Button label="Cancel" variant="ghost" onPress={() => setEditing(false)} />
+        <Button label={t.plan.save} onPress={submit} loading={save.isPending} />
+        <Button label={t.common.cancel} variant="ghost" onPress={() => setEditing(false)} />
       </Row>
     </Card>
   );

@@ -3,13 +3,16 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Body, Card, color, font, Icon, Page, radius, Small, space } from '@sannidhi/ui';
 import { QueryView } from '@/components/query-view';
-import { relativeDay } from '@/lib/format';
+import { useT } from '@/i18n';
+import { useFormat } from '@/lib/format';
 import { useMyRecord } from '@/lib/queries';
 
 /**
- * Member home: one big action. Large text, Hindi first, nothing to read or type.
+ * Member home: one big action. Large text, nothing to read or type.
  */
 export default function MemberHome() {
+  const t = useT();
+  const { relativeDay } = useFormat();
   const { members, detail } = useMyRecord();
 
   return (
@@ -18,36 +21,34 @@ export default function MemberHome() {
         {() => (
           <QueryView query={detail}>
             {(m) => (
-        <View style={styles.center}>
-          <Text style={styles.greeting}>Namaste, {m.preferred_name}</Text>
+              <View style={styles.center}>
+                <Text style={styles.greeting}>{t.me.greeting(m.preferred_name)}</Text>
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Baat karein. Talk to Sannidhi now"
-            onPress={() => router.push({ pathname: '/call', params: { id: m.id } })}
-            style={({ pressed }) => [styles.talk, pressed && { transform: [{ scale: 0.98 }] }]}>
-            <Icon name="mic" size={60} color={color.primaryText} />
-            <Text style={styles.talkHi}>Baat karein</Text>
-            <Text style={styles.talkEn}>Talk to Sannidhi</Text>
-          </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t.me.talkA11y}
+                  onPress={() => router.push({ pathname: '/call', params: { id: m.id } })}
+                  style={({ pressed }) => [styles.talk, pressed && { transform: [{ scale: 0.98 }] }]}>
+                  <Icon name="mic" size={64} color={color.primaryText} />
+                  <Text style={styles.talkText}>{t.me.talk}</Text>
+                </Pressable>
 
-          {m.next_call ? (
-            <Card style={styles.info}>
-              <Body>Agli call: {relativeDay(m.next_call)}</Body>
-              <Small>Next call from Sannidhi, on behalf of {m.care_lead.name}</Small>
-            </Card>
-          ) : null}
+                {m.next_call ? (
+                  <Card style={styles.info}>
+                    <Body>{t.me.nextCall(relativeDay(m.next_call))}</Body>
+                    <Small>{t.me.onBehalf(m.care_lead.name)}</Small>
+                  </Card>
+                ) : null}
 
-          <Card style={styles.info}>
-            <Body>Sannidhi kabhi paise, OTP ya bank details nahi maangti.</Body>
-            <Small>Sannidhi never asks for money, OTPs or bank details.</Small>
-          </Card>
+                <Card style={styles.info}>
+                  <View style={styles.safety}>
+                    <Icon name="shield-checkmark-outline" size={24} color={color.primary} />
+                    <Body style={{ flex: 1 }}>{t.me.safety}</Body>
+                  </View>
+                </Card>
 
-          <Small style={{ textAlign: 'center' }}>
-            Calls ko rokna hai? Kisi bhi call par “band karo” kahiye.{'\n'}
-            To stop calls, say “band karo” on any call.
-          </Small>
-        </View>
+                <Small style={{ textAlign: 'center' }}>{t.me.stop}</Small>
+              </View>
             )}
           </QueryView>
         )}
@@ -66,9 +67,9 @@ const styles = StyleSheet.create({
     backgroundColor: color.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space.xs,
+    gap: space.sm,
   },
-  talkHi: { fontSize: 34, fontWeight: '800', color: color.primaryText },
-  talkEn: { fontSize: font.body, color: color.primaryText, opacity: 0.9 },
+  talkText: { fontSize: 30, fontWeight: '800', color: color.primaryText, textAlign: 'center' },
   info: { width: '100%', maxWidth: 520, borderRadius: radius.lg },
+  safety: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
 });

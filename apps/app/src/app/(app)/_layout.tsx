@@ -2,32 +2,49 @@ import { Redirect, router, Stack, usePathname } from 'expo-router';
 
 import { AppShell, color, type NavItem } from '@sannidhi/ui';
 import { Account } from '@/components/account';
+import { useT } from '@/i18n';
+import { FocusProvider, useFocusMode } from '@/lib/focus';
 import { navFor } from '@/lib/nav';
 import { useAlerts } from '@/lib/queries';
-import { useSession } from '@/lib/session';
+import { homeFor, useSession } from '@/lib/session';
 
 /**
- * Everything behind sign-in: one guard and one shell (sidebar on wide screens, top bar
- * and tabs on phones) for every page, so screens only render their own content.
+ * Everything behind sign-in: one guard and one shell (floating sidebar on wide screens,
+ * top bar and tabs on phones) for every page, so screens only render their own content.
  */
 export default function SignedInLayout() {
+  return (
+    <FocusProvider>
+      <Shell />
+    </FocusProvider>
+  );
+}
+
+function Shell() {
+  const t = useT();
   const { user } = useSession();
+  const { focused } = useFocusMode();
   const pathname = usePathname();
   const alerts = useAlerts();
   if (!user) return <Redirect href="/" />;
 
   const open = alerts.data?.filter((a) => !a.acknowledged).length ?? 0;
-  const nav: NavItem[] = navFor(user.role).map((link) => ({
+  const nav: NavItem[] = navFor(user.role, t).map((link) => ({
     key: link.key,
     label: link.label,
     icon: link.icon,
     badge: link.alertBadge ? open : undefined,
+    sidebar: link.sidebar,
     active: link.match.some((p) => pathname.startsWith(p)),
     onPress: () => router.navigate(link.href),
   }));
 
   return (
-    <AppShell nav={nav} account={<Account />}>
+    <AppShell
+      nav={nav}
+      bare={focused}
+      onHome={() => router.navigate(homeFor(user.role))}
+      account={(slot) => <Account {...slot} />}>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }} />
     </AppShell>
   );

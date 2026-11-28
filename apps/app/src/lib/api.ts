@@ -26,6 +26,12 @@ export function setDemoUser(id: string | null) {
   demoUser = id;
 }
 
+/** The viewer's language; the API answers reasons, alerts and summaries in it. */
+let language = 'en';
+export function setApiLanguage(lang: string) {
+  language = lang;
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -38,6 +44,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers: {
       // FormData sets its own multipart boundary.
       ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      'Accept-Language': language,
       ...(demoUser ? { 'X-Demo-User': demoUser } : {}),
       ...(init.headers ?? {}),
     },
@@ -144,8 +151,7 @@ export interface ParsedPlan {
 }
 
 export interface SpokenLine {
-  text: string; // what Sannidhi says (Devanagari)
-  caption: string; // romanised, shown on screen
+  text: string; // what Sannidhi says and shows (Devanagari)
 }
 
 export interface CallTurn {
