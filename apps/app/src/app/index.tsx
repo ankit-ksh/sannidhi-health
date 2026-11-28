@@ -2,10 +2,22 @@ import { useQuery } from '@tanstack/react-query';
 import { Redirect, router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Body, Card, ErrorState, H1, H2, Loading, Screen, Small } from '@/components/ui';
+import {
+  Body,
+  Card,
+  color,
+  ErrorState,
+  font,
+  H1,
+  H2,
+  Loading,
+  radius,
+  Screen,
+  Small,
+  space,
+} from '@sannidhi/ui';
 import { api, type Role, type User } from '@/lib/api';
 import { homeFor, useSession } from '@/lib/session';
-import { color, font, radius, space } from '@/lib/theme';
 
 const GROUPS: { role: Role; title: string; hint: string }[] = [
   { role: 'care_lead', title: 'Care Lead', hint: 'Doctor or counsellor who sets the care plan' },

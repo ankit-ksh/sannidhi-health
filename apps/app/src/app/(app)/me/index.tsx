@@ -1,43 +1,23 @@
-import { useQuery } from '@tanstack/react-query';
-import { Redirect, router } from 'expo-router';
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { SwitchUser } from '@/components/header-user';
-import { Body, Card, ErrorState, Loading, Screen, Small } from '@/components/ui';
-import { api, type MemberDetail, type MemberSummary } from '@/lib/api';
+import { Body, Card, color, font, Page, radius, Small, space } from '@sannidhi/ui';
+import { QueryView } from '@/components/query-view';
 import { relativeDay } from '@/lib/format';
-import { useSession } from '@/lib/session';
-import { color, font, radius, space } from '@/lib/theme';
+import { useMyRecord } from '@/lib/queries';
 
 /**
  * Member home: one big action. Large text, Hindi first, nothing to read or type.
  */
 export default function MemberHome() {
-  const { user } = useSession();
-  const mine = useQuery({
-    queryKey: ['members'],
-    queryFn: () => api<MemberSummary[]>('/api/members'),
-    enabled: !!user,
-  });
-  const id = mine.data?.[0]?.id;
-  const detail = useQuery({
-    queryKey: ['member', id],
-    queryFn: () => api<MemberDetail>(`/api/members/${id}`),
-    enabled: !!id,
-  });
-  if (!user) return <Redirect href="/" />;
-
-  const m = detail.data;
+  const { members, detail } = useMyRecord();
 
   return (
-    <Screen>
-      <View style={styles.top}>
-        <SwitchUser />
-      </View>
-      {mine.isPending || (id && detail.isPending) ? <Loading /> : null}
-      {mine.isError ? <ErrorState message={mine.error.message} onRetry={mine.refetch} /> : null}
-
-      {m ? (
+    <Page>
+      <QueryView query={members}>
+        {() => (
+          <QueryView query={detail}>
+            {(m) => (
         <View style={styles.center}>
           <Text style={styles.greeting}>Namaste, {m.preferred_name}</Text>
 
@@ -68,13 +48,15 @@ export default function MemberHome() {
             To stop calls, say “band karo” on any call.
           </Small>
         </View>
-      ) : null}
-    </Screen>
+            )}
+          </QueryView>
+        )}
+      </QueryView>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  top: { alignItems: 'flex-end' },
   center: { alignItems: 'center', gap: space.xl, paddingTop: space.lg },
   greeting: { fontSize: font.hero, fontWeight: '700', color: color.text, textAlign: 'center' },
   talk: {

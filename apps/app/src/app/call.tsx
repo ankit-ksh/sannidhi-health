@@ -1,10 +1,21 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Body, Button, Card, Screen, Small, StatusBadge } from '@/components/ui';
+import {
+  Body,
+  Button,
+  Card,
+  color,
+  font,
+  radius,
+  Screen,
+  Small,
+  space,
+  StatusBadge,
+  TextField,
+} from '@sannidhi/ui';
 import { type CallPhase, useCheckInCall } from '@/hooks/use-check-in-call';
-import { color, font, radius, space, touch } from '@/lib/theme';
 
 const PHASE: Record<CallPhase, { hi: string; en: string }> = {
   idle: { hi: 'Taiyaar', en: 'Ready' },
@@ -122,14 +133,14 @@ function TypedAnswer({ onSend }: { onSend: (text: string) => void }) {
   };
   return (
     <View style={styles.typed}>
-      <TextInput
+      <TextField
         value={text}
         onChangeText={setText}
         onSubmitEditing={send}
         placeholder="Apna jawaab likhiye · Type your answer"
         accessibilityLabel="Your answer"
         autoFocus
-        style={styles.input}
+        style={{ flex: 1 }}
       />
       <Button label="Bhejein" onPress={send} />
     </View>
@@ -161,15 +172,5 @@ const styles = StyleSheet.create({
   mine: { alignSelf: 'flex-end', backgroundColor: color.primarySoft },
   bubbleText: { fontSize: font.large, color: color.text, lineHeight: 28 },
   typed: { flexDirection: 'row', gap: space.sm, width: '100%', maxWidth: 560 },
-  input: {
-    flex: 1,
-    minHeight: touch,
-    borderWidth: 1,
-    borderColor: color.border,
-    borderRadius: radius.md,
-    paddingHorizontal: space.md,
-    fontSize: font.body,
-    backgroundColor: color.surface,
-  },
   actions: { paddingBottom: space.xl },
 });

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SessionProvider } from '@/lib/session';
-import { color } from '@/lib/theme';
+import { color } from '@sannidhi/ui';
 
 export default function RootLayout() {
   const [queryClient] = useState(
@@ -17,19 +17,10 @@ export default function RootLayout() {
         <SessionProvider>
           <StatusBar style="dark" />
           <Stack
-            screenOptions={{
-              headerStyle: { backgroundColor: color.bg },
-              headerTintColor: color.primary,
-              headerTitleStyle: { fontWeight: '700' },
-              contentStyle: { backgroundColor: color.bg },
-              headerShadowVisible: false,
-            }}>
-            <Stack.Screen name="index" options={{ headerShown: false, title: 'Sannidhi' }} />
-            <Stack.Screen name="lead/index" options={{ title: 'Your members' }} />
-            <Stack.Screen name="circle/index" options={{ title: 'Your family' }} />
-            <Stack.Screen name="me/index" options={{ headerShown: false, title: 'Sannidhi' }} />
-            <Stack.Screen name="member/[id]" options={{ title: 'Member' }} />
-            <Stack.Screen name="call" options={{ headerShown: false, title: 'Call' }} />
+            screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }}>
+            <Stack.Screen name="index" options={{ title: 'Sannidhi' }} />
+            <Stack.Screen name="(app)" />
+            <Stack.Screen name="call" options={{ title: 'Call', presentation: 'fullScreenModal' }} />
           </Stack>
         </SessionProvider>
       </QueryClientProvider>

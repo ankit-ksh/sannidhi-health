@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Body, Card, Row, Small, StatusBadge } from '@/components/ui';
+import { Body, Card, color, font, Row, Small, space, StatusBadge } from '@sannidhi/ui';
 import type { CallItem } from '@/lib/api';
 import { relativeDay } from '@/lib/format';
-import { color, font, space } from '@/lib/theme';
 
 function CallRow({ call }: { call: CallItem }) {
   const [open, setOpen] = useState(false);

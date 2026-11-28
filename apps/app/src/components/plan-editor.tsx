@@ -1,9 +1,19 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Body, Button, Card, Chip, Row, Small } from '@/components/ui';
-import { api, type ParsedPlan, type Plan } from '@/lib/api';
+import {
+  Body,
+  Button,
+  Card,
+  Chip,
+  ErrorText,
+  FieldLabel,
+  Row,
+  Small,
+  space,
+  TextField,
+} from '@sannidhi/ui';
+import { type ParsedPlan, type Plan } from '@/lib/api';
 import {
   DAY_KEYS,
   LANGUAGE_LABEL,
@@ -12,7 +22,7 @@ import {
   dayLabel,
   time12,
 } from '@/lib/format';
-import { color, font, radius, space } from '@/lib/theme';
+import { useParsePlan, useSavePlan } from '@/lib/queries';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -31,16 +41,13 @@ function PlanSummary({ plan }: { plan: Plan }) {
 
 /** Care plan: dictate it (Wispr Flow), turn it into settings, check, save. */
 export function PlanEditor({ memberId, plan, canEdit }: { memberId: string; plan: Plan | null; canEdit: boolean }) {
-  const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Plan | null>(plan);
   const [dictation, setDictation] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const parse = useMutation({
-    mutationFn: (text: string) =>
-      api<ParsedPlan>('/api/plan/parse', { method: 'POST', body: JSON.stringify({ dictation: text }) }),
-    onSuccess: (p) => {
+  const parse = useParsePlan();
+  const applyParsed = (p: ParsedPlan) => {
       setDraft((d) => ({
         dictation,
         days: p.days.length ? p.days : (d?.days ?? []),
@@ -49,18 +56,9 @@ export function PlanEditor({ memberId, plan, canEdit }: { memberId: string; plan
         topics: p.topics.length ? p.topics : (d?.topics ?? []),
         alert_rule: p.alert_rule || d?.alert_rule || '',
       }));
-    },
-  });
+  };
 
-  const save = useMutation({
-    mutationFn: (body: Plan) =>
-      api<Plan>(`/api/members/${memberId}/plan`, { method: 'PUT', body: JSON.stringify(body) }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['member', memberId] });
-      qc.invalidateQueries({ queryKey: ['members'] });
-      setEditing(false);
-    },
-  });
+  const save = useSavePlan(memberId);
 
   if (!editing || !draft) {
     return (
@@ -90,31 +88,33 @@ export function PlanEditor({ memberId, plan, canEdit }: { memberId: string; plan
     if (!TIME_RE.test(draft.time)) return setError('Time must look like 20:00.');
     if (!draft.topics.length) return setError('Pick at least one thing to ask about.');
     setError(null);
-    save.mutate({ ...draft, days: DAY_KEYS.filter((d) => draft.days.includes(d)) });
+    save.mutate(
+      { ...draft, days: DAY_KEYS.filter((d) => draft.days.includes(d)) },
+      { onSuccess: () => setEditing(false) },
+    );
   };
 
   return (
     <Card>
-      <Text style={styles.label}>Say the plan (dictate with Wispr Flow)</Text>
-      <TextInput
+      <FieldLabel>Say the plan (dictate with Wispr Flow)</FieldLabel>
+      <TextField
         accessibilityLabel="Care plan dictation"
         multiline
         value={dictation}
         onChangeText={setDictation}
         placeholder='e.g. "Call Monday and Thursday 8 pm in Hindi, ask sleep, medicines, mood; alert his mother if mood stays low across two calls."'
-        placeholderTextColor={color.textMuted}
-        style={[styles.input, { minHeight: 110 }]}
+        minHeight={110}
       />
       <Button
         label="Turn into settings"
         variant="secondary"
         disabled={!dictation.trim()}
         loading={parse.isPending}
-        onPress={() => parse.mutate(dictation)}
+        onPress={() => parse.mutate(dictation, { onSuccess: applyParsed })}
       />
-      {parse.isError ? <Small style={{ color: color.danger }}>{parse.error.message}</Small> : null}
+      <ErrorText>{parse.error?.message}</ErrorText>
 
-      <Text style={styles.label}>Days</Text>
+      <FieldLabel>Days</FieldLabel>
       <Row>
         {DAY_KEYS.map((d) => (
           <Chip key={d} label={dayLabel(d)} selected={draft.days.includes(d)}
@@ -122,16 +122,16 @@ export function PlanEditor({ memberId, plan, canEdit }: { memberId: string; plan
         ))}
       </Row>
 
-      <Text style={styles.label}>Time (24-hour)</Text>
-      <TextInput
+      <FieldLabel>Time (24-hour)</FieldLabel>
+      <TextField
         accessibilityLabel="Call time, 24-hour"
         value={draft.time}
         onChangeText={(t) => setDraft({ ...draft, time: t })}
-        style={[styles.input, { maxWidth: 140 }]}
+        style={{ maxWidth: 140 }}
         inputMode="numeric"
       />
 
-      <Text style={styles.label}>Language</Text>
+      <FieldLabel>Language</FieldLabel>
       <Row>
         {Object.entries(LANGUAGE_LABEL).map(([code, name]) => (
           <Chip key={code} label={name} selected={draft.language === code}
@@ -139,7 +139,7 @@ export function PlanEditor({ memberId, plan, canEdit }: { memberId: string; plan
         ))}
       </Row>
 
-      <Text style={styles.label}>Ask about</Text>
+      <FieldLabel>Ask about</FieldLabel>
       <Row>
         {TOPIC_KEYS.map((t) => (
           <Chip key={t} label={TOPIC_LABEL[t]} selected={draft.topics.includes(t)}
@@ -147,16 +147,15 @@ export function PlanEditor({ memberId, plan, canEdit }: { memberId: string; plan
         ))}
       </Row>
 
-      <Text style={styles.label}>Alert rule</Text>
-      <TextInput
+      <FieldLabel>Alert rule</FieldLabel>
+      <TextField
         accessibilityLabel="Alert rule"
         value={draft.alert_rule}
         onChangeText={(t) => setDraft({ ...draft, alert_rule: t })}
-        style={styles.input}
       />
 
-      {error ? <Small style={{ color: color.danger }}>{error}</Small> : null}
-      {save.isError ? <Small style={{ color: color.danger }}>{save.error.message}</Small> : null}
+      <ErrorText>{error}</ErrorText>
+      <ErrorText>{save.error?.message}</ErrorText>
       <Row>
         <Button label="Save plan" onPress={submit} loading={save.isPending} />
         <Button label="Cancel" variant="ghost" onPress={() => setEditing(false)} />
@@ -164,17 +163,3 @@ export function PlanEditor({ memberId, plan, canEdit }: { memberId: string; plan
     </Card>
   );
 }
-
-const styles = StyleSheet.create({
-  label: { fontSize: font.small, fontWeight: '700', color: color.text, marginTop: space.sm },
-  input: {
-    borderWidth: 1,
-    borderColor: color.border,
-    borderRadius: radius.md,
-    padding: space.md,
-    fontSize: font.body,
-    color: color.text,
-    backgroundColor: color.surface,
-    textAlignVertical: 'top',
-  },
-});

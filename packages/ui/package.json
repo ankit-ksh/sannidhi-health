@@ -1,0 +1,19 @@
+{
+  "name": "@sannidhi/ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sannidhi design system: tokens, components and the app shell (React Native + web)",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "peerDependencies": {
+    "react": "*",
+    "react-native": "*",
+    "react-native-safe-area-context": "*"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1"
+  }
+}

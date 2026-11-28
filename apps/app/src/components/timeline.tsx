@@ -1,9 +1,8 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Small } from '@/components/ui';
+import { color, font, Small, space, status } from '@sannidhi/ui';
 import type { CallItem } from '@/lib/api';
 import { shortDate } from '@/lib/format';
-import { color, font, space, status } from '@/lib/theme';
 
 const BAR_MAX = 120;
 

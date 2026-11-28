@@ -5,21 +5,91 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   type StyleProp,
+  type TextInputProps,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { color, font, radius, space, status, touch, type Status } from '@/lib/theme';
+import { color, font, layout, radius, space, status, touch, type Status } from './tokens';
 
+/** A full screen on its own (sign-in, the call): handles the safe area itself. */
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
-  const body = <View style={styles.content}>{children}</View>;
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      {scroll ? <ScrollView contentContainerStyle={styles.scroll}>{body}</ScrollView> : body}
+      <Content scroll={scroll}>{children}</Content>
     </SafeAreaView>
+  );
+}
+
+/** A page inside the AppShell: the shell owns the safe area and navigation. */
+export function Page({
+  title,
+  subtitle,
+  actions,
+  children,
+  scroll = true,
+}: {
+  title?: string;
+  subtitle?: string;
+  actions?: ReactNode;
+  children: ReactNode;
+  scroll?: boolean;
+}) {
+  return (
+    <View style={styles.screen}>
+      <Content scroll={scroll}>
+        {title ? <PageHeader title={title} subtitle={subtitle} actions={actions} /> : null}
+        {children}
+      </Content>
+    </View>
+  );
+}
+
+function Content({ children, scroll }: { children: ReactNode; scroll: boolean }) {
+  const body = <View style={styles.content}>{children}</View>;
+  return scroll ? <ScrollView contentContainerStyle={styles.scroll}>{body}</ScrollView> : body;
+}
+
+export function PageHeader({
+  title,
+  subtitle,
+  actions,
+}: {
+  title: string;
+  subtitle?: string;
+  actions?: ReactNode;
+}) {
+  return (
+    <View style={styles.pageHeader}>
+      <View style={{ flex: 1, gap: space.xs, minWidth: 200 }}>
+        <H1>{title}</H1>
+        {subtitle ? <Body muted>{subtitle}</Body> : null}
+      </View>
+      {actions ? <Row>{actions}</Row> : null}
+    </View>
+  );
+}
+
+/** A titled group of content: the most repeated pattern on every page. */
+export function Section({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <View style={styles.section}>
+      <H2>{title}</H2>
+      {hint ? <Body muted>{hint}</Body> : null}
+      {children}
+    </View>
   );
 }
 
@@ -154,6 +224,36 @@ export function Chip({
   );
 }
 
+/** Label above a form field. */
+export function FieldLabel({ children }: { children: ReactNode }) {
+  return <Text style={styles.label}>{children}</Text>;
+}
+
+/** The one text input style: large type, clear border, multiline grows from `minHeight`. */
+export function TextField({
+  minHeight,
+  style,
+  ...props
+}: TextInputProps & { minHeight?: number }) {
+  return (
+    <TextInput
+      placeholderTextColor={color.textMuted}
+      {...props}
+      style={[styles.input, props.multiline && styles.inputMulti, minHeight ? { minHeight } : null, style]}
+    />
+  );
+}
+
+/** Inline validation or request error. Renders nothing when there is no message. */
+export function ErrorText({ children }: { children?: ReactNode }) {
+  if (!children) return null;
+  return (
+    <Text accessibilityRole="alert" style={styles.error}>
+      {children}
+    </Text>
+  );
+}
+
 export function Loading({ label = 'Loading…' }: { label?: string }) {
   return (
     <View style={styles.center} accessibilityLiveRegion="polite">
@@ -188,9 +288,18 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg },
   scroll: { flexGrow: 1 },
+  pageHeader: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: space.md,
+    paddingBottom: space.sm,
+  },
+  section: { gap: space.md },
   content: {
     width: '100%',
-    maxWidth: 960,
+    maxWidth: layout.content,
     alignSelf: 'center',
     padding: space.lg,
     gap: space.lg,
@@ -248,5 +357,19 @@ const styles = StyleSheet.create({
   chipSelected: { backgroundColor: color.primary, borderColor: color.primary },
   chipText: { fontSize: font.small, fontWeight: '600', color: color.text },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xl },
+  label: { fontSize: font.small, fontWeight: '700', color: color.text, marginTop: space.sm },
+  input: {
+    minHeight: touch,
+    borderWidth: 1,
+    borderColor: color.border,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    fontSize: font.body,
+    color: color.text,
+    backgroundColor: color.surface,
+  },
+  inputMulti: { minHeight: 90, paddingVertical: space.md, textAlignVertical: 'top' },
+  error: { fontSize: font.small, color: color.danger, lineHeight: 21 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
 });

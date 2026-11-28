@@ -1,10 +1,9 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Small, StatusBadge } from '@/components/ui';
+import { color, font, radius, Small, space, status, StatusBadge } from '@sannidhi/ui';
 import type { MemberSummary } from '@/lib/api';
 import { relativeDay } from '@/lib/format';
-import { color, font, radius, space, status } from '@/lib/theme';
 
 export function MemberCard({ m }: { m: MemberSummary }) {
   const tone = m.status ? status[m.status] : null;

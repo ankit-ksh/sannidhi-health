@@ -36,3 +36,11 @@ export const font = {
 
 /** Minimum touch target (WCAG / Material recommend >= 44-48). */
 export const touch = 52;
+
+/** Layout: one breakpoint keeps behaviour predictable across phone, tablet and desktop. */
+export const layout = {
+  /** At or above this width the app shows a sidebar instead of a top bar. */
+  wide: 900,
+  sidebar: 256,
+  content: 960,
+} as const;

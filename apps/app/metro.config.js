@@ -18,4 +18,22 @@ config.resolver.blockList = [
   /[\\/]\.venv[\\/].*/,
 ];
 
+// Shared packages (packages/*) must use the app's single copy of these, never their own.
+const singletons = new Set([
+  'react',
+  'react-dom',
+  'react-native',
+  'react-native-web',
+  'react-native-safe-area-context',
+]);
+const appOrigin = path.join(__dirname, 'package.json');
+const upstream = config.resolver.resolveRequest;
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  const name = moduleName.startsWith('@')
+    ? moduleName.split('/').slice(0, 2).join('/')
+    : moduleName.split('/')[0];
+  const ctx = singletons.has(name) ? { ...context, originModulePath: appOrigin } : context;
+  return upstream ? upstream(ctx, moduleName, platform) : ctx.resolveRequest(ctx, moduleName, platform);
+};
+
 module.exports = config;
