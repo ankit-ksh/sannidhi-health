@@ -4,6 +4,7 @@
  */
 export * from './tokens';
 export * from './components';
+export * from './controls';
 export * from './icon';
 export * from './logo';
 export * from './shell';
