@@ -96,9 +96,11 @@ function Content({
     }).start();
   }, [shown]);
   const body = (
-    <View style={styles.content}>
+    <View style={[styles.content, !scroll && styles.fill]}>
       {header}
-      <Animated.View style={[styles.contentBody, { opacity: shown }]}>{children}</Animated.View>
+      <Animated.View style={[styles.contentBody, !scroll && styles.fill, { opacity: shown }]}>
+        {children}
+      </Animated.View>
     </View>
   );
   return scroll ? <ScrollView contentContainerStyle={styles.scroll}>{body}</ScrollView> : body;
@@ -542,6 +544,7 @@ const styles = StyleSheet.create({
     gap: space.xl,
   },
   contentBody: { gap: space.xxl },
+  fill: { flex: 1, minHeight: 0, paddingBottom: space.lg },
   h1: { fontSize: font.hero, fontWeight: '700', color: color.text },
   h2: { fontSize: font.large, fontWeight: '700', color: color.text },
   body: { fontSize: font.body, color: color.text, lineHeight: 26 },

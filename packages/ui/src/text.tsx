@@ -17,6 +17,14 @@ export interface UiText {
   status: Record<Status, string>;
   statusA11y: (label: string) => string;
   newCount: (label: string, n: number) => string;
+  search: string;
+  clearSearch: string;
+  all: string;
+  range: (from: number, to: number, total: number) => string;
+  previousPage: string;
+  nextPage: string;
+  noResults: string;
+  sortBy: (column: string) => string;
 }
 
 const english: UiText = {
@@ -30,6 +38,14 @@ const english: UiText = {
   status: { green: 'Doing okay', amber: 'Needs attention', red: 'Urgent' },
   statusA11y: (label) => `Status: ${label}`,
   newCount: (label, n) => `${label}, ${n} new`,
+  search: 'Search',
+  clearSearch: 'Clear search',
+  all: 'All',
+  range: (from, to, total) => `${from}–${to} of ${total}`,
+  previousPage: 'Previous page',
+  nextPage: 'Next page',
+  noResults: 'Nothing matches.',
+  sortBy: (column) => `Sort by ${column}`,
 };
 
 const UiTextContext = createContext<UiText>(english);
