@@ -28,9 +28,11 @@ export interface NavItem {
   /**
    * Where it sits in the sidebar: the main list (default), the bottom group above the
    * account, or not at all (e.g. Profile, which the account row already opens).
-   * Phones show every item as a bottom tab.
+   * Phones show items as bottom tabs unless `tab` is false.
    */
   sidebar?: 'top' | 'bottom' | 'hidden';
+  /** Show as a phone bottom tab (default true). */
+  tab?: boolean;
 }
 
 /** True when there is room for a sidebar (tablet landscape, desktop web). */
@@ -151,14 +153,16 @@ export function AppShell({
           </View>
         ) : null}
         <View style={[styles.main, phoneFrame && styles.body]}>{children}</View>
-        {phoneFrame && nav.length > 1 ? (
+        {phoneFrame && nav.filter((item) => item.tab !== false).length > 1 ? (
           // Phones: bottom tabs within thumb reach (Profile is a tab here).
           <View
             style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, space.xs) }]}
             accessibilityRole="tablist">
-            {nav.map((item) => (
-              <TabItem key={item.key} item={item} />
-            ))}
+            {nav
+              .filter((item) => item.tab !== false)
+              .map((item) => (
+                <TabItem key={item.key} item={item} />
+              ))}
           </View>
         ) : null}
       </View>
@@ -289,14 +293,14 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   sidebarCollapsed: { width: layout.rail, paddingHorizontal: space.md, alignItems: 'center' },
-  // Items sit a little above the middle of the sidebar, apart from the brand.
+  // Items start near the top, with clear air below the brand's divider.
   navList: {
     gap: space.xs,
     flex: 1,
     alignSelf: 'stretch',
     alignItems: 'stretch',
-    justifyContent: 'center',
-    paddingBottom: '18%',
+    justifyContent: 'flex-start',
+    paddingTop: space.xxl,
   },
   centered: { alignItems: 'center' },
   brandArea: {

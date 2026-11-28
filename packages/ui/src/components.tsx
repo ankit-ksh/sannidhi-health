@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Icon } from './icon';
+import { Icon, type IconName } from './icon';
 import { useUiText } from './text';
 import { color, font, layout, radius, space, status, touch, type Status } from './tokens';
 
@@ -63,8 +63,9 @@ export function Page({
           </View>
         </View>
       ) : null}
-      <Content scroll={scroll}>
-        {title ? <PageHeader title={title} subtitle={subtitle} actions={actions} /> : null}
+      <Content
+        scroll={scroll}
+        header={title ? <PageHeader title={title} subtitle={subtitle} actions={actions} /> : null}>
         {children}
       </Content>
     </View>
@@ -73,29 +74,32 @@ export function Page({
 
 /**
  * Every page has the same content width, so the main area never jumps between pages.
- * On web the content fades in softly (phones already animate screen changes natively).
+ * Changing pages: the header swaps in place; the content below fades in briefly
+ * (opacity only, no movement).
  */
-function Content({ children, scroll }: { children: ReactNode; scroll: boolean }) {
-  const [enter] = useState(() => new Animated.Value(Platform.OS === 'web' ? 0 : 1));
+function Content({
+  children,
+  header,
+  scroll,
+}: {
+  children: ReactNode;
+  header?: ReactNode;
+  scroll: boolean;
+}) {
+  const [shown] = useState(() => new Animated.Value(0.4));
   useEffect(() => {
-    Animated.timing(enter, {
+    Animated.timing(shown, {
       toValue: 1,
-      duration: 180,
+      duration: 150,
       easing: Easing.out(Easing.quad),
       useNativeDriver: Platform.OS !== 'web',
     }).start();
-  }, [enter]);
+  }, [shown]);
   const body = (
-    <Animated.View
-      style={[
-        styles.content,
-        {
-          opacity: enter,
-          transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }],
-        },
-      ]}>
-      {children}
-    </Animated.View>
+    <View style={styles.content}>
+      {header}
+      <Animated.View style={[styles.contentBody, { opacity: shown }]}>{children}</Animated.View>
+    </View>
   );
   return scroll ? <ScrollView contentContainerStyle={styles.scroll}>{body}</ScrollView> : body;
 }
@@ -118,6 +122,53 @@ export function PageHeader({
       {actions ? <Row>{actions}</Row> : null}
     </View>
   );
+}
+
+/**
+ * One step deeper: a row that opens its own page (icon, title, short hint, chevron).
+ * Group them in a LinkList so a page shows little and leads on, instead of showing all.
+ */
+export function LinkRow({
+  icon,
+  title,
+  hint,
+  onPress,
+  emphasis,
+}: {
+  icon: IconName;
+  title: string;
+  hint?: string;
+  onPress: () => void;
+  /** Draw attention (e.g. new alerts). */
+  emphasis?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityHint={hint}
+      onPress={onPress}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        styles.linkRow,
+        (pressed || hovered) && { backgroundColor: color.bg },
+      ]}>
+      <View style={styles.linkIcon}>
+        <Icon name={icon} size={22} color={color.primary} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={styles.linkTitle}>{title}</Text>
+        {hint ? (
+          <Text style={[styles.linkHint, emphasis && { color: color.primary, fontWeight: '700' }]}>
+            {hint}
+          </Text>
+        ) : null}
+      </View>
+      <Icon name="chevron-forward" size={20} color={color.textMuted} />
+    </Pressable>
+  );
+}
+
+export function LinkList({ children }: { children: ReactNode }) {
+  return <View style={styles.linkList}>{children}</View>;
 }
 
 /** Where you are, and one tap back to any level above. */
@@ -172,20 +223,43 @@ export function Columns({ main, side }: { main: ReactNode; side: ReactNode }) {
   );
 }
 
-/** A titled group of content: the most repeated pattern on every page. */
+/**
+ * A titled group of content: the most repeated pattern on every page.
+ * The title row can carry one quiet link on the right ("See all"), so the way onward sits
+ * with the heading instead of floating under the list.
+ */
 export function Section({
   title,
   hint,
+  action,
   children,
 }: {
   title: string;
   hint?: string;
+  action?: { label: string; onPress: () => void };
   children: ReactNode;
 }) {
   return (
     <View style={styles.section}>
-      <H2>{title}</H2>
-      {hint ? <Body muted>{hint}</Body> : null}
+      <View style={styles.sectionHead}>
+        <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
+          <H2>{title}</H2>
+          {hint ? <Small>{hint}</Small> : null}
+        </View>
+        {action ? (
+          <Pressable
+            accessibilityRole="link"
+            onPress={action.onPress}
+            hitSlop={8}
+            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+              styles.sectionAction,
+              (pressed || hovered) && { backgroundColor: color.primarySoft },
+            ]}>
+            <Text style={styles.sectionActionText}>{action.label}</Text>
+            <Icon name="chevron-forward" size={16} color={color.primary} />
+          </Pressable>
+        ) : null}
+      </View>
       {children}
     </View>
   );
@@ -287,11 +361,7 @@ export function StatusBadge({ value, size = 'md' }: { value: Status | null; size
     <View
       accessible
       accessibilityLabel={text.statusA11y(label)}
-      style={[
-        styles.badge,
-        { backgroundColor: s.bg, borderColor: s.border },
-        size === 'lg' && styles.badgeLg,
-      ]}>
+      style={styles.badge}>
       <Icon name={s.icon} size={size === 'lg' ? 20 : 17} color={s.fg} />
       <Text style={[styles.badgeText, { color: s.fg }, size === 'lg' && { fontSize: font.large }]}>
         {label}
@@ -397,6 +467,33 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
 }
 
 const styles = StyleSheet.create({
+  linkList: {
+    backgroundColor: color.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: color.border,
+    overflow: 'hidden',
+  },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    minHeight: 72,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    borderBottomWidth: 1,
+    borderBottomColor: color.border,
+  },
+  linkIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: color.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  linkTitle: { fontSize: font.body, fontWeight: '700', color: color.text },
+  linkHint: { fontSize: font.small, color: color.textMuted },
   crumbBar: { borderBottomWidth: 1, borderBottomColor: color.border, backgroundColor: color.bg },
   crumbInner: {
     width: '100%',
@@ -422,18 +519,31 @@ const styles = StyleSheet.create({
     paddingBottom: space.sm,
   },
   section: { gap: space.md },
-  columns: { gap: space.xl },
+  sectionHead: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md },
+  sectionAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
+    borderRadius: radius.sm,
+  },
+  sectionActionText: { fontSize: font.small, fontWeight: '700', color: color.primary },
+  columns: { gap: space.xxl },
   columnsRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  column: { gap: space.xl, minWidth: 0 },
+  column: { gap: space.xxl, minWidth: 0 },
   content: {
     width: '100%',
     maxWidth: layout.content,
     alignSelf: 'center',
-    padding: space.lg,
-    gap: space.lg,
+    paddingHorizontal: space.lg,
+    paddingTop: space.lg,
+    paddingBottom: space.xxl * 2,
+    gap: space.xl,
   },
+  contentBody: { gap: space.xxl },
   h1: { fontSize: font.hero, fontWeight: '700', color: color.text },
-  h2: { fontSize: font.title, fontWeight: '700', color: color.text, marginTop: space.sm },
+  h2: { fontSize: font.large, fontWeight: '700', color: color.text },
   body: { fontSize: font.body, color: color.text, lineHeight: 26 },
   muted: { color: color.textMuted },
   small: { fontSize: font.small, color: color.textMuted, lineHeight: 21 },
@@ -460,17 +570,7 @@ const styles = StyleSheet.create({
   },
   buttonGhost: { backgroundColor: 'transparent' },
   buttonText: { fontSize: font.body, fontWeight: '700' },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    paddingVertical: space.xs,
-    paddingHorizontal: space.md,
-  },
-  badgeLg: { paddingVertical: space.sm, paddingHorizontal: space.lg },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: space.xs, alignSelf: 'flex-start' },
   badgeText: { fontSize: font.small, fontWeight: '700' },
   chip: {
     minHeight: 44,
