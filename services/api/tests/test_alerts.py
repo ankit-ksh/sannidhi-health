@@ -25,7 +25,7 @@ def test_one_low_call_is_not_enough():
 def test_two_low_mood_calls_below_own_baseline_is_amber():
     verdict = evaluate([calm(mood=3), calm(mood=4)] + [calm()] * 5)
     assert verdict.status == "amber"
-    assert any("Mood" in r for r in verdict.reasons)
+    assert any(r.code == "mood_low" for r in verdict.reasons)
 
 
 def test_low_mood_is_relative_to_the_members_own_normal():
@@ -40,7 +40,7 @@ def test_missed_medicines_twice_in_three_calls_is_amber():
 
 def test_slower_speech_than_baseline_is_amber():
     verdict = evaluate([calm(speech_rate=3.2), calm(speech_rate=3.3)] + [calm()] * 4)
-    assert any("slower" in r for r in verdict.reasons)
+    assert any(r.code == "speech_slower" for r in verdict.reasons)
 
 
 def test_unanswered_calls_are_amber():

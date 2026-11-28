@@ -90,7 +90,8 @@ class Call(Base):
     channel: Mapped[str] = mapped_column(String(10), default="app")  # app | phone
     mode: Mapped[str] = mapped_column(String(10), default="demo")  # demo | live
     transcript: Mapped[list[dict]] = mapped_column(JSON, default=list)  # [{who, text}]
-    summary: Mapped[str] = mapped_column(Text, default="")
+    summary: Mapped[str] = mapped_column(Text, default="")  # English
+    summary_hi: Mapped[str] = mapped_column(Text, default="")  # Hindi (Devanagari)
     key_quote: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(10), default="green")  # green | amber | red
     mood: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 1-10
@@ -108,8 +109,8 @@ class Alert(Base):
     member_id: Mapped[str] = mapped_column(ForeignKey("members.id"), index=True)
     call_id: Mapped[int | None] = mapped_column(ForeignKey("calls.id"), nullable=True)
     level: Mapped[str] = mapped_column(String(10))  # amber | red
-    reason: Mapped[str] = mapped_column(Text)  # clinical wording, for the Care Lead
-    family_message: Mapped[str] = mapped_column(Text)  # no quotes, safe for the Care Circle
+    reason: Mapped[str] = mapped_column(Text)  # codes, see alerts.encode_reasons
+    family_message: Mapped[str] = mapped_column(Text)  # English; rendered per language
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     acknowledged_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

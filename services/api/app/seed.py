@@ -56,32 +56,33 @@ MEMBERS = [
          circle=[]),
 ]
 
+# Hindi transcripts are stored in Devanagari, as the recogniser writes them.
 GOOD_TURNS = [
-    ("sannidhi", "Namaste {name}, main Sannidhi. Kya do minute baat kar sakte hain?"),
-    ("member", "Haan, boliye."),
-    ("sannidhi", "Kal raat neend kaisi aayi?"),
-    ("member", "Theek thi, saat ghante so gaya."),
-    ("sannidhi", "Achha laga sunkar. Aaj ki dawai li?"),
-    ("member", "Haan, subah le li."),
-    ("sannidhi", "Aaj mann kaisa hai, ek se das mein?"),
-    ("member", "Saat."),
+    ("sannidhi", "नमस्ते {name}, मैं सन्निधि। क्या दो मिनट बात कर सकते हैं?"),
+    ("member", "हाँ, बोलिए।"),
+    ("sannidhi", "कल रात नींद कैसी आई?"),
+    ("member", "ठीक थी, सात घंटे सो गया।"),
+    ("sannidhi", "अच्छा लगा सुनकर। आज की दवाई ली?"),
+    ("member", "हाँ, सुबह ले ली।"),
+    ("sannidhi", "आज मन कैसा है, एक से दस में?"),
+    ("member", "सात।"),
 ]
 
 RAVI_LOW_TURNS = [
-    ("sannidhi", "Namaste Ravi, main Sannidhi, Dr. Kulkarni ki taraf se. Kya do minute "
-                 "baat kar sakte hain?"),
-    ("member", "Haan... theek hai."),
-    ("sannidhi", "Kal raat neend kaisi aayi?"),
-    ("member", "Bas chaar ghante. Baar baar aankh khul jaati hai."),
-    ("sannidhi", "Achha, baar baar uthna sach mein thaka deta hai. Aaj ki dawai li?"),
-    ("member", "Nahi... do din se nahi li. Mann nahi kiya."),
-    ("sannidhi", "Koi baat nahi. Kya abhi le sakte hain?"),
-    ("member", "Haan, le lunga."),
-    ("sannidhi", "Aaj mann kaisa hai, ek se das mein?"),
-    ("member", "Teen. Theek hi hoon... bas thak gaya hoon."),
-    ("sannidhi", "Aapne itni imaandari se bataya, achha laga. Aur kuch batana chahenge?"),
-    ("member", "Nahi, bas kaam ka pressure hai."),
-    ("sannidhi", "Samajh sakti hoon. Agli baat Thursday ko. Apna khayal rakhiye."),
+    ("sannidhi", "नमस्ते रवि, मैं सन्निधि, डॉ. कुलकर्णी की तरफ़ से। क्या दो मिनट "
+                 "बात कर सकते हैं?"),
+    ("member", "हाँ... ठीक है।"),
+    ("sannidhi", "कल रात नींद कैसी आई?"),
+    ("member", "बस चार घंटे। बार बार आँख खुल जाती है।"),
+    ("sannidhi", "अच्छा, बार बार उठना सच में थका देता है। आज की दवाई ली?"),
+    ("member", "नहीं... दो दिन से नहीं ली। मन नहीं किया।"),
+    ("sannidhi", "कोई बात नहीं। क्या अभी ले सकते हैं?"),
+    ("member", "हाँ, ले लूँगा।"),
+    ("sannidhi", "आज मन कैसा है, एक से दस में?"),
+    ("member", "तीन। ठीक ही हूँ... बस थक गया हूँ।"),
+    ("sannidhi", "आपने इतनी ईमानदारी से बताया, अच्छा लगा। और कुछ बताना चाहेंगे?"),
+    ("member", "नहीं, बस काम का प्रेशर है।"),
+    ("sannidhi", "समझ सकती हूँ। अगली बात गुरुवार को। अपना ख्याल रखिए।"),
 ]
 
 
@@ -106,11 +107,12 @@ def _make_calls(member: dict, rng: random.Random) -> list[Call]:
         if declining:
             mood, sleep, meds = rng.choice([3, 4]), round(rng.uniform(3.5, 4.5), 1), False
             rate, pause = round(base_rate * rng.uniform(0.74, 0.8), 2), 0.38
-            turns, summary = RAVI_LOW_TURNS, (
-                f"Sleeping about {sleep:g} hours, missed medicines for two days, mood "
-                f"{mood}/10. Says he is tired from work pressure."
-            )
-            quote = "Theek hi hoon... bas thak gaya hoon."
+            turns = RAVI_LOW_TURNS
+            summary = (f"Sleeping about {sleep:g} hours, missed medicines for two days, mood "
+                       f"{mood}/10. Says he is tired from work pressure.")
+            summary_hi = (f"करीब {sleep:g} घंटे सो रहे हैं, दो दिन से दवाई छूटी, मन {mood}/10। "
+                          "कहते हैं काम के दबाव से थके हैं।")
+            quote = "ठीक ही हूँ... बस थक गया हूँ।"
         else:
             mood, sleep = rng.choice([6, 7, 7, 8]), round(rng.uniform(6.0, 7.5), 1)
             meds = True  # a steady baseline makes the recent change easy to see
@@ -118,12 +120,15 @@ def _make_calls(member: dict, rng: random.Random) -> list[Call]:
             turns = [(w, t.format(name=member["preferred_name"])) for w, t in GOOD_TURNS]
             summary = f"Slept {sleep} hours, medicines {'taken' if meds else 'missed'}, " \
                       f"mood {mood}/10. Sounded like their usual self."
-            quote = "Theek thi, saat ghante so gaya."
+            summary_hi = f"{sleep} घंटे सोए, दवाई {'ली' if meds else 'छूटी'}, मन {mood}/10। " \
+                         "रोज़ की तरह लगे।"
+            quote = "ठीक थी, सात घंटे सो गया।"
         calls.append(Call(
             member_id=member["id"], started_at=when.astimezone(UTC),
             duration_s=rng.randint(150, 330), channel="app" if i % 3 else "phone",
             mode="demo", transcript=[{"who": w, "text": t} for w, t in turns],
-            summary=summary, key_quote=quote, mood=mood, sleep_hours=sleep, meds_taken=meds,
+            summary=summary, summary_hi=summary_hi, key_quote=quote, mood=mood,
+            sleep_hours=sleep, meds_taken=meds,
             risk=False, speech_rate=rate, pause_ratio=pause,
         ))
     # Status of each call = rules applied to that call and the ones before it.
@@ -168,7 +173,7 @@ def seed(db: Session) -> bool:
             ])
             db.add(Alert(
                 member_id=m["id"], call_id=latest.id, level=verdict.status,
-                reason="; ".join(verdict.reasons),
+                reason=alert_rules.encode_reasons(verdict.reasons),
                 family_message=alert_rules.family_message(m["preferred_name"], verdict.status),
                 created_at=latest.started_at + timedelta(minutes=6),
             ))

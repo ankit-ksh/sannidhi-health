@@ -20,6 +20,7 @@ from app import alerts as alert_rules
 from app.access import Level
 from app.auth import current_user, member_access
 from app.db import get_db
+from app.i18n import Lang, request_lang
 from app.models import Alert, Call, Member, User
 from app.voice.analysis import speech_markers
 from app.voice.script import Line, ScriptedCall
@@ -92,7 +93,7 @@ def _session(call_id: str, user: User) -> CallSession:
 
 
 def _say(s: CallSession, line: Line) -> LineOut:
-    s.turns.append({"who": "sannidhi", "text": line.caption})
+    s.turns.append({"who": "sannidhi", "text": line.text})
     return LineOut(text=line.text, caption=line.caption)
 
 
@@ -133,34 +134,59 @@ def take_turn(call_id: str, body: TurnIn, user: User = Depends(current_user)):
     return TurnOut(reply=_say(s, line), done=s.engine.done, step=s.engine.step)
 
 
-def _summary(f) -> str:
+SUMMARY_TEXT: dict[Lang, dict[str, str]] = {
+    "en": {
+        "sleep": "Slept about {v} hours", "meds_yes": "took medicines",
+        "meds_no": "missed medicines", "mood": "mood {v}/10", "anxiety": "felt anxious today",
+        "short": "Short call.",
+        "risk": "Said something that may indicate risk: needs a human check today.",
+        "emergency": "Mentioned a possible physical emergency.",
+        "later": "Asked to talk later.", "stop": "Asked to stop calls.", "unclear": "Unclear: {v}.",
+    },
+    "hi": {
+        "sleep": "करीब {v} घंटे सोए", "meds_yes": "दवाई ली", "meds_no": "दवाई छूटी",
+        "mood": "मन {v}/10", "anxiety": "आज घबराहट हुई", "short": "छोटी कॉल।",
+        "risk": "ऐसी बात कही जो जोखिम दिखा सकती है: आज किसी इंसान को बात करनी चाहिए।",
+        "emergency": "किसी शारीरिक आपात स्थिति का ज़िक्र किया।",
+        "later": "बाद में बात करने को कहा।", "stop": "कॉल बंद करने को कहा।",
+        "unclear": "साफ़ नहीं समझ आया: {v}।",
+    },
+}
+TOPIC_TEXT: dict[Lang, dict[str, str]] = {
+    "en": {"sleep": "sleep", "medicines": "medicines", "mood": "mood", "anxiety": "anxiety",
+           "memory": "memory", "appetite": "appetite", "loneliness": "loneliness"},
+    "hi": {"sleep": "नींद", "medicines": "दवाई", "mood": "मन", "anxiety": "घबराहट",
+           "memory": "याददाश्त", "appetite": "भूख", "loneliness": "अकेलापन"},
+}
+
+
+def _summary(f, lang: Lang) -> str:
+    t = SUMMARY_TEXT[lang]
     parts = []
     if f.sleep_hours is not None:
-        parts.append(f"Slept about {f.sleep_hours:g} hours")
+        parts.append(t["sleep"].format(v=f"{f.sleep_hours:g}"))
     if f.meds_taken is not None:
-        parts.append("took medicines" if f.meds_taken else "missed medicines")
+        parts.append(t["meds_yes"] if f.meds_taken else t["meds_no"])
     if f.mood is not None:
-        parts.append(f"mood {f.mood}/10")
+        parts.append(t["mood"].format(v=f.mood))
     if f.anxiety:
-        parts.append("felt anxious today")
-    text = (", ".join(parts).capitalize() + ".") if parts else "Short call."
-    if f.risk:
-        text += " Said something that may indicate risk: needs a human check today."
-    if f.emergency:
-        text += " Mentioned a possible physical emergency."
-    if f.rescheduled:
-        text += " Asked to talk later."
-    if f.stop_requested:
-        text += " Asked to stop calls."
+        parts.append(t["anxiety"])
+    end = "।" if lang == "hi" else "."
+    joined = ", ".join(parts)
+    text = (joined[:1].upper() + joined[1:] + end) if parts else t["short"]
+    extras = [t[k] for k, on in (("risk", f.risk), ("emergency", f.emergency),
+                                 ("later", f.rescheduled), ("stop", f.stop_requested)) if on]
     if f.unclear:
-        text += f" Unclear: {', '.join(f.unclear)}."
-    return text
+        extras.append(t["unclear"].format(v=", ".join(TOPIC_TEXT[lang].get(x, x)
+                                                       for x in f.unclear)))
+    return " ".join([text, *extras])
 
 
 @router.post("/{call_id}/finish", response_model=FinishOut)
 async def finish_call(call_id: str, duration_s: int = Form(0), channel: str = Form("app"),
                       segments: list[UploadFile] = File(default=[]),
-                      user: User = Depends(current_user), db: Session = Depends(get_db)):
+                      user: User = Depends(current_user), db: Session = Depends(get_db),
+                      lang: Lang = Depends(request_lang)):
     s = _session(call_id, user)
     _sessions.pop(call_id, None)
     f = s.engine.facts
@@ -180,7 +206,8 @@ async def finish_call(call_id: str, duration_s: int = Form(0), channel: str = Fo
     call = Call(
         member_id=s.member_id, started_at=s.started_at, duration_s=max(duration_s, 1),
         channel=channel if channel in ("app", "phone") else "app", mode="demo",
-        transcript=s.turns, summary=_summary(f), key_quote=quote, mood=f.mood,
+        transcript=s.turns, summary=_summary(f, "en"), summary_hi=_summary(f, "hi"),
+        key_quote=quote, mood=f.mood,
         sleep_hours=f.sleep_hours, meds_taken=f.meds_taken, risk=f.risk or f.emergency,
         speech_rate=markers.speech_rate if markers else None,
         pause_ratio=markers.pause_ratio if markers else None,
@@ -201,11 +228,12 @@ async def finish_call(call_id: str, duration_s: int = Form(0), channel: str = Fo
     member = db.get(Member, s.member_id)
     if verdict.status == "red" or (verdict.status == "amber" and previous_status == "green"):
         db.add(Alert(member_id=member.id, call_id=call.id, level=verdict.status,
-                     reason="; ".join(verdict.reasons),
+                     reason=alert_rules.encode_reasons(verdict.reasons),
                      family_message=alert_rules.family_message(member.preferred_name,
                                                                verdict.status)))
     db.commit()
     log.info("call %s finished for %s: %s %s", s.id, member.id, verdict.status,
              json.dumps({"markers": markers.__dict__ if markers else None}))
-    return FinishOut(call_id=call.id, status=verdict.status, summary=call.summary,
-                     reasons=list(verdict.reasons))
+    return FinishOut(call_id=call.id, status=verdict.status,
+                     summary=call.summary_hi if lang == "hi" else call.summary,
+                     reasons=verdict.reason_texts(lang))

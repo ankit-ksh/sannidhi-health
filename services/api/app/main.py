@@ -17,6 +17,7 @@ from app.auth import access_level, current_user, member_access
 from app.calls import router as calls_router
 from app.config import get_settings
 from app.db import get_db
+from app.i18n import Lang, request_lang
 from app.models import Alert, Call, CarePlan, CircleLink, Member, Observation, User
 from app.plan_parser import DAY_ORDER, parse_plan
 from app.schemas import (
@@ -79,7 +80,7 @@ def _next_call(plan: CarePlan | None) -> str | None:
     return None
 
 
-def _summary(db: Session, member: Member, level: Level) -> MemberSummary:
+def _summary(db: Session, member: Member, level: Level, lang: Lang) -> MemberSummary:
     perms = permissions(level)
     calls = _recent_calls(db, member.id)
     verdict = _verdict(calls)
@@ -93,20 +94,20 @@ def _summary(db: Session, member: Member, level: Level) -> MemberSummary:
         condition=member.condition if perms.see_scores or level == Level.FULL else None,
         access_level=level.value,
         status=verdict.status if perms.see_status else None,
-        status_reasons=list(verdict.reasons) if perms.see_alert_reason else [],
+        status_reasons=verdict.reason_texts(lang) if perms.see_alert_reason else [],
         last_call_at=calls[0].started_at if calls else None,
         next_call=_next_call(member.plan),
         open_alerts=open_alerts if perms.see_alerts else 0,
     )
 
 
-def _call_out(call: Call, perms: Permissions) -> CallOut:
+def _call_out(call: Call, perms: Permissions, lang: Lang) -> CallOut:
     out = CallOut(id=call.id, started_at=call.started_at, duration_s=call.duration_s,
                   channel=call.channel)
     if perms.see_status:
         out.status = call.status
     if perms.see_summaries:
-        out.summary = call.summary
+        out.summary = (call.summary_hi or call.summary) if lang == "hi" else call.summary
     if perms.see_scores:
         out.mood, out.sleep_hours, out.meds_taken = call.mood, call.sleep_hours, call.meds_taken
     if perms.see_speech_markers:
@@ -147,20 +148,21 @@ def me(user: User = Depends(current_user)) -> User:
 
 
 @app.get("/api/members", response_model=list[MemberSummary])
-def list_members(user: User = Depends(current_user), db: Session = Depends(get_db)):
+def list_members(user: User = Depends(current_user), db: Session = Depends(get_db),
+                 lang: Lang = Depends(request_lang)):
     rank = {"red": 0, "amber": 1, "green": 2, None: 3}
-    items = [_summary(db, m, lvl) for m, lvl in _visible_members(db, user)]
+    items = [_summary(db, m, lvl, lang) for m, lvl in _visible_members(db, user)]
     return sorted(items, key=lambda s: (rank.get(s.status, 3), s.name))  # attention first
 
 
 @app.get("/api/members/{member_id}", response_model=MemberDetail)
 def get_member(member_id: str, user: User = Depends(current_user),
-               db: Session = Depends(get_db)):
+               db: Session = Depends(get_db), lang: Lang = Depends(request_lang)):
     member, level, perms = member_access(db, user, member_id)
     lead = db.get(User, member.care_lead_id)
     plan = member.plan
     return MemberDetail(
-        **_summary(db, member, level).model_dump(),
+        **_summary(db, member, level, lang).model_dump(),
         language=member.language,
         needs=member.needs if level in (Level.FULL, Level.PRIMARY) else [],
         care_lead=UserOut.model_validate(lead, from_attributes=True),
@@ -177,27 +179,29 @@ def get_member(member_id: str, user: User = Depends(current_user),
 
 @app.get("/api/members/{member_id}/calls", response_model=list[CallOut])
 def member_calls(member_id: str, days: int = 30, user: User = Depends(current_user),
-                 db: Session = Depends(get_db)):
+                 db: Session = Depends(get_db), lang: Lang = Depends(request_lang)):
     member, _, perms = member_access(db, user, member_id)
     since = datetime.now(UTC) - timedelta(days=days)
     calls = db.scalars(
         select(Call).where(Call.member_id == member.id, Call.started_at >= since)
         .order_by(Call.started_at.desc())
     )
-    return [_call_out(c, perms) for c in calls]
+    return [_call_out(c, perms, lang) for c in calls]
 
 
 @app.get("/api/calls/{call_id}", response_model=CallOut)
-def get_call(call_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def get_call(call_id: int, user: User = Depends(current_user), db: Session = Depends(get_db),
+             lang: Lang = Depends(request_lang)):
     call = db.get(Call, call_id)
     if not call:
         raise HTTPException(404, "Call not found")
     _, _, perms = member_access(db, user, call.member_id)
-    return _call_out(call, perms)
+    return _call_out(call, perms, lang)
 
 
 @app.get("/api/alerts", response_model=list[AlertOut])
-def list_alerts(user: User = Depends(current_user), db: Session = Depends(get_db)):
+def list_alerts(user: User = Depends(current_user), db: Session = Depends(get_db),
+                lang: Lang = Depends(request_lang)):
     out: list[AlertOut] = []
     for member, level in _visible_members(db, user):
         perms = permissions(level)
@@ -206,7 +210,9 @@ def list_alerts(user: User = Depends(current_user), db: Session = Depends(get_db
         for a in db.scalars(select(Alert).where(Alert.member_id == member.id)):
             out.append(AlertOut(
                 id=a.id, member_id=member.id, member_name=member.preferred_name,
-                level=a.level, message=a.reason if perms.see_alert_reason else a.family_message,
+                level=a.level,
+                message=alert_rules.reasons_text(a.reason, lang) if perms.see_alert_reason
+                else alert_rules.family_message(member.preferred_name, a.level, lang),
                 created_at=a.created_at, acknowledged=a.acknowledged_at is not None,
             ))
     return sorted(out, key=lambda a: (a.acknowledged, -a.created_at.timestamp()))
