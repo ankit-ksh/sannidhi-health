@@ -19,6 +19,7 @@ import { useSession } from './session';
  */
 export const keys = {
   demoUsers: ['demo-users'] as const,
+  me: (id: string) => ['me', id] as const,
   members: ['members'] as const,
   member: (id: string) => ['member', id] as const,
   calls: (id: string) => ['member', id, 'calls'] as const,
@@ -29,6 +30,18 @@ export const keys = {
 /** Reads only run once someone is signed in (the API needs the demo user header). */
 function useSignedIn() {
   return !!useSession().user;
+}
+
+/**
+ * The signed-in person as the server sees them now, so their name follows the chosen
+ * language. Takes the id because SessionProvider (which calls it) sits above useSession.
+ */
+export function useMe(id: string | undefined) {
+  return useQuery({
+    queryKey: keys.me(id ?? ''),
+    queryFn: () => api<User>('/api/me'),
+    enabled: !!id,
+  });
 }
 
 export function useDemoUsers() {

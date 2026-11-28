@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 import { setDemoUser, type User } from './api';
+import { useMe } from './queries';
 import { getItem, setItem } from './storage';
 
 /**
@@ -56,8 +57,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, [queryClient]);
 
+  // The stored copy is kept for the id and role; the name comes fresh in the current language.
+  const me = useMe(user?.id);
+  const current = useMemo(
+    () => (user && me.data?.id === user.id ? { ...user, ...me.data } : user),
+    [user, me.data],
+  );
+
   return (
-    <SessionContext.Provider value={{ user, signIn, signOut }}>{children}</SessionContext.Provider>
+    <SessionContext.Provider value={{ user: current, signIn, signOut }}>
+      {children}
+    </SessionContext.Provider>
   );
 }
 
