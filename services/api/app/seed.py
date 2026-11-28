@@ -152,6 +152,7 @@ def seed(db: Session) -> bool:
             consent_at=now - timedelta(days=35),
         )
         db.add(member)
+        db.flush()  # the member row must exist before rows that reference it
         db.add(CarePlan(member_id=m["id"], language="hi-IN", **m["plan"]))
         for user_id, relation, level in m["circle"]:
             db.add(CircleLink(member_id=m["id"], user_id=user_id, relation=relation,
