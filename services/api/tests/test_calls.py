@@ -22,7 +22,8 @@ def test_care_circle_cannot_start_a_call(client):
 
 def test_member_call_is_saved_with_facts(client):
     start = _start(client, "kamla", "kamla")
-    assert start["slow_voice"] is True and "Kamla ji" in start["reply"]["caption"]
+    assert start["slow_voice"] is True and "कमला जी" in start["reply"]["text"]
+    assert "caption" not in start["reply"]  # Devanagari only, never romanised Hindi
     cid = start["call_id"]
     turn = _say(client, cid, "kamla", "haan aa rahi hai")
     while not turn["done"]:

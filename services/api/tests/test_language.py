@@ -56,3 +56,13 @@ def test_transcripts_keep_hindi_in_devanagari(client):
         for line in call["transcript"] or []:
             if line["who"] == "sannidhi":
                 assert DEVANAGARI.search(line["text"]), line
+
+
+def test_demo_people_and_places_are_in_devanagari_for_hindi(client):
+    members = client.get("/api/members", headers=hindi(as_user("dr-meera"))).json()
+    ravi = next(m for m in members if m["id"] == "ravi")
+    assert ravi["name"] == "रवि शर्मा" and ravi["city"] == "पुणे"
+    users = client.get("/api/demo/users", headers={"Accept-Language": "hi"}).json()
+    assert all(DEVANAGARI.search(u["name"]) for u in users)
+    english = client.get("/api/members", headers=as_user("dr-meera")).json()
+    assert next(m for m in english if m["id"] == "ravi")["name"] == "Ravi Sharma"

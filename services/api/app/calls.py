@@ -20,7 +20,7 @@ from app import alerts as alert_rules
 from app.access import Level
 from app.auth import current_user, member_access
 from app.db import get_db
-from app.i18n import Lang, request_lang
+from app.i18n import Lang, localize, request_lang
 from app.models import Alert, Call, Member, User
 from app.voice.analysis import speech_markers
 from app.voice.script import Line, ScriptedCall
@@ -48,7 +48,6 @@ _sessions: dict[str, CallSession] = {}
 
 class LineOut(BaseModel):
     text: str
-    caption: str
 
 
 class TurnOut(BaseModel):
@@ -94,7 +93,7 @@ def _session(call_id: str, user: User) -> CallSession:
 
 def _say(s: CallSession, line: Line) -> LineOut:
     s.turns.append({"who": "sannidhi", "text": line.text})
-    return LineOut(text=line.text, caption=line.caption)
+    return LineOut(text=line.text)
 
 
 @router.post("/start", response_model=StartOut)
@@ -105,16 +104,18 @@ def start_call(body: StartIn, user: User = Depends(current_user),
         raise HTTPException(403, "Only the member, or their Care Lead for a demo, can start a call")
     _gc()
     lead = db.get(User, member.care_lead_id)
-    circle = next((c.user.name.split()[0] for c in member.circle
+    # The call speaks Hindi, so names go into it in Devanagari.
+    circle = next((localize(c.user.name, "hi").split()[0] for c in member.circle
                    if c.access_level in ("primary", "alerts")), None)
     topics = member.plan.topics if member.plan else ["sleep", "medicines", "mood"]
-    engine = ScriptedCall(member.preferred_name, lead.name if lead else "aapke doctor",
+    engine = ScriptedCall(localize(member.preferred_name, "hi"),
+                          localize(lead.name, "hi") if lead else "आपके डॉक्टर",
                           topics, member.needs, circle)
     s = CallSession(id=uuid.uuid4().hex, member_id=member.id, started_by=user.id,
                     engine=engine, started_at=datetime.now(UTC))
     _sessions[s.id] = s
     log.info("call %s started for %s", s.id, member.id)
-    return StartOut(call_id=s.id, member_name=member.preferred_name,
+    return StartOut(call_id=s.id, member_name=localize(member.preferred_name),
                     slow_voice="hard_of_hearing" in member.needs,
                     reply=_say(s, engine.opening()), done=False, step=engine.step)
 

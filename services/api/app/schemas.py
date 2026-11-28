@@ -7,19 +7,21 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from app.i18n import LocalText
+
 
 class UserOut(BaseModel):
     id: str
-    name: str
+    name: LocalText
     role: str
-    title: str
+    title: LocalText
     verified: bool
 
 
 class CircleOut(BaseModel):
     user_id: str
-    name: str
-    relation: str
+    name: LocalText
+    relation: LocalText
     access_level: str
 
 
@@ -73,7 +75,7 @@ class CallOut(BaseModel):
 class AlertOut(BaseModel):
     id: int
     member_id: str
-    member_name: str
+    member_name: LocalText
     level: str
     message: str
     created_at: datetime
@@ -86,18 +88,18 @@ class ObservationIn(BaseModel):
 
 class ObservationOut(BaseModel):
     id: int
-    author_name: str
+    author_name: LocalText
     text: str
     created_at: datetime
 
 
 class MemberSummary(BaseModel):
     id: str
-    name: str
-    preferred_name: str
+    name: LocalText
+    preferred_name: LocalText
     age: int
-    city: str
-    condition: str | None = None
+    city: LocalText
+    condition: LocalText | None = None
     access_level: str
     status: str | None = None
     status_reasons: list[str] = []

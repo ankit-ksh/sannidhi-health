@@ -6,7 +6,7 @@ Sign-in and access checks live in app.auth; live calls in app.calls.
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -17,7 +17,7 @@ from app.auth import access_level, current_user, member_access
 from app.calls import router as calls_router
 from app.config import get_settings
 from app.db import get_db
-from app.i18n import Lang, request_lang
+from app.i18n import Lang, current_lang, localize, parse_lang, request_lang
 from app.models import Alert, Call, CarePlan, CircleLink, Member, Observation, User
 from app.plan_parser import DAY_ORDER, parse_plan
 from app.schemas import (
@@ -46,6 +46,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(calls_router)
+
+
+@app.middleware("http")
+async def viewer_language(request: Request, call_next):
+    """Response models localise names through this (see app.i18n.LocalText)."""
+    token = current_lang.set(parse_lang(request.headers.get("accept-language")))
+    try:
+        return await call_next(request)
+    finally:
+        current_lang.reset(token)
 
 
 # ---------- helpers ----------
@@ -212,7 +222,8 @@ def list_alerts(user: User = Depends(current_user), db: Session = Depends(get_db
                 id=a.id, member_id=member.id, member_name=member.preferred_name,
                 level=a.level,
                 message=alert_rules.reasons_text(a.reason, lang) if perms.see_alert_reason
-                else alert_rules.family_message(member.preferred_name, a.level, lang),
+                else alert_rules.family_message(localize(member.preferred_name, lang),
+                                                a.level, lang),
                 created_at=a.created_at, acknowledged=a.acknowledged_at is not None,
             ))
     return sorted(out, key=lambda a: (a.acknowledged, -a.created_at.timestamp()))

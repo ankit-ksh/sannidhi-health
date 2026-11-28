@@ -29,7 +29,7 @@ def _call(topics=("sleep", "medicines", "mood")) -> ScriptedCall:
 
 def test_happy_path_collects_facts_and_closes():
     c = _call()
-    assert "Ravi" in c.opening().caption
+    assert "Ravi" in c.opening().text
     c.reply("haan boliye")
     assert c.step == "sleep"
     c.reply("chhe ghante")
@@ -37,7 +37,7 @@ def test_happy_path_collects_facts_and_closes():
     c.reply("saat")
     assert c.step == "open_space"
     end = c.reply("bas sab theek hai")
-    assert c.done and "Namaste" in end.caption
+    assert c.done and "नमस्ते" in end.text
     assert (c.facts.sleep_hours, c.facts.meds_taken, c.facts.mood) == (6, True, 7)
 
 
@@ -55,9 +55,9 @@ def test_risk_statement_is_flagged_and_offers_people():
     c = _call()
     c.reply("haan")
     first = c.reply("jeene ka mann nahi karta")
-    assert c.facts.risk and not c.done and "fikr" in first.caption
+    assert c.facts.risk and not c.done and "फ़िक्र" in first.text
     second = c.reply("bas aise hi")
-    assert "Sunita" in second.caption and "14416" in second.caption and c.done
+    assert "Sunita" in second.text and "14416" in second.text and c.done
 
 
 def test_three_silences_end_the_call():

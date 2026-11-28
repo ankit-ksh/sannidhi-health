@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import alerts as alert_rules
+from app.i18n import localize
 from app.models import Alert, Call, CarePlan, CircleLink, Member, User
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -117,7 +118,8 @@ def _make_calls(member: dict, rng: random.Random) -> list[Call]:
             mood, sleep = rng.choice([6, 7, 7, 8]), round(rng.uniform(6.0, 7.5), 1)
             meds = True  # a steady baseline makes the recent change easy to see
             rate, pause = round(base_rate * rng.uniform(0.95, 1.05), 2), 0.22
-            turns = [(w, t.format(name=member["preferred_name"])) for w, t in GOOD_TURNS]
+            name_hi = localize(member["preferred_name"], "hi")
+            turns = [(w, t.format(name=name_hi)) for w, t in GOOD_TURNS]
             summary = f"Slept {sleep} hours, medicines {'taken' if meds else 'missed'}, " \
                       f"mood {mood}/10. Sounded like their usual self."
             summary_hi = f"{sleep} घंटे सोए, दवाई {'ली' if meds else 'छूटी'}, मन {mood}/10। " \
