@@ -1,0 +1,186 @@
+"""Demo data: one Care Lead, three members with 30 days of calls, and their Care Circles.
+
+Run automatically on startup when the database is empty (SEED_DEMO_DATA=true).
+Deterministic, so every teammate and every judge sees the same story.
+"""
+
+import random
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import alerts as alert_rules
+from app.models import Alert, Call, CarePlan, CircleLink, Member, User
+
+IST = ZoneInfo("Asia/Kolkata")
+WEEKDAY = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}
+
+USERS = [
+    User(id="dr-meera", name="Dr. Meera Kulkarni", role="care_lead",
+         title="Psychiatrist, Pune", org_id="org-dr-meera", verified=True),
+    User(id="sunita", name="Sunita Sharma", role="care_circle", title="Ravi's mother",
+         org_id="org-dr-meera"),
+    User(id="arjun", name="Arjun Mehta", role="care_circle", title="Ravi's friend",
+         org_id="org-dr-meera"),
+    User(id="priya", name="Priya Iyer", role="care_circle", title="Kamla ji's daughter",
+         org_id="org-dr-meera"),
+    User(id="ravi", name="Ravi Sharma", role="member", title="Member", org_id="org-dr-meera"),
+    User(id="kamla", name="Kamla Iyer", role="member", title="Member", org_id="org-dr-meera"),
+]
+
+MEMBERS = [
+    dict(id="ravi", user_id="ravi", name="Ravi Sharma", preferred_name="Ravi", age=34,
+         city="Pune", condition="Depression (moderate)", needs=["lives_alone"],
+         plan=dict(dictation="Call Monday and Thursday 8 pm in Hindi, ask sleep, medicines, "
+                             "mood; alert his mother if mood stays low across two calls.",
+                   days=["mon", "thu"], time="20:00", topics=["sleep", "medicines", "mood"],
+                   alert_rule="alert his mother if mood stays low across two calls"),
+         circle=[("sunita", "Mother", "alerts"), ("arjun", "Friend", "alerts")]),
+    dict(id="kamla", user_id="kamla", name="Kamla Iyer", preferred_name="Kamla ji", age=78,
+         city="Chennai", condition="Early dementia; hard of hearing",
+         needs=["hard_of_hearing", "dementia"],
+         plan=dict(dictation="Call Tuesday and Friday 10:30 am in Hindi, speak slowly, ask "
+                             "sleep, medicines, mood and light memory questions; inform "
+                             "Priya if she sounds confused.",
+                   days=["tue", "fri"], time="10:30",
+                   topics=["sleep", "medicines", "mood", "memory"],
+                   alert_rule="inform Priya if she sounds confused"),
+         circle=[("priya", "Daughter", "primary")]),
+    dict(id="farida", user_id=None, name="Farida Khan", preferred_name="Farida ji", age=52,
+         city="Hyderabad", condition="Generalised anxiety", needs=[],
+         plan=dict(dictation="Call Wednesday 6 pm in Hindi, ask sleep, anxiety and mood.",
+                   days=["wed"], time="18:00", topics=["sleep", "anxiety", "mood"],
+                   alert_rule=""),
+         circle=[]),
+]
+
+GOOD_TURNS = [
+    ("sannidhi", "Namaste {name}, main Sannidhi. Kya do minute baat kar sakte hain?"),
+    ("member", "Haan, boliye."),
+    ("sannidhi", "Kal raat neend kaisi aayi?"),
+    ("member", "Theek thi, saat ghante so gaya."),
+    ("sannidhi", "Achha laga sunkar. Aaj ki dawai li?"),
+    ("member", "Haan, subah le li."),
+    ("sannidhi", "Aaj mann kaisa hai, ek se das mein?"),
+    ("member", "Saat."),
+]
+
+RAVI_LOW_TURNS = [
+    ("sannidhi", "Namaste Ravi, main Sannidhi, Dr. Kulkarni ki taraf se. Kya do minute "
+                 "baat kar sakte hain?"),
+    ("member", "Haan... theek hai."),
+    ("sannidhi", "Kal raat neend kaisi aayi?"),
+    ("member", "Bas chaar ghante. Baar baar aankh khul jaati hai."),
+    ("sannidhi", "Achha, baar baar uthna sach mein thaka deta hai. Aaj ki dawai li?"),
+    ("member", "Nahi... do din se nahi li. Mann nahi kiya."),
+    ("sannidhi", "Koi baat nahi. Kya abhi le sakte hain?"),
+    ("member", "Haan, le lunga."),
+    ("sannidhi", "Aaj mann kaisa hai, ek se das mein?"),
+    ("member", "Teen. Theek hi hoon... bas thak gaya hoon."),
+    ("sannidhi", "Aapne itni imaandari se bataya, achha laga. Aur kuch batana chahenge?"),
+    ("member", "Nahi, bas kaam ka pressure hai."),
+    ("sannidhi", "Samajh sakti hoon. Agli baat Thursday ko. Apna khayal rakhiye."),
+]
+
+
+def _slots(days: list[str], time: str, n_days: int = 30) -> list[datetime]:
+    now = datetime.now(IST)
+    hour, minute = (int(x) for x in time.split(":"))
+    out = []
+    for back in range(n_days, 0, -1):
+        day = now - timedelta(days=back)
+        if day.weekday() in {WEEKDAY[d] for d in days}:
+            out.append(day.replace(hour=hour, minute=minute, second=0, microsecond=0))
+    return out
+
+
+def _make_calls(member: dict, rng: random.Random) -> list[Call]:
+    plan = member["plan"]
+    slots = _slots(plan["days"], plan["time"])
+    calls: list[Call] = []
+    base_rate = {"ravi": 3.9, "kamla": 3.1, "farida": 4.2}[member["id"]]
+    for i, when in enumerate(slots):
+        declining = member["id"] == "ravi" and i >= len(slots) - 2
+        if declining:
+            mood, sleep, meds = rng.choice([3, 4]), round(rng.uniform(3.5, 4.5), 1), False
+            rate, pause = round(base_rate * rng.uniform(0.74, 0.8), 2), 0.38
+            turns, summary = RAVI_LOW_TURNS, (
+                "Sleeping about 4 hours, missed medicines for two days, mood 3/10. "
+                "Says he is tired from work pressure."
+            )
+            quote = "Theek hi hoon... bas thak gaya hoon."
+        else:
+            mood, sleep = rng.choice([6, 7, 7, 8]), round(rng.uniform(6.0, 7.5), 1)
+            meds = rng.random() > 0.1
+            rate, pause = round(base_rate * rng.uniform(0.95, 1.05), 2), 0.22
+            turns = [(w, t.format(name=member["preferred_name"])) for w, t in GOOD_TURNS]
+            summary = f"Slept {sleep} hours, medicines {'taken' if meds else 'missed'}, " \
+                      f"mood {mood}/10. Sounded like their usual self."
+            quote = "Theek thi, saat ghante so gaya."
+        calls.append(Call(
+            member_id=member["id"], started_at=when.astimezone(UTC),
+            duration_s=rng.randint(150, 330), channel="app" if i % 3 else "phone",
+            mode="demo", transcript=[{"who": w, "text": t} for w, t in turns],
+            summary=summary, key_quote=quote, mood=mood, sleep_hours=sleep, meds_taken=meds,
+            risk=False, speech_rate=rate, pause_ratio=pause,
+        ))
+    # Status of each call = rules applied to that call and the ones before it.
+    for i, call in enumerate(calls):
+        history = list(reversed(calls[: i + 1]))
+        call.status = alert_rules.evaluate([
+            alert_rules.CallFacts(mood=c.mood, meds_taken=c.meds_taken, risk=c.risk,
+                                  speech_rate=c.speech_rate) for c in history
+        ]).status
+    return calls
+
+
+def seed(db: Session) -> bool:
+    """Insert demo data if the database is empty. Returns True when it seeded."""
+    if db.scalar(select(User).limit(1)):
+        return False
+    rng = random.Random(7)
+    db.add_all(USERS)
+    db.flush()
+    now = datetime.now(UTC)
+    for m in MEMBERS:
+        member = Member(
+            id=m["id"], user_id=m["user_id"], care_lead_id="dr-meera", name=m["name"],
+            preferred_name=m["preferred_name"], age=m["age"], city=m["city"],
+            condition=m["condition"], needs=m["needs"], language="hi-IN",
+            consent_at=now - timedelta(days=35),
+        )
+        db.add(member)
+        db.add(CarePlan(member_id=m["id"], language="hi-IN", **m["plan"]))
+        for user_id, relation, level in m["circle"]:
+            db.add(CircleLink(member_id=m["id"], user_id=user_id, relation=relation,
+                              access_level=level))
+        calls = _make_calls(m, rng)
+        db.add_all(calls)
+        db.flush()
+        latest = calls[-1] if calls else None
+        if latest and latest.status != "green":
+            verdict = alert_rules.evaluate([
+                alert_rules.CallFacts(mood=c.mood, meds_taken=c.meds_taken, risk=c.risk,
+                                      speech_rate=c.speech_rate) for c in reversed(calls)
+            ])
+            db.add(Alert(
+                member_id=m["id"], call_id=latest.id, level=verdict.status,
+                reason="; ".join(verdict.reasons),
+                family_message=alert_rules.family_message(m["preferred_name"], verdict.status),
+                created_at=latest.started_at + timedelta(minutes=6),
+            ))
+    db.commit()
+    return True
+
+
+if __name__ == "__main__":
+    from app.config import get_settings
+    from app.db import SessionLocal
+
+    if not get_settings().seed_demo_data:
+        print("SEED_DEMO_DATA is off; skipping demo data")
+    else:
+        with SessionLocal() as session:
+            print("seeded demo data" if seed(session) else "database already has data")
