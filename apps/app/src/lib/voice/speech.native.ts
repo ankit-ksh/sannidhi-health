@@ -94,6 +94,10 @@ export function listenOnce(opts: ListenOptions = {}) {
       clearTimeout(endTimer);
       endTimer = setTimeout(stop, endOfAnswerMs);
     }),
+    Recognizer.addListener('volumechange', (e) => {
+      // The phone reports roughly -2 (silence) to 10 (loud).
+      opts.onLevel?.(Math.max(0, Math.min(1, (e.value + 2) / 12)));
+    }),
     Recognizer.addListener('audioend', (e) => {
       if (e.uri) audio = { uri: e.uri, name: 'answer.wav', type: 'audio/wav' };
     }),
@@ -129,6 +133,7 @@ export function listenOnce(opts: ListenOptions = {}) {
     interimResults: true,
     continuous: true,
     // 16 kHz 16-bit WAV: exactly what the API's speech analysis reads.
+    volumeChangeEventOptions: { enabled: !!opts.onLevel, intervalMillis: 100 },
     recordingOptions: record
       ? { persist: true, outputSampleRate: 16000, outputEncoding: 'pcmFormatInt16' }
       : undefined,

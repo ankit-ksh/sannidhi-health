@@ -15,6 +15,7 @@ import {
   StatusBadge,
   TextField,
 } from '@sannidhi/ui';
+import { CallOrb } from '@/components/call-orb';
 import { type CallPhase, useCheckInCall } from '@/hooks/use-check-in-call';
 
 const PHASE: Record<CallPhase, { hi: string; en: string }> = {
@@ -41,12 +42,7 @@ export default function CallScreen() {
   return (
     <Screen scroll={false}>
       <View style={styles.wrap}>
-        <View
-          accessibilityLiveRegion="polite"
-          accessibilityLabel={`${label.hi}. ${label.en}`}
-          style={[styles.orb, orbStyle(call.phase)]}>
-          <Text style={styles.orbIcon}>{call.phase === 'listening' ? '👂' : '🎙'}</Text>
-        </View>
+        <CallOrb phase={call.phase} level={call.level} label={`${label.hi}. ${label.en}`} />
         <View style={{ alignItems: 'center' }}>
           <Text style={styles.phaseHi}>{label.hi}</Text>
           <Small>{label.en}</Small>
@@ -147,23 +143,9 @@ function TypedAnswer({ onSend }: { onSend: (text: string) => void }) {
   );
 }
 
-function orbStyle(phase: CallPhase) {
-  if (phase === 'listening') return { backgroundColor: color.primarySoft, borderColor: color.primary };
-  if (phase === 'speaking') return { backgroundColor: color.primary, borderColor: color.primary };
-  return { backgroundColor: color.surface, borderColor: color.border };
-}
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, alignItems: 'center', gap: space.lg, paddingTop: space.xl, width: '100%' },
-  orb: {
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    borderWidth: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  orbIcon: { fontSize: 52 },
+  wrap: { flex: 1, alignItems: 'center', gap: space.lg, paddingTop: space.md, width: '100%' },
   phaseHi: { fontSize: font.title, fontWeight: '700', color: color.text },
   card: { width: '100%', maxWidth: 560, gap: space.md },
   captions: { width: '100%', maxWidth: 560, flexGrow: 0, flexShrink: 1, maxHeight: 360 },

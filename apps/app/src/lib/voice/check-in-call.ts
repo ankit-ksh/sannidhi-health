@@ -30,11 +30,20 @@ export interface CallState {
   phase: CallPhase;
   lines: CaptionLine[];
   interim: string;
+  /** Live loudness of the member's voice while listening, 0..1. */
+  level: number;
   result: CallResult | null;
   error: string | null;
 }
 
-const INITIAL: CallState = { phase: 'idle', lines: [], interim: '', result: null, error: null };
+const INITIAL: CallState = {
+  phase: 'idle',
+  lines: [],
+  interim: '',
+  level: 0,
+  result: null,
+  error: null,
+};
 
 /**
  * One in-app check-in, independent of React: Sannidhi speaks, the member answers by voice
@@ -165,12 +174,18 @@ export class CheckInCall {
 
   private async listen() {
     this.recorder?.start();
-    const handle = listenOnce({ onInterim: (interim) => this.set({ interim }) });
+    const onLevel = (level: number) => this.set({ level });
+    // The web measures loudness from its own recorder; phones get it from the recogniser.
+    if (this.recorder) this.recorder.onLevel = onLevel;
+    const handle = listenOnce({
+      onInterim: (interim) => this.set({ interim }),
+      onLevel: this.recorder ? undefined : onLevel,
+    });
     this.cancelListen = handle.cancel;
     const heard = await handle.result;
     this.cancelListen = null;
     this.recorder?.stop();
-    this.set({ interim: '' });
+    this.set({ interim: '', level: 0 });
     if (heard.kind === 'speech' && heard.audio) this.clips.push(heard.audio);
     if (!this.active) return;
     await this.turn(heard.kind === 'speech' ? { text: heard.text } : { event: 'silence' });

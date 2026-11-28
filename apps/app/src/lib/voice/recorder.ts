@@ -23,6 +23,9 @@ export class AnswerRecorder {
   private chunks: Float32Array[] = [];
   private recording = false;
   readonly segments: Blob[] = [];
+  /** Live loudness while recording, 0..1, at most every 80 ms. */
+  onLevel: ((level: number) => void) | null = null;
+  private lastLevelAt = 0;
 
   static supported() {
     return (
@@ -44,7 +47,16 @@ export class AnswerRecorder {
     const source = this.ctx.createMediaStreamSource(this.stream);
     const tap = new AudioWorkletNode(this.ctx, 'sannidhi-tap');
     tap.port.onmessage = (e: MessageEvent<Float32Array>) => {
-      if (this.recording) this.chunks.push(e.data);
+      if (!this.recording) return;
+      this.chunks.push(e.data);
+      const now = performance.now();
+      if (this.onLevel && now - this.lastLevelAt > 80) {
+        this.lastLevelAt = now;
+        let sum = 0;
+        for (let i = 0; i < e.data.length; i++) sum += e.data[i] * e.data[i];
+        // RMS of normal speech sits around 0.02-0.2; spread that over 0..1.
+        this.onLevel(Math.min(1, Math.sqrt(sum / e.data.length) * 6));
+      }
     };
     source.connect(tap);
   }

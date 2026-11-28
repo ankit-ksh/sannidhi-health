@@ -12,4 +12,6 @@ export interface ListenOptions {
   /** No speech at all for this long counts as silence. */
   noSpeechMs?: number;
   onInterim?: (text: string) => void;
+  /** Live loudness of the member's voice, 0..1 (drives the call screen). */
+  onLevel?: (level: number) => void;
 }
