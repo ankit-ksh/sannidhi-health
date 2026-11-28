@@ -10,6 +10,7 @@ import {
   type Page,
   type ParsedPlan,
   type Plan,
+  type RangeSummary,
   type User,
 } from './api';
 import { useSession } from './session';
@@ -26,7 +27,7 @@ export const keys = {
   overview: ['members', 'overview'] as const,
   member: (id: string) => ['member', id] as const,
   calls: (id: string, p: ListParams) => ['member', id, 'calls', p] as const,
-  trend: (id: string) => ['member', id, 'trend'] as const,
+  rangeSummary: (id: string, range: object) => ['member', id, 'summary', range] as const,
   alerts: ['alerts'] as const,
   alertPage: (p: ListParams) => ['alerts', 'page', p] as const,
   alertCount: ['alerts', 'count'] as const,
@@ -112,12 +113,13 @@ export function useMemberCalls(id: string, params: ListParams = {}) {
   });
 }
 
-/** The last 30 days of calls, for the mood chart. */
-export function useTrend(id: string) {
+/** A member's calls between two days (no start = since the first call), summarised. */
+export function useRangeSummary(id: string, range: { start?: string; end?: string }) {
   return useQuery({
-    queryKey: keys.trend(id),
-    queryFn: () => api<CallItem[]>(`/api/members/${id}/trend?days=30`),
+    queryKey: keys.rangeSummary(id, range),
+    queryFn: () => api<RangeSummary>(`/api/members/${id}/summary${query(range)}`),
     enabled: useSignedIn(),
+    placeholderData: keepPreviousData,
   });
 }
 

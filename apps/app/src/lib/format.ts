@@ -31,6 +31,13 @@ function ist(d: Date) {
 }
 const dayNumber = (d: Date) => Date.parse(`${ist(d).day}T00:00:00Z`) / 86_400_000;
 
+/** A calendar day in India as YYYY-MM-DD, `back` days before today. */
+export function istDay(back = 0): string {
+  return ist(new Date(Date.now() - back * 86_400_000)).day;
+}
+/** Noon in India on a YYYY-MM-DD day, so formatting never slips a day. */
+const noon = (ymd: string) => new Date(`${ymd}T12:00:00+05:30`);
+
 /** Dates, times, days and topics in the viewer's language. */
 export function useFormat() {
   const { lang, t } = useLanguage();
@@ -47,6 +54,14 @@ export function useFormat() {
       return `${part} ${h % 12 || 12}:${String(minute).padStart(2, '0')}`;
     };
     const weekdayFmt = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: TZ });
+    const monthFmt = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: TZ });
+    const monthYearFmt = new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric', timeZone: TZ });
+    const fullDateFmt = new Intl.DateTimeFormat(locale, {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: TZ,
+    });
 
     const relativeDay = (iso: string) => {
       const d = new Date(iso);
@@ -66,6 +81,11 @@ export function useFormat() {
       relativeDay,
       time12,
       shortDate: (iso: string) => dateFmt.format(new Date(iso)),
+      /** For YYYY-MM-DD days: "29 Nov", "Nov", "Nov 2026", "29 Nov 2026". */
+      dayLabel: (ymd: string) => dateFmt.format(noon(ymd)),
+      monthLabel: (ymd: string) => monthFmt.format(noon(ymd)),
+      monthYear: (ymd: string) => monthYearFmt.format(noon(ymd)),
+      fullDate: (ymd: string) => fullDateFmt.format(noon(ymd)),
       day: (d: string) => (t.day as Record<string, string>)[d] ?? d,
       topic: (k: string) => (t.topic as Record<string, string>)[k] ?? k,
       callLanguage: (code: string) => t.callLanguage[code] ?? code,

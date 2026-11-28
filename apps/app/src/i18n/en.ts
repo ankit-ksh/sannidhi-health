@@ -137,9 +137,22 @@ export const en = {
   },
 
   summary: {
-    title: 'Calls summary',
-    hint: 'How the last 30 days went, across all calls',
-    subtitle: 'The last 30 days, across all calls.',
+    title: 'Summary',
+    button: 'Summary',
+    hint: 'Mood, sleep and medicines over any stretch of time',
+    period: 'Period',
+    presets: {
+      week: 'Last week',
+      month: 'Last month',
+      year: 'Last year',
+      all: 'All time',
+      custom: 'Choose dates',
+    },
+    from: 'From',
+    to: 'To',
+    badRange: 'The start date needs to be on or before the end date.',
+    range: (from: string, to: string) => `${from} – ${to}`,
+    upTo: (to: string) => `Every call up to ${to}`,
     calls: 'Calls',
     mood: 'Average mood',
     sleep: 'Average sleep',
@@ -149,11 +162,12 @@ export const en = {
     up: 'Going up',
     down: 'Going down',
     steady: 'Steady',
-    trendA11y: (label: string, trend: string) => `${label}, ${trend}`,
-    changed: 'What changed',
-    nothingChanged: 'Nothing worrying in the recent calls.',
+    chart: 'Mood',
+    written: 'In short',
+    byAi: 'Written by AI from the call notes. Check before acting on it.',
+    byNumbers: 'Worked out from the numbers.',
     words: 'In their words',
-    none: 'No calls in the last 30 days.',
+    none: 'No calls in this period.',
   },
 
   settings: {
@@ -213,7 +227,6 @@ export const en = {
     lastCall: (when: string) => `Last call: ${when}`,
     openAlerts: (n: number) => (n === 1 ? '1 new alert' : `${n} new alerts`),
     openDetails: (name: string, status: string) => `${name}${status ? `, ${status}` : ''}. Open details`,
-    last30: 'Last 30 days',
     recentCalls: 'Recent calls',
     loadingCalls: 'Loading calls…',
     carePlan: 'Care plan',
@@ -250,13 +263,13 @@ export const en = {
   },
 
   timeline: {
-    noMood: 'No mood scores yet.',
-    a11y: (summary: string) => `Mood over the last 30 days. ${summary}`,
+    noMood: 'No mood scores in this period.',
+    a11y: (summary: string) => `Mood over this period. ${summary}`,
     point: (date: string, mood: number) => `${date}: mood ${mood}`,
-    legend: 'Mood (1–10) after each call. Amber: well below their usual. The icon marks a call that raised an alert.',
-    usual: (n: number) => `Usual ${n}`,
-    pace: (slower: boolean) =>
-      `Speaking pace in the last 2 calls vs their usual${slower ? ' (noticeably slower)' : ''}. Measured from the voice, not the words.`,
+    per: { day: 'each day', week: 'each week', month: 'each month' },
+    legend: (per: string) =>
+      `Average mood (1–10) ${per}. Amber: well below the average for this period. The icon marks an alert.`,
+    average: (n: number) => `Average ${n}`,
   },
 
   notes: {

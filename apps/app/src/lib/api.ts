@@ -109,6 +109,34 @@ export interface MemberDetail extends MemberSummary {
   permissions: Record<string, boolean>;
 }
 
+/** One bar of the mood chart: a day, week or month. */
+export interface SummaryPoint {
+  start: string; // YYYY-MM-DD, first day of the bucket
+  calls: number;
+  mood: number | null;
+  status: StatusValue | null;
+}
+
+export interface RangeSummary {
+  start: string | null;
+  end: string;
+  bucket: 'day' | 'week' | 'month';
+  points: SummaryPoint[];
+  stats: {
+    calls: number;
+    mood: number | null;
+    mood_change: number | null;
+    sleep: number | null;
+    sleep_change: number | null;
+    meds_taken: number;
+    meds_known: number;
+    attention: number;
+  };
+  text: string | null;
+  source: 'ai' | 'template' | null;
+  quotes: string[];
+}
+
 export interface CallItem {
   id: number;
   started_at: string;

@@ -1,92 +1,82 @@
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { color, font, Icon, Small, space, status } from '@sannidhi/ui';
-import type { CallItem } from '@/lib/api';
+import { color, Icon, Small, space, status } from '@sannidhi/ui';
+import type { RangeSummary } from '@/lib/api';
 import { useT } from '@/i18n';
 import { useFormat } from '@/lib/format';
 
 const BAR_MAX = 120;
-
-/** Their usual mood: the average before the latest two calls (as the alert rules use it). */
-function usualMood(moods: number[]): number | null {
-  const before = moods.slice(0, -2);
-  if (before.length < 2) return null;
-  return Math.round(before.reduce((a, b) => a + b, 0) / before.length);
-}
+const CALM = '#A9CDBE';
+const DATE_ROW = 22;
+const LABEL_WIDTH = 60; // room one date label needs
 
 /**
- * 30-day mood: one bar per call, fitted to the width (no sideways scrolling), a dashed line
- * at their usual mood. Amber bars are well below usual; the icon marks calls that raised
- * an alert, so the colours and the numbers always agree.
+ * Mood over a chosen stretch: one bar per day, week or month (by the length of the
+ * range), fitted to the width with no sideways scrolling, and a dashed line at their
+ * average for the stretch. Amber bars are well below that average; the icon marks a bar
+ * with a call that raised an alert, so colours and numbers always agree.
  */
-export function MoodTimeline({ calls }: { calls: CallItem[] }) {
+export function MoodChart({ summary }: { summary: RangeSummary }) {
   const t = useT();
-  const { shortDate } = useFormat();
-  const withMood = [...calls].reverse().filter((c) => c.mood != null); // oldest → newest
-  if (!withMood.length) return <Small>{t.timeline.noMood}</Small>;
+  const f = useFormat();
+  const [width, setWidth] = useState(0);
+  const bars = summary.points.filter((p) => p.mood != null);
+  if (!bars.length) return <Small>{t.timeline.noMood}</Small>;
 
-  const usual = usualMood(withMood.map((c) => c.mood ?? 0));
-  const summary = withMood
-    .map((c) => t.timeline.point(shortDate(c.started_at), c.mood ?? 0))
-    .join(', ');
+  const label = (ymd: string) =>
+    summary.bucket === 'month'
+      ? bars.length > 12 || ymd.slice(5, 7) === '01'
+        ? f.monthYear(ymd)
+        : f.monthLabel(ymd)
+      : f.dayLabel(ymd);
+  const fits = Math.max(2, Math.floor(width / LABEL_WIDTH));
+  const every = Math.ceil(bars.length / fits);
+  const average = summary.stats.mood != null ? Math.round(summary.stats.mood) : null;
   const height = (mood: number) => Math.max(6, (mood / 10) * BAR_MAX);
+  const spoken = bars.map((p) => t.timeline.point(label(p.start), p.mood ?? 0)).join(', ');
 
   return (
-    <View accessible accessibilityLabel={t.timeline.a11y(summary)} style={{ gap: space.sm }}>
-      <View style={styles.plot}>
-        {usual != null ? (
-          <View style={[styles.usual, { bottom: height(usual) + DATE_ROW }]} pointerEvents="none">
-            <Text style={styles.usualText}>{t.timeline.usual(usual)}</Text>
+    <View accessible accessibilityLabel={t.timeline.a11y(spoken)} style={{ gap: space.sm }}>
+      <View style={styles.plot} onLayout={(e) => setWidth(e.nativeEvent.layout.width - 64)}>
+        {average != null && bars.length > 1 ? (
+          <View style={[styles.usual, { bottom: height(average) + DATE_ROW }]} pointerEvents="none">
+            <Text style={styles.usualText}>{t.timeline.average(average)}</Text>
           </View>
         ) : null}
-        {withMood.map((c) => {
-          const mood = c.mood ?? 0;
-          const low = usual != null && mood <= usual - 2;
-          const flagged = c.status === 'amber' || c.status === 'red';
+        {bars.map((p, i) => {
+          const mood = p.mood ?? 0;
+          const low = average != null && mood <= average - 2;
+          const flagged = p.status === 'amber' || p.status === 'red';
+          const showLabel = (bars.length - 1 - i) % every === 0; // always label the latest
           return (
-            <View key={c.id} style={styles.col}>
-              {flagged && c.status ? (
-                <Icon name={status[c.status].icon} size={14} color={status[c.status].fg} />
+            <View key={p.start} style={styles.col}>
+              {flagged && p.status ? (
+                <Icon name={status[p.status].icon} size={14} color={status[p.status].fg} />
               ) : null}
-              <Text style={styles.value}>{mood}</Text>
+              {bars.length <= 31 ? <Text style={styles.value}>{Math.round(mood)}</Text> : null}
               <View
                 style={[
                   styles.bar,
-                  { height: height(mood), backgroundColor: low ? status.amber.border : CALM },
+                  {
+                    height: height(mood),
+                    backgroundColor: low ? status.amber.border : CALM,
+                  },
                 ]}
               />
-              <Text style={styles.date} numberOfLines={1}>
-                {shortDate(c.started_at)}
-              </Text>
+              {/* The label may be wider than its bar, so it hangs centred below it. */}
+              <View style={styles.dateRow}>
+                {showLabel ? (
+                  <Text style={styles.date} numberOfLines={1}>
+                    {label(p.start)}
+                  </Text>
+                ) : null}
+              </View>
             </View>
           );
         })}
       </View>
-      <Small>{t.timeline.legend}</Small>
-    </View>
-  );
-}
-
-const CALM = '#A9CDBE';
-const DATE_ROW = 22;
-
-/** Speech pace in the latest calls vs the member's own usual pace. */
-export function SpeechPace({ calls }: { calls: CallItem[] }) {
-  const t = useT();
-  const rates = calls.map((c) => c.speech_rate).filter((r): r is number => r != null);
-  if (rates.length < 4) return null;
-  const recent = rates.slice(0, 2);
-  const usual = rates.slice(2);
-  const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-  const change = Math.round(((avg(recent) - avg(usual)) / avg(usual)) * 100);
-  const slower = change <= -10;
-  return (
-    <View style={[styles.pace, slower && { backgroundColor: status.amber.bg }]}>
-      <Text style={styles.paceValue}>
-        {change > 0 ? '+' : ''}
-        {change}%
-      </Text>
-      <Small>{t.timeline.pace(slower)}</Small>
+      <Small>{t.timeline.legend(t.timeline.per[summary.bucket])}</Small>
     </View>
   );
 }
@@ -98,6 +88,7 @@ const styles = StyleSheet.create({
     gap: space.xs,
     paddingTop: space.lg,
     minHeight: BAR_MAX + 56,
+    paddingRight: 64, // room for the average label, clear of the bars
   },
   usual: {
     position: 'absolute',
@@ -108,18 +99,25 @@ const styles = StyleSheet.create({
     borderColor: color.textMuted,
     alignItems: 'flex-end',
   },
-  usualText: { fontSize: 11, color: color.textMuted, marginTop: -16, backgroundColor: color.surface, paddingHorizontal: 4 },
+  usualText: {
+    fontSize: 11,
+    color: color.textMuted,
+    marginTop: -16,
+    backgroundColor: color.surface,
+    paddingHorizontal: 4,
+  },
   col: { flex: 1, maxWidth: 48, minWidth: 0, alignItems: 'center', gap: 4 },
   bar: { width: '70%', maxWidth: 30, borderRadius: 6 },
   value: { fontSize: 13, color: color.textMuted },
-  date: { fontSize: 11, color: color.textMuted, height: DATE_ROW - 4 },
-  pace: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    padding: space.md,
-    borderRadius: 12,
-    backgroundColor: color.primarySoft,
+  dateRow: { alignSelf: 'stretch', height: DATE_ROW - 4 },
+  date: {
+    position: 'absolute',
+    left: '50%',
+    width: LABEL_WIDTH,
+    maxWidth: LABEL_WIDTH, // react-native-web caps text at its parent's width otherwise
+    marginLeft: -LABEL_WIDTH / 2,
+    textAlign: 'center',
+    fontSize: 11,
+    color: color.textMuted,
   },
-  paceValue: { fontSize: font.title, fontWeight: '800', color: color.text },
 });

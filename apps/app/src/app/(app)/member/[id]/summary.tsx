@@ -1,114 +1,201 @@
 import { useLocalSearchParams } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
-import { Card, color, Columns, font, Icon, type IconName, radius, Section, Small, space } from '@sannidhi/ui';
+import {
+  Card,
+  color,
+  Columns,
+  DateField,
+  ErrorState,
+  ErrorText,
+  font,
+  Icon,
+  type IconName,
+  radius,
+  Section,
+  Segmented,
+  Small,
+  space,
+} from '@sannidhi/ui';
 import { MemberSection } from '@/components/member-frame';
+import { MoodChart } from '@/components/timeline';
 import { useT } from '@/i18n';
-import type { CallItem } from '@/lib/api';
-import { useFormat } from '@/lib/format';
-import { useTrend } from '@/lib/queries';
+import { istDay, useFormat } from '@/lib/format';
+import { useRangeSummary } from '@/lib/queries';
 
+type Preset = 'week' | 'month' | 'year' | 'all' | 'custom';
 type Trend = 'up' | 'down' | 'steady';
 
-const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-const round1 = (x: number) => Math.round(x * 10) / 10;
+const PRESETS: Preset[] = ['week', 'month', 'year', 'all', 'custom'];
+const BACK: Record<Exclude<Preset, 'all' | 'custom'>, number> = {
+  week: 6,
+  month: 29,
+  year: 364,
+};
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Earlier half vs later half of the period; small moves count as steady. */
-function trendOf(values: number[], threshold: number): Trend | null {
-  if (values.length < 4) return null;
-  const half = Math.floor(values.length / 2);
-  const change = avg(values.slice(half)) - avg(values.slice(0, half));
-  if (Math.abs(change) < threshold) return 'steady';
+/** Second half against first half of the period; small moves count as steady. */
+function trendOf(change: number | null): Trend | null {
+  if (change == null) return null;
+  if (Math.abs(change) < 0.5) return 'steady';
   return change > 0 ? 'up' : 'down';
 }
 
-/** The numbers behind the summary, from calls oldest first. */
-function summarise(callsNewestFirst: CallItem[]) {
-  const calls = [...callsNewestFirst].reverse();
-  const moods = calls.map((c) => c.mood).filter((m): m is number => m != null);
-  const sleeps = calls.map((c) => c.sleep_hours).filter((h): h is number => h != null);
-  const meds = calls.map((c) => c.meds_taken).filter((m): m is boolean => m != null);
-  return {
-    count: calls.length,
-    mood: moods.length ? round1(avg(moods)) : null,
-    moodTrend: trendOf(moods, 1),
-    sleep: sleeps.length ? round1(avg(sleeps)) : null,
-    sleepTrend: trendOf(sleeps, 1),
-    medsTaken: meds.filter(Boolean).length,
-    medsKnown: meds.length,
-    // Newest first, each thing said shown once.
-    quotes: callsNewestFirst
-      .filter((c, i, all) => c.key_quote && all.findIndex((o) => o.key_quote === c.key_quote) === i)
-      .slice(0, 3),
-  };
-}
-
-/** How the last month went for one member, across all calls, in a few numbers and words. */
+/**
+ * How a member has been over any stretch of time: pick last week, month, year, all time
+ * or your own dates, and the chart, the numbers and the written summary follow.
+ */
 export default function MemberSummary() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useT();
-  const { relativeDay } = useFormat();
-  const trend = useTrend(id);
+  const f = useFormat();
+  const today = istDay();
+  const [preset, setPreset] = useState<Preset>('month');
+  const [from, setFrom] = useState(istDay(29));
+  const [to, setTo] = useState(today);
+
+  const customOk = DAY_RE.test(from) && DAY_RE.test(to) && from <= to;
+  const range =
+    preset === 'all'
+      ? { end: today }
+      : preset === 'custom'
+        ? customOk
+          ? { start: from, end: to }
+          : { start: istDay(29), end: today }
+        : { start: istDay(BACK[preset]), end: today };
+  const summary = useRangeSummary(id, range);
+  const data = summary.data;
+
+  const subtitle = range.start
+    ? t.summary.range(f.fullDate(range.start), f.fullDate(range.end))
+    : t.summary.upTo(f.fullDate(range.end));
 
   return (
-    <MemberSection id={id} title={t.summary.title} subtitle={t.summary.subtitle}>
-      {(m) => {
-        if (!trend.data) return null;
-        if (!trend.data.length) return <Small>{t.summary.none}</Small>;
-        const s = summarise(trend.data);
-        return (
-          <>
-            <View style={styles.stats}>
-              <Stat icon="call-outline" label={t.summary.calls} value={String(s.count)} />
-              {s.mood != null ? (
-                <Stat icon="happy-outline" label={t.summary.mood} value={`${s.mood}/10`} trend={s.moodTrend} />
-              ) : null}
-              {s.sleep != null ? (
-                <Stat icon="moon-outline" label={t.summary.sleep} value={t.summary.hours(s.sleep)} trend={s.sleepTrend} />
-              ) : null}
-              {s.medsKnown ? (
-                <Stat
-                  icon="medkit-outline"
-                  label={t.summary.meds}
-                  value={t.summary.medsOf(s.medsTaken, s.medsKnown)}
-                />
-              ) : null}
-            </View>
-
-            <Columns
-              main={
-                <Section title={t.summary.changed}>
-                  <Card>
-                    {m.status_reasons.length ? (
-                      m.status_reasons.map((r) => (
-                        <Text key={r} style={styles.body}>
-                          • {r}
-                        </Text>
-                      ))
-                    ) : (
-                      <Text style={styles.body}>{t.summary.nothingChanged}</Text>
-                    )}
-                  </Card>
-                </Section>
-              }
-              side={
-                s.quotes.length ? (
-                  <Section title={t.summary.words}>
-                    <Card style={{ gap: space.lg }}>
-                      {s.quotes.map((c) => (
-                        <View key={c.id} style={{ gap: 2 }}>
-                          <Text style={styles.quote}>“{c.key_quote}”</Text>
-                          <Small>{relativeDay(c.started_at)}</Small>
-                        </View>
-                      ))}
-                    </Card>
-                  </Section>
-                ) : null
-              }
+    <MemberSection id={id} title={t.summary.title} subtitle={subtitle}>
+      {() => (
+        <>
+          <View style={styles.controls}>
+            <Segmented
+              label={t.summary.period}
+              value={preset}
+              onChange={setPreset}
+              options={PRESETS.map((p) => ({
+                value: p,
+                label: t.summary.presets[p],
+              }))}
             />
-          </>
-        );
-      }}
+            {preset === 'custom' ? (
+              <View style={{ gap: space.xs }}>
+                <View style={styles.dates}>
+                  <DateField
+                    label={t.summary.from}
+                    value={from}
+                    onChange={setFrom}
+                    max={to || today}
+                  />
+                  <DateField
+                    label={t.summary.to}
+                    value={to}
+                    onChange={setTo}
+                    min={from}
+                    max={today}
+                  />
+                  {summary.isFetching ? <ActivityIndicator color={color.primary} /> : null}
+                </View>
+                {DAY_RE.test(from) && DAY_RE.test(to) && from > to ? (
+                  <ErrorText>{t.summary.badRange}</ErrorText>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+
+          {summary.isError ? (
+            <ErrorState onRetry={() => void summary.refetch()} />
+          ) : !data ? null : !data.stats.calls ? (
+            <Small>{t.summary.none}</Small>
+          ) : (
+            <View style={[{ gap: space.xl }, summary.isFetching && { opacity: 0.6 }]}>
+              <View style={styles.stats}>
+                <Stat
+                  icon="call-outline"
+                  label={t.summary.calls}
+                  value={String(data.stats.calls)}
+                />
+                {data.stats.mood != null ? (
+                  <Stat
+                    icon="happy-outline"
+                    label={t.summary.mood}
+                    value={`${data.stats.mood}/10`}
+                    trend={trendOf(data.stats.mood_change)}
+                  />
+                ) : null}
+                {data.stats.sleep != null ? (
+                  <Stat
+                    icon="moon-outline"
+                    label={t.summary.sleep}
+                    value={t.summary.hours(data.stats.sleep)}
+                    trend={trendOf(data.stats.sleep_change)}
+                  />
+                ) : null}
+                {data.stats.meds_known ? (
+                  <Stat
+                    icon="medkit-outline"
+                    label={t.summary.meds}
+                    value={t.summary.medsOf(data.stats.meds_taken, data.stats.meds_known)}
+                  />
+                ) : null}
+              </View>
+
+              <Columns
+                main={
+                  data.points.some((p) => p.mood != null) ? (
+                    <Section title={t.summary.chart}>
+                      <Card>
+                        <MoodChart summary={data} />
+                      </Card>
+                    </Section>
+                  ) : null
+                }
+                side={
+                  <>
+                    {data.text ? (
+                      <Section title={t.summary.written}>
+                        <Card style={{ gap: space.sm }}>
+                          <Text style={styles.body}>{data.text}</Text>
+                          <View style={styles.source}>
+                            <Icon
+                              name={
+                                data.source === 'ai' ? 'sparkles-outline' : 'calculator-outline'
+                              }
+                              size={14}
+                              color={color.textMuted}
+                            />
+                            <Small>
+                              {data.source === 'ai' ? t.summary.byAi : t.summary.byNumbers}
+                            </Small>
+                          </View>
+                        </Card>
+                      </Section>
+                    ) : null}
+                    {data.quotes.length ? (
+                      <Section title={t.summary.words}>
+                        <Card style={{ gap: space.md }}>
+                          {data.quotes.map((q) => (
+                            <Text key={q} style={styles.quote}>
+                              “{q}”
+                            </Text>
+                          ))}
+                        </Card>
+                      </Section>
+                    ) : null}
+                  </>
+                }
+              />
+            </View>
+          )}
+        </>
+      )}
     </MemberSection>
   );
 }
@@ -151,10 +238,17 @@ function Stat({
 }
 
 const styles = StyleSheet.create({
+  controls: { gap: space.md },
+  dates: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+    gap: space.md,
+  },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   stat: {
     flexGrow: 1,
-    flexBasis: 180,
+    flexBasis: 160,
     padding: space.lg,
     gap: space.xs,
     backgroundColor: color.surface,
@@ -168,5 +262,11 @@ const styles = StyleSheet.create({
   trend: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   trendText: { fontSize: font.small, color: color.textMuted },
   body: { fontSize: font.body, color: color.text, lineHeight: 28 },
-  quote: { fontSize: font.body, fontStyle: 'italic', color: color.text, lineHeight: 27 },
+  source: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  quote: {
+    fontSize: font.body,
+    fontStyle: 'italic',
+    color: color.text,
+    lineHeight: 27,
+  },
 });
