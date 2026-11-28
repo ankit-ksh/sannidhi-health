@@ -1,19 +1,19 @@
 """Sannidhi API.
 
-Round 2 uses demo sign-in: the app sends `X-Demo-User: <user id>` (role switcher).
-Real login (Logto) replaces `current_user` later; access rules stay the same.
+Sign-in and access checks live in app.auth.
 """
 
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import alerts as alert_rules
-from app.access import Level, Permissions, Role, level_for, permissions
+from app.access import Level, Permissions, Role, permissions
+from app.auth import access_level, current_user, member_access
 from app.config import get_settings
 from app.db import get_db
 from app.models import Alert, Call, CarePlan, CircleLink, Member, Observation, User
@@ -46,35 +46,6 @@ app.add_middleware(
 
 
 # ---------- helpers ----------
-
-def current_user(
-    x_demo_user: str | None = Header(default=None), db: Session = Depends(get_db)
-) -> User:
-    if not x_demo_user:
-        raise HTTPException(401, "Pick a demo user (X-Demo-User header)")
-    user = db.get(User, x_demo_user)
-    if not user:
-        raise HTTPException(401, "Unknown demo user")
-    return user
-
-
-def _level(db: Session, user: User, member: Member) -> Level:
-    circle = {link.user_id: link.access_level for link in member.circle}
-    return level_for(
-        role=user.role, user_id=user.id, care_lead_id=member.care_lead_id,
-        member_user_id=member.user_id, circle_levels=circle,
-    )
-
-
-def _member_or_404(db: Session, user: User, member_id: str) -> tuple[Member, Level, Permissions]:
-    member = db.get(Member, member_id)
-    if not member:
-        raise HTTPException(404, "Member not found")
-    level = _level(db, user, member)
-    if level == Level.NONE:
-        raise HTTPException(404, "Member not found")  # don't reveal existence
-    return member, level, permissions(level)
-
 
 def _recent_calls(db: Session, member_id: str, limit: int = 12) -> list[Call]:
     return list(db.scalars(
@@ -152,7 +123,7 @@ def _visible_members(db: Session, user: User) -> list[tuple[Member, Level]]:
         )
     else:
         members = db.scalars(select(Member).where(Member.user_id == user.id))
-    return [(m, _level(db, user, m)) for m in members.unique()]
+    return [(m, access_level(user, m)) for m in members.unique()]
 
 
 # ---------- routes ----------
@@ -183,7 +154,7 @@ def list_members(user: User = Depends(current_user), db: Session = Depends(get_d
 @app.get("/api/members/{member_id}", response_model=MemberDetail)
 def get_member(member_id: str, user: User = Depends(current_user),
                db: Session = Depends(get_db)):
-    member, level, perms = _member_or_404(db, user, member_id)
+    member, level, perms = member_access(db, user, member_id)
     lead = db.get(User, member.care_lead_id)
     plan = member.plan
     return MemberDetail(
@@ -205,7 +176,7 @@ def get_member(member_id: str, user: User = Depends(current_user),
 @app.get("/api/members/{member_id}/calls", response_model=list[CallOut])
 def member_calls(member_id: str, days: int = 30, user: User = Depends(current_user),
                  db: Session = Depends(get_db)):
-    member, _, perms = _member_or_404(db, user, member_id)
+    member, _, perms = member_access(db, user, member_id)
     since = datetime.now(UTC) - timedelta(days=days)
     calls = db.scalars(
         select(Call).where(Call.member_id == member.id, Call.started_at >= since)
@@ -219,7 +190,7 @@ def get_call(call_id: int, user: User = Depends(current_user), db: Session = Dep
     call = db.get(Call, call_id)
     if not call:
         raise HTTPException(404, "Call not found")
-    _, _, perms = _member_or_404(db, user, call.member_id)
+    _, _, perms = member_access(db, user, call.member_id)
     return _call_out(call, perms)
 
 
@@ -244,7 +215,7 @@ def ack_alert(alert_id: int, user: User = Depends(current_user), db: Session = D
     alert = db.get(Alert, alert_id)
     if not alert:
         raise HTTPException(404, "Alert not found")
-    _, _, perms = _member_or_404(db, user, alert.member_id)
+    _, _, perms = member_access(db, user, alert.member_id)
     if not perms.see_alerts:
         raise HTTPException(404, "Alert not found")
     if alert.acknowledged_at is None:
@@ -261,7 +232,7 @@ def parse(body: ParseIn, user: User = Depends(current_user)):
 @app.put("/api/members/{member_id}/plan", response_model=PlanOut)
 def save_plan(member_id: str, body: PlanIn, user: User = Depends(current_user),
               db: Session = Depends(get_db)):
-    member, _, perms = _member_or_404(db, user, member_id)
+    member, _, perms = member_access(db, user, member_id)
     if not perms.edit_plan:
         raise HTTPException(403, "You can't change this care plan")
     if not body.days or any(d not in DAY_ORDER for d in body.days):
@@ -278,7 +249,7 @@ def save_plan(member_id: str, body: PlanIn, user: User = Depends(current_user),
 @app.get("/api/members/{member_id}/observations", response_model=list[ObservationOut])
 def list_observations(member_id: str, user: User = Depends(current_user),
                       db: Session = Depends(get_db)):
-    member, level, _ = _member_or_404(db, user, member_id)
+    member, level, _ = member_access(db, user, member_id)
     query = select(Observation).where(Observation.member_id == member.id)
     if level not in (Level.FULL, Level.PRIMARY):
         query = query.where(Observation.author_id == user.id)  # only your own notes
@@ -291,7 +262,7 @@ def list_observations(member_id: str, user: User = Depends(current_user),
           status_code=201)
 def add_observation(member_id: str, body: ObservationIn, user: User = Depends(current_user),
                     db: Session = Depends(get_db)):
-    member, _, perms = _member_or_404(db, user, member_id)
+    member, _, perms = member_access(db, user, member_id)
     if not perms.add_observation:
         raise HTTPException(403, "You can't add notes for this member")
     text = body.text.strip()
