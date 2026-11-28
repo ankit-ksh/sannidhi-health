@@ -73,12 +73,14 @@ export function AlertsTable({ memberId }: { memberId?: string }) {
         )}
         <View style={styles.filters}>
           <FilterChips
+            showLabel
             label={t.tables.statusFilter}
             value={list.filters.level}
             onChange={(v) => list.setFilter('level', v)}
             options={(['red', 'amber'] as const).map((s) => ({ value: s, label: t.status[s] }))}
           />
           <FilterChips
+            showLabel
             label={t.tables.stateFilter}
             value={list.filters.state}
             onChange={(v) => list.setFilter('state', v)}

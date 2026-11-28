@@ -110,7 +110,13 @@ function CallListItem({
   selected: boolean;
   onPress: () => void;
 }) {
+  const t = useT();
   const { relativeDay } = useFormat();
+  const facts = [
+    call.mood != null ? t.calls.mood(call.mood) : null,
+    call.sleep_hours != null ? t.calls.sleep(call.sleep_hours) : null,
+    call.meds_taken != null ? (call.meds_taken ? t.calls.medsTaken : t.calls.medsMissed) : null,
+  ].filter(Boolean);
   return (
     <Pressable
       accessibilityRole="button"
@@ -128,8 +134,12 @@ function CallListItem({
         </Text>
         <StatusBadge value={call.status} />
       </View>
-      {call.summary ? (
-        <Text style={styles.itemText} numberOfLines={2}>
+      {facts.length ? (
+        <Text style={styles.itemText} numberOfLines={1}>
+          {facts.join(' · ')}
+        </Text>
+      ) : call.summary ? (
+        <Text style={styles.itemText} numberOfLines={1}>
           {call.summary}
         </Text>
       ) : null}
@@ -154,7 +164,7 @@ function CallDetail({ call, onBack }: { call: CallItem; onBack?: () => void }) {
     call.mood != null ? { label: t.topic.mood, value: `${call.mood}/10` } : null,
     call.sleep_hours != null ? { label: t.topic.sleep, value: `${call.sleep_hours} h` } : null,
     call.meds_taken != null
-      ? { label: t.topic.medicines, value: call.meds_taken ? t.calls.medsTaken : t.calls.medsMissed }
+      ? { label: t.topic.medicines, value: call.meds_taken ? t.tables.taken : t.tables.missed }
       : null,
   ].filter((x): x is { label: string; value: string } => !!x);
 

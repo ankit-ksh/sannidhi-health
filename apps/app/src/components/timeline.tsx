@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { color, font, Icon, Small, space, status } from '@sannidhi/ui';
 import type { CallItem } from '@/lib/api';
@@ -7,50 +7,68 @@ import { useFormat } from '@/lib/format';
 
 const BAR_MAX = 120;
 
-/** 30-day mood timeline: one bar per call, coloured and marked by that call's status. */
+/** Their usual mood: the average before the latest two calls (as the alert rules use it). */
+function usualMood(moods: number[]): number | null {
+  const before = moods.slice(0, -2);
+  if (before.length < 2) return null;
+  return Math.round(before.reduce((a, b) => a + b, 0) / before.length);
+}
+
+/**
+ * 30-day mood: one bar per call, fitted to the width (no sideways scrolling), a dashed line
+ * at their usual mood. Amber bars are well below usual; the icon marks calls that raised
+ * an alert, so the colours and the numbers always agree.
+ */
 export function MoodTimeline({ calls }: { calls: CallItem[] }) {
   const t = useT();
   const { shortDate } = useFormat();
-  const ordered = [...calls].reverse(); // oldest → newest
-  const withMood = ordered.filter((c) => c.mood != null);
+  const withMood = [...calls].reverse().filter((c) => c.mood != null); // oldest → newest
   if (!withMood.length) return <Small>{t.timeline.noMood}</Small>;
 
+  const usual = usualMood(withMood.map((c) => c.mood ?? 0));
   const summary = withMood
     .map((c) => t.timeline.point(shortDate(c.started_at), c.mood ?? 0))
     .join(', ');
+  const height = (mood: number) => Math.max(6, (mood / 10) * BAR_MAX);
 
   return (
-    <View accessible accessibilityLabel={t.timeline.a11y(summary)}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View style={styles.chart}>
-          {withMood.map((c) => {
-            const tone = c.status ? status[c.status] : status.green;
-            return (
-              <View key={c.id} style={styles.col}>
-                <Text style={styles.value}>{c.mood}</Text>
-                <View
-                  style={[
-                    styles.bar,
-                    {
-                      height: Math.max(8, ((c.mood ?? 0) / 10) * BAR_MAX),
-                      backgroundColor: tone.border,
-                      borderColor: tone.fg,
-                    },
-                  ]}>
-                  {c.status !== 'green' ? (
-                    <Icon name={tone.icon} size={14} color={tone.fg} />
-                  ) : null}
-                </View>
-                <Text style={styles.date}>{shortDate(c.started_at)}</Text>
-              </View>
-            );
-          })}
-        </View>
-      </ScrollView>
+    <View accessible accessibilityLabel={t.timeline.a11y(summary)} style={{ gap: space.sm }}>
+      <View style={styles.plot}>
+        {usual != null ? (
+          <View style={[styles.usual, { bottom: height(usual) + DATE_ROW }]} pointerEvents="none">
+            <Text style={styles.usualText}>{t.timeline.usual(usual)}</Text>
+          </View>
+        ) : null}
+        {withMood.map((c) => {
+          const mood = c.mood ?? 0;
+          const low = usual != null && mood <= usual - 2;
+          const flagged = c.status === 'amber' || c.status === 'red';
+          return (
+            <View key={c.id} style={styles.col}>
+              {flagged && c.status ? (
+                <Icon name={status[c.status].icon} size={14} color={status[c.status].fg} />
+              ) : null}
+              <Text style={styles.value}>{mood}</Text>
+              <View
+                style={[
+                  styles.bar,
+                  { height: height(mood), backgroundColor: low ? status.amber.border : CALM },
+                ]}
+              />
+              <Text style={styles.date} numberOfLines={1}>
+                {shortDate(c.started_at)}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
       <Small>{t.timeline.legend}</Small>
     </View>
   );
 }
+
+const CALM = '#A9CDBE';
+const DATE_ROW = 22;
 
 /** Speech pace in the latest calls vs the member's own usual pace. */
 export function SpeechPace({ calls }: { calls: CallItem[] }) {
@@ -74,24 +92,27 @@ export function SpeechPace({ calls }: { calls: CallItem[] }) {
 }
 
 const styles = StyleSheet.create({
-  chart: {
+  plot: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: space.sm,
-    paddingVertical: space.sm,
-    minHeight: BAR_MAX + 48,
+    gap: space.xs,
+    paddingTop: space.lg,
+    minHeight: BAR_MAX + 56,
   },
-  col: { alignItems: 'center', width: 40, gap: 4 },
-  bar: {
-    width: 28,
-    borderRadius: 6,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    paddingTop: 2,
+  usual: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    borderTopWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: color.textMuted,
+    alignItems: 'flex-end',
   },
+  usualText: { fontSize: 11, color: color.textMuted, marginTop: -16, backgroundColor: color.surface, paddingHorizontal: 4 },
+  col: { flex: 1, maxWidth: 48, minWidth: 0, alignItems: 'center', gap: 4 },
+  bar: { width: '70%', maxWidth: 30, borderRadius: 6 },
   value: { fontSize: 13, color: color.textMuted },
-  date: { fontSize: 11, color: color.textMuted },
+  date: { fontSize: 11, color: color.textMuted, height: DATE_ROW - 4 },
   pace: {
     flexDirection: 'row',
     alignItems: 'center',

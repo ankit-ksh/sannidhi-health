@@ -126,11 +126,8 @@ export default function MembersPage() {
                 </Text>
                 <StatusBadge value={m.status} />
               </View>
-              <Small>
-                {[m.city, m.last_call_at ? t.member.lastCall(relativeDay(m.last_call_at)) : null]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Small>
+              <Small>{[m.age, m.city, m.condition].filter(Boolean).join(' · ')}</Small>
+              {m.last_call_at ? <Small>{t.member.lastCall(relativeDay(m.last_call_at))}</Small> : null}
             </>
           )}
         />

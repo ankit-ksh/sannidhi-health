@@ -314,7 +314,7 @@ def list_alerts(q: str | None = None, level: str | None = None, state: str | Non
     for a in rows:
         member, perms = scope[a.member_id]
         items.append(AlertOut(
-            id=a.id, member_id=member.id, member_name=member.preferred_name, level=a.level,
+            id=a.id, member_id=member.id, member_name=member.name, level=a.level,
             message=alert_rules.reasons_text(a.reason, lang) if perms.see_alert_reason
             else alert_rules.family_message(localize(member.preferred_name, lang),
                                             a.level, lang),

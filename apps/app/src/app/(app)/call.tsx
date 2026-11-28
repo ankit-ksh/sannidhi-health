@@ -20,6 +20,7 @@ import { CallOrb } from '@/components/call-orb';
 import { useCheckInCall } from '@/hooks/use-check-in-call';
 import { useT } from '@/i18n';
 import { useExitFocusOnLeave, useFocusMode } from '@/lib/focus';
+import { useFormat } from '@/lib/format';
 import { useMember } from '@/lib/queries';
 import { homeFor, useSession } from '@/lib/session';
 
@@ -32,6 +33,7 @@ export default function CallScreen() {
   const { id = '' } = useLocalSearchParams<{ id?: string }>();
   const { user } = useSession();
   const member = useMember(id);
+  const f = useFormat();
   const call = useCheckInCall(id);
   const { focused, setFocused } = useFocusMode();
   useExitFocusOnLeave();
@@ -43,7 +45,7 @@ export default function CallScreen() {
   const crumbs =
     user?.role === 'care_lead'
       ? [
-          { label: t.nav.members, onPress: () => router.navigate(home) },
+          { label: t.nav.members, onPress: () => router.navigate('/members') },
           ...(member.data
             ? [{ label: member.data.name, onPress: () => router.navigate({ pathname: '/member/[id]', params: { id } }) }]
             : []),
@@ -78,6 +80,11 @@ export default function CallScreen() {
 
         {call.phase === 'idle' ? (
           <Card style={styles.card}>
+            {member.data ? (
+              <Text style={styles.calling}>
+                {t.call.calling(member.data.name, f.callLanguage(member.data.plan?.language ?? member.data.language))}
+              </Text>
+            ) : null}
             <Body>{t.call.intro}</Body>
             <Small>{call.voice ? t.call.micHint : t.call.typeHint}</Small>
             <Button label={t.call.start} onPress={call.start} disabled={!id} />
@@ -167,6 +174,7 @@ function TypedAnswer({ onSend }: { onSend: (text: string) => void }) {
 }
 
 const styles = StyleSheet.create({
+  calling: { fontSize: font.large, fontWeight: '700', color: color.text },
   wrap: { alignItems: 'center', gap: space.lg, width: '100%' },
   phase: { fontSize: font.title, fontWeight: '700', color: color.text, textAlign: 'center' },
   card: { width: '100%', maxWidth: 560, gap: space.md },

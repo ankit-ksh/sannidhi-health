@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Body, Card, color, font, Icon, Page, radius, Small, space } from '@sannidhi/ui';
+import { Body, Card, color, font, Icon, Page, radius, space } from '@sannidhi/ui';
 import { QueryView } from '@/components/query-view';
 import { useT } from '@/i18n';
 import { useFormat } from '@/lib/format';
@@ -29,14 +29,14 @@ export default function MemberHome() {
                   accessibilityLabel={t.me.talkA11y}
                   onPress={() => router.push({ pathname: '/call', params: { id: m.id } })}
                   style={({ pressed }) => [styles.talk, pressed && { transform: [{ scale: 0.98 }] }]}>
-                  <Icon name="mic" size={64} color={color.primaryText} />
+                  <Icon name="call" size={60} color={color.primaryText} />
                   <Text style={styles.talkText}>{t.me.talk}</Text>
                 </Pressable>
 
                 {m.next_call ? (
                   <Card style={styles.info}>
                     <Body>{t.me.nextCall(relativeDay(m.next_call))}</Body>
-                    <Small>{t.me.onBehalf(m.care_lead.name)}</Small>
+                    <Body muted>{t.me.onBehalf(m.care_lead.name)}</Body>
                   </Card>
                 ) : null}
 
@@ -47,7 +47,7 @@ export default function MemberHome() {
                   </View>
                 </Card>
 
-                <Small style={{ textAlign: 'center' }}>{t.me.stop}</Small>
+                <Body muted style={{ textAlign: 'center' }}>{t.me.stop}</Body>
               </View>
             )}
           </QueryView>

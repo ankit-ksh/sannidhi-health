@@ -116,11 +116,12 @@ export function PlanEditor({ memberId, plan, canEdit }: { memberId: string; plan
             style={{ maxWidth: 140 }}
             inputMode="numeric"
           />
+          {TIME_RE.test(draft.time) ? <Small>{t.plan.timeIs(f.time12(draft.time))}</Small> : null}
 
           <FieldLabel>{t.plan.language}</FieldLabel>
           <Row>
             {CALL_LANGUAGES.map((code) => (
-              <Chip key={code} label={f.callLanguage(code)} selected={draft.language === code}
+              <Chip key={code} single label={f.callLanguage(code)} selected={draft.language === code}
                 onPress={() => change({ ...draft, language: code })} />
             ))}
           </Row>
