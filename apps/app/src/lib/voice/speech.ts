@@ -1,0 +1,164 @@
+/**
+ * Browser speech for the Round 2 app call: Web Speech recognition (hi-IN) and
+ * speechSynthesis. No keys. The phone path (Pipecat) replaces this in the finale.
+ */
+
+// Minimal typing for the Web Speech API (not in TypeScript's DOM lib everywhere).
+interface RecognitionResult {
+  isFinal: boolean;
+  0: { transcript: string };
+}
+interface RecognitionEvent {
+  resultIndex: number;
+  results: ArrayLike<RecognitionResult>;
+}
+interface Recognition {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((e: RecognitionEvent) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+  abort(): void;
+}
+type RecognitionCtor = new () => Recognition;
+
+function recognitionCtor(): RecognitionCtor | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as {
+    SpeechRecognition?: RecognitionCtor;
+    webkitSpeechRecognition?: RecognitionCtor;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+export const canListen = () => recognitionCtor() !== null;
+export const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
+
+function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
+  const voices = window.speechSynthesis.getVoices();
+  const base = lang.split('-')[0];
+  return (
+    voices.find((v) => v.lang === lang && /female|swara|kalpana|lekha/i.test(v.name)) ??
+    voices.find((v) => v.lang === lang) ??
+    voices.find((v) => v.lang.startsWith(base))
+  );
+}
+
+/** Speak and resolve when done. Chrome loads voices late, so wait for them once. */
+export async function speak(text: string, { lang = 'hi-IN', slow = false } = {}) {
+  if (!canSpeak() || !text) return;
+  const synth = window.speechSynthesis;
+  if (!synth.getVoices().length) {
+    await new Promise<void>((resolve) => {
+      synth.onvoiceschanged = () => resolve();
+      setTimeout(resolve, 1000);
+    });
+  }
+  synth.cancel();
+  await new Promise<void>((resolve) => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang;
+    const voice = pickVoice(lang);
+    if (voice) u.voice = voice;
+    u.rate = slow ? 0.8 : 0.92;
+    u.onend = () => resolve();
+    u.onerror = () => resolve();
+    // Chrome can drop onend on long text; a generous timeout keeps the call moving.
+    setTimeout(resolve, 2000 + text.length * 110);
+    synth.speak(u);
+  });
+}
+
+export function stopSpeaking() {
+  if (canSpeak()) window.speechSynthesis.cancel();
+}
+
+export type Heard = { kind: 'speech'; text: string } | { kind: 'silence' };
+
+export interface ListenOptions {
+  lang?: string;
+  /** Pause after speech that ends the answer. Elders pause mid-thought, so not too short. */
+  endOfAnswerMs?: number;
+  /** No speech at all for this long counts as silence. */
+  noSpeechMs?: number;
+  onInterim?: (text: string) => void;
+}
+
+/** Listen for one answer. `result` settles once; `cancel` stops without a result. */
+export function listenOnce(opts: ListenOptions = {}) {
+  const Ctor = recognitionCtor();
+  if (!Ctor) throw new Error('Speech recognition is not available in this browser');
+  const { lang = 'hi-IN', endOfAnswerMs = 1800, noSpeechMs = 8000 } = opts;
+  const rec = new Ctor();
+  rec.lang = lang;
+  rec.continuous = true;
+  rec.interimResults = true;
+
+  let finalText = '';
+  let interim = '';
+  let settled = false;
+  let endTimer: ReturnType<typeof setTimeout> | undefined;
+  let resolveResult: (r: Heard) => void = () => {};
+  const result = new Promise<Heard>((resolve) => {
+    resolveResult = resolve;
+  });
+
+  const halt = () => {
+    settled = true;
+    clearTimeout(endTimer);
+    clearTimeout(silenceTimer);
+  };
+  const finish = () => {
+    if (settled) return;
+    halt();
+    try {
+      rec.stop();
+    } catch {
+      /* already stopped */
+    }
+    const text = `${finalText} ${interim}`.trim();
+    resolveResult(text ? { kind: 'speech', text } : { kind: 'silence' });
+  };
+  const silenceTimer = setTimeout(finish, noSpeechMs);
+
+  rec.onresult = (e) => {
+    clearTimeout(silenceTimer);
+    interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) finalText += ` ${r[0].transcript}`;
+      else interim += r[0].transcript;
+    }
+    opts.onInterim?.(`${finalText} ${interim}`.trim());
+    clearTimeout(endTimer);
+    endTimer = setTimeout(finish, endOfAnswerMs);
+  };
+  rec.onerror = (e) => {
+    if (e.error !== 'no-speech' && e.error !== 'aborted') finish();
+  };
+  // Chrome ends sessions on its own; restart until we decide the answer is over.
+  rec.onend = () => {
+    if (settled) return;
+    try {
+      rec.start();
+    } catch {
+      finish();
+    }
+  };
+  rec.start();
+
+  return {
+    result,
+    cancel: () => {
+      halt();
+      try {
+        rec.abort();
+      } catch {
+        /* ignore */
+      }
+    },
+  };
+}

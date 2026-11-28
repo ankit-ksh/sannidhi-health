@@ -1,0 +1,174 @@
+import { api, type CallResult, type CallStart, type CallTurn } from '@/lib/api';
+
+import { AnswerRecorder } from './recorder';
+import { canListen, canSpeak, listenOnce, speak, stopSpeaking } from './speech';
+
+export type CallPhase =
+  | 'idle'
+  | 'connecting'
+  | 'speaking'
+  | 'listening'
+  | 'thinking'
+  | 'finishing'
+  | 'ended'
+  | 'error';
+
+export interface CaptionLine {
+  who: 'sannidhi' | 'member';
+  text: string;
+}
+
+export interface CallState {
+  phase: CallPhase;
+  lines: CaptionLine[];
+  interim: string;
+  result: CallResult | null;
+  error: string | null;
+}
+
+const INITIAL: CallState = { phase: 'idle', lines: [], interim: '', result: null, error: null };
+
+/**
+ * One in-app check-in, independent of React: Sannidhi speaks, the member answers by voice
+ * (or by typing where the browser cannot listen), the API runs the conversation, and the call
+ * is scored when it ends. Subscribe for state; the UI only renders it.
+ */
+export class CheckInCall {
+  readonly voice = canListen() && canSpeak();
+  private state: CallState = INITIAL;
+  private listeners = new Set<() => void>();
+  private id: string | null = null;
+  private slow = false;
+  private startedAt = 0;
+  private active = false;
+  private recorder: AnswerRecorder | null = null;
+  private cancelListen: (() => void) | null = null;
+
+  constructor(
+    private readonly memberId: string,
+    private readonly onFinished?: () => void,
+  ) {}
+
+  // ---------- store ----------
+
+  getState = () => this.state;
+
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+
+  private set(patch: Partial<CallState>) {
+    this.state = { ...this.state, ...patch };
+    this.listeners.forEach((fn) => fn());
+  }
+
+  private add(line: CaptionLine) {
+    this.set({ lines: [...this.state.lines, line] });
+  }
+
+  private fail(e: unknown) {
+    this.active = false;
+    this.cancelListen?.();
+    this.recorder?.close();
+    stopSpeaking();
+    this.set({ phase: 'error', error: (e as Error).message ?? String(e) });
+  }
+
+  // ---------- actions ----------
+
+  start = async () => {
+    if (this.active) return;
+    this.set({ ...INITIAL, phase: 'connecting' });
+    if (this.voice && AnswerRecorder.supported()) {
+      const recorder = new AnswerRecorder();
+      try {
+        await recorder.open();
+        this.recorder = recorder;
+      } catch {
+        // No mic permission for recording: the call still works, without speech markers.
+        this.recorder = null;
+      }
+    }
+    try {
+      const begin = await api<CallStart>('/api/calls/start', {
+        method: 'POST',
+        body: JSON.stringify({ member_id: this.memberId }),
+      });
+      this.id = begin.call_id;
+      this.slow = begin.slow_voice;
+      this.startedAt = Date.now();
+      this.active = true;
+      await this.respond(begin);
+    } catch (e) {
+      this.fail(e);
+    }
+  };
+
+  /** A typed answer (browsers without speech recognition). */
+  sendTyped = (text: string) => this.turn({ text });
+
+  end = async () => {
+    if (!this.active || !this.id) return;
+    this.active = false;
+    this.cancelListen?.();
+    this.recorder?.stop();
+    stopSpeaking();
+    this.set({ phase: 'finishing', interim: '' });
+    const form = new FormData();
+    form.append('duration_s', String(Math.round((Date.now() - this.startedAt) / 1000)));
+    form.append('channel', 'app');
+    this.recorder?.segments.forEach((wav, i) => form.append('segments', wav, `answer-${i}.wav`));
+    this.recorder?.close();
+    try {
+      const result = await api<CallResult>(`/api/calls/${this.id}/finish`, {
+        method: 'POST',
+        body: form,
+      });
+      this.set({ phase: 'ended', result });
+      this.onFinished?.();
+    } catch (e) {
+      this.fail(e);
+    }
+  };
+
+  // ---------- loop ----------
+
+  /** Say Sannidhi's line, then finish or wait for the member. */
+  private async respond(turn: CallTurn) {
+    this.add({ who: 'sannidhi', text: turn.reply.caption });
+    this.set({ phase: 'speaking' });
+    await speak(turn.reply.text, { slow: this.slow });
+    if (!this.active) return;
+    if (turn.done) return this.end();
+    this.set({ phase: 'listening' });
+    if (this.voice) await this.listen();
+  }
+
+  private async listen() {
+    this.recorder?.start();
+    const handle = listenOnce({ onInterim: (interim) => this.set({ interim }) });
+    this.cancelListen = handle.cancel;
+    const heard = await handle.result;
+    this.cancelListen = null;
+    this.recorder?.stop();
+    this.set({ interim: '' });
+    if (!this.active) return;
+    await this.turn(heard.kind === 'speech' ? { text: heard.text } : { event: 'silence' });
+  }
+
+  private async turn(body: { text?: string; event?: 'silence' }) {
+    if (!this.active || !this.id) return;
+    if (body.text) this.add({ who: 'member', text: body.text });
+    this.set({ phase: 'thinking' });
+    try {
+      const next = await api<CallTurn>(`/api/calls/${this.id}/turn`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      await this.respond(next);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+}

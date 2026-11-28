@@ -36,7 +36,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
     headers: {
-      'Content-Type': 'application/json',
+      // FormData sets its own multipart boundary.
+      ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       ...(demoUser ? { 'X-Demo-User': demoUser } : {}),
       ...(init.headers ?? {}),
     },
@@ -140,4 +141,28 @@ export interface ParsedPlan {
   language: string | null;
   topics: string[];
   alert_rule: string;
+}
+
+export interface SpokenLine {
+  text: string; // what Sannidhi says (Devanagari)
+  caption: string; // romanised, shown on screen
+}
+
+export interface CallTurn {
+  reply: SpokenLine;
+  done: boolean;
+  step: string;
+}
+
+export interface CallStart extends CallTurn {
+  call_id: string;
+  member_name: string;
+  slow_voice: boolean;
+}
+
+export interface CallResult {
+  call_id: number;
+  status: StatusValue;
+  summary: string;
+  reasons: string[];
 }
