@@ -21,7 +21,7 @@ import { QueryView } from '@/components/query-view';
 import { MoodTimeline, SpeechPace } from '@/components/timeline';
 import { useT } from '@/i18n';
 import { useFormat } from '@/lib/format';
-import { useAlerts, useMember, useMemberCalls } from '@/lib/queries';
+import { useAlerts, useMember, useMemberCalls, useTrend } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 
 /**
@@ -34,8 +34,9 @@ export default function MemberOverview() {
   const { relativeDay } = useFormat();
   const { user } = useSession();
   const member = useMember(id);
-  const calls = useMemberCalls(id);
-  const alerts = useAlerts();
+  const trend = useTrend(id);
+  const callCount = useMemberCalls(id, { size: 1 }).data?.total;
+  const newAlerts = useAlerts({ member_id: id, state: 'new', size: 1 }).data?.total ?? 0;
   const crumbs = useMemberCrumbs();
   const open = (section: string) => router.push(`/member/${id}/${section}` as never);
 
@@ -43,7 +44,6 @@ export default function MemberOverview() {
     <QueryView query={member}>
       {(m) => {
         const p = m.permissions;
-        const newAlerts = (alerts.data ?? []).filter((a) => a.member_id === m.id && !a.acknowledged).length;
         return (
           <Page
             crumbs={crumbs(m)}
@@ -77,11 +77,11 @@ export default function MemberOverview() {
 
             <Columns
               main={
-                p.see_scores && calls.data ? (
+                p.see_scores && trend.data ? (
                   <Section title={t.member.last30}>
                     <Card>
-                      <MoodTimeline calls={calls.data} />
-                      {p.see_speech_markers ? <SpeechPace calls={calls.data} /> : null}
+                      <MoodTimeline calls={trend.data} />
+                      {p.see_speech_markers ? <SpeechPace calls={trend.data} /> : null}
                     </Card>
                   </Section>
                 ) : null
@@ -93,7 +93,7 @@ export default function MemberOverview() {
                       <LinkRow
                         icon="call-outline"
                         title={t.member.recentCalls}
-                        hint={calls.data ? t.member.callsCount(calls.data.length) : undefined}
+                        hint={callCount != null ? t.member.callsCount(callCount) : undefined}
                         onPress={() => open('calls')}
                       />
                     ) : null}

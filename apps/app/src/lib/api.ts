@@ -166,6 +166,14 @@ export interface CallStart extends CallTurn {
   slow_voice: boolean;
 }
 
+/** One page of a list that can grow (members, alerts, calls, notes). */
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  size: number;
+}
+
 export interface CallResult {
   /** null when nothing was saved: the member never answered. */
   call_id: number | null;

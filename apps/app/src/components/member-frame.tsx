@@ -29,11 +29,14 @@ export function MemberSection({
   id,
   title,
   subtitle,
+  scroll,
   children,
 }: {
   id: string;
   title: string;
   subtitle?: string;
+  /** false: the page fills the screen and its parts scroll on their own. */
+  scroll?: boolean;
   children: (m: MemberDetail) => ReactNode;
 }) {
   const member = useMember(id);
@@ -41,7 +44,7 @@ export function MemberSection({
   return (
     <QueryView query={member}>
       {(m) => (
-        <Page crumbs={crumbs(m, title)} title={title} subtitle={subtitle}>
+        <Page crumbs={crumbs(m, title)} title={title} subtitle={subtitle} scroll={scroll}>
           {children(m)}
         </Page>
       )}

@@ -1,0 +1,290 @@
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import {
+  color,
+  ErrorState,
+  FilterChips,
+  font,
+  Icon,
+  ListToolbar,
+  Pager,
+  radius,
+  SearchField,
+  Small,
+  space,
+  SplitView,
+  StatusBadge,
+} from '@sannidhi/ui';
+import { useT } from '@/i18n';
+import type { CallItem } from '@/lib/api';
+import { useFormat } from '@/lib/format';
+import { useMemberCalls } from '@/lib/queries';
+import { useListState } from '@/lib/use-list';
+
+/**
+ * A member's calls like a mail inbox: search and page through the list on the left,
+ * read the open call on the right (summary, what we heard, the conversation).
+ * Phones show the list, then the open call on its own with a way back.
+ */
+export function CallsInbox({ memberId }: { memberId: string }) {
+  const t = useT();
+  const list = useListState({ size: 8, filters: { status: null } });
+  const calls = useMemberCalls(memberId, list.params);
+  const [picked, setPicked] = useState<CallItem | null>(null);
+  const items = calls.data?.items ?? [];
+  // Wide screens open the newest call straight away; nothing to click to get started.
+  const open = picked ?? items[0] ?? null;
+
+  const listPane = (
+    <View style={styles.pane}>
+      <ListToolbar>
+        <SearchField value={list.search} onChange={list.setSearch} placeholder={t.tables.searchCalls} />
+        <FilterChips
+          label={t.tables.statusFilter}
+          value={list.filters.status}
+          onChange={(v) => list.setFilter('status', v)}
+          options={(['red', 'amber', 'green'] as const).map((s) => ({ value: s, label: t.status[s] }))}
+        />
+      </ListToolbar>
+      {calls.isError ? (
+        <ErrorState onRetry={() => void calls.refetch()} />
+      ) : (
+        <View style={styles.listBox}>
+          <ScrollView style={{ flex: 1 }}>
+            {items.map((c, i) => (
+              <CallListItem
+                key={c.id}
+                call={c}
+                first={i === 0}
+                selected={open?.id === c.id}
+                onPress={() => setPicked(c)}
+              />
+            ))}
+            {!items.length && !calls.isFetching ? (
+              <Text style={styles.empty}>{list.search ? t.list.noResults : t.calls.none}</Text>
+            ) : null}
+          </ScrollView>
+          <View style={styles.listFoot}>
+            <Pager
+              page={list.page}
+              size={list.size}
+              total={calls.data?.total ?? 0}
+              onPage={(p) => {
+                list.setPage(p);
+                setPicked(null);
+              }}
+              busy={calls.isFetching}
+            />
+          </View>
+        </View>
+      )}
+    </View>
+  );
+
+  return (
+    <SplitView
+      open={!!picked}
+      list={listPane}
+      detail={
+        open ? (
+          <CallDetail call={open} onBack={picked ? () => setPicked(null) : undefined} />
+        ) : (
+          <View style={[styles.detailBox, styles.center]}>
+            <Small>{t.tables.pickCall}</Small>
+          </View>
+        )
+      }
+    />
+  );
+}
+
+function CallListItem({
+  call,
+  first,
+  selected,
+  onPress,
+}: {
+  call: CallItem;
+  first: boolean;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { relativeDay } = useFormat();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={({ hovered }: { hovered?: boolean }) => [
+        styles.item,
+        first && { borderTopWidth: 0 },
+        hovered && !selected && { backgroundColor: color.bg },
+        selected && styles.itemOn,
+      ]}>
+      <View style={styles.itemTop}>
+        <Text style={styles.itemDate} numberOfLines={1}>
+          {relativeDay(call.started_at)}
+        </Text>
+        <StatusBadge value={call.status} />
+      </View>
+      {call.summary ? (
+        <Text style={styles.itemText} numberOfLines={2}>
+          {call.summary}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.fact}>
+      <Text style={styles.factValue}>{value}</Text>
+      <Text style={styles.factLabel}>{label}</Text>
+    </View>
+  );
+}
+
+/** One call, read like a message: what it found, then the conversation as a chat. */
+function CallDetail({ call, onBack }: { call: CallItem; onBack?: () => void }) {
+  const t = useT();
+  const { relativeDay } = useFormat();
+  const facts = [
+    call.mood != null ? { label: t.topic.mood, value: `${call.mood}/10` } : null,
+    call.sleep_hours != null ? { label: t.topic.sleep, value: `${call.sleep_hours} h` } : null,
+    call.meds_taken != null
+      ? { label: t.topic.medicines, value: call.meds_taken ? t.calls.medsTaken : t.calls.medsMissed }
+      : null,
+  ].filter((x): x is { label: string; value: string } => !!x);
+
+  return (
+    <View style={styles.detailBox}>
+      <View style={styles.detailHead}>
+        {onBack ? (
+          <Pressable accessibilityRole="link" onPress={onBack} hitSlop={8} style={styles.back}>
+            <Icon name="chevron-back" size={18} color={color.primary} />
+            <Text style={styles.backText}>{t.tables.backToCalls}</Text>
+          </Pressable>
+        ) : null}
+        <View style={styles.itemTop}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.detailTitle}>{relativeDay(call.started_at)}</Text>
+            <Small>
+              {t.calls.minutes(Math.max(1, Math.round(call.duration_s / 60)))} ·{' '}
+              {call.channel === 'app' ? t.calls.app : t.calls.phone}
+            </Small>
+          </View>
+          <StatusBadge value={call.status} />
+        </View>
+      </View>
+
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.detailBody}>
+        {facts.length ? (
+          <View style={styles.facts}>
+            {facts.map((f) => (
+              <Fact key={f.label} {...f} />
+            ))}
+          </View>
+        ) : null}
+
+        {call.summary ? (
+          <View style={styles.block}>
+            <Text style={styles.blockTitle}>{t.tables.summary}</Text>
+            <Text style={styles.body}>{call.summary}</Text>
+          </View>
+        ) : null}
+
+        {call.transcript?.length ? (
+          <View style={styles.block}>
+            <Text style={styles.blockTitle}>{t.tables.transcript}</Text>
+            <View style={{ gap: space.sm }}>
+              {call.transcript.map((line, i) => {
+                const mine = line.who !== 'sannidhi';
+                return (
+                  <View key={i} style={[styles.bubbleRow, mine && { justifyContent: 'flex-end' }]}>
+                    <View style={[styles.bubble, mine ? styles.bubbleMember : styles.bubbleSannidhi]}>
+                      <Text style={styles.bubbleWho}>
+                        {mine ? t.calls.memberSpeaker : t.calls.sannidhi}
+                      </Text>
+                      <Text style={styles.bubbleText}>{line.text}</Text>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  pane: { flex: 1, gap: space.md, minHeight: 0 },
+  listBox: {
+    flex: 1,
+    minHeight: 0,
+    backgroundColor: color.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: color.border,
+    overflow: 'hidden',
+  },
+  listFoot: { borderTopWidth: 1, borderTopColor: color.border, paddingHorizontal: space.md, paddingVertical: space.xs },
+  empty: { padding: space.xl, textAlign: 'center', color: color.textMuted, fontSize: font.body },
+  item: {
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    gap: space.xs,
+    borderTopWidth: 1,
+    borderTopColor: color.border,
+    borderLeftWidth: 3,
+    borderLeftColor: 'transparent',
+  },
+  itemOn: { backgroundColor: color.primarySoft, borderLeftColor: color.primary },
+  itemTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  itemDate: { flex: 1, minWidth: 0, fontSize: font.body, fontWeight: '700', color: color.text },
+  itemText: { fontSize: font.small, color: color.textMuted, lineHeight: 21 },
+  detailBox: {
+    flex: 1,
+    minHeight: 0,
+    backgroundColor: color.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: color.border,
+    overflow: 'hidden',
+  },
+  center: { alignItems: 'center', justifyContent: 'center', padding: space.xl },
+  detailHead: {
+    paddingHorizontal: space.xl,
+    paddingVertical: space.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: color.border,
+    gap: space.sm,
+  },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },
+  backText: { fontSize: font.small, fontWeight: '700', color: color.primary },
+  detailTitle: { fontSize: font.title, fontWeight: '700', color: color.text },
+  detailBody: { padding: space.xl, gap: space.xl },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  fact: {
+    minWidth: 120,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    borderRadius: radius.md,
+    backgroundColor: color.bg,
+    gap: 2,
+  },
+  factValue: { fontSize: font.large, fontWeight: '700', color: color.text },
+  factLabel: { fontSize: font.small, color: color.textMuted },
+  block: { gap: space.sm },
+  blockTitle: { fontSize: font.small, fontWeight: '700', color: color.textMuted, textTransform: 'uppercase', letterSpacing: 0.5 },
+  body: { fontSize: font.body, color: color.text, lineHeight: 27 },
+  bubbleRow: { flexDirection: 'row' },
+  bubble: { maxWidth: '80%', paddingHorizontal: space.lg, paddingVertical: space.sm, borderRadius: radius.lg, gap: 2 },
+  bubbleSannidhi: { backgroundColor: color.bg, borderTopLeftRadius: 4 },
+  bubbleMember: { backgroundColor: color.primarySoft, borderTopRightRadius: 4 },
+  bubbleWho: { fontSize: 13, fontWeight: '700', color: color.textMuted },
+  bubbleText: { fontSize: font.body, color: color.text, lineHeight: 26 },
+});

@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { AlertList } from '@/components/alert-list';
+import { AlertsTable } from '@/components/alerts-table';
 import { MemberSection } from '@/components/member-frame';
 import { useT } from '@/i18n';
 
@@ -10,7 +10,7 @@ export default function MemberAlerts() {
   const t = useT();
   return (
     <MemberSection id={id} title={t.member.alerts}>
-      {(m) => <AlertList memberId={m.id} emptyText={t.alerts.noneForMember} />}
+      {(m) => <AlertsTable memberId={m.id} />}
     </MemberSection>
   );
 }

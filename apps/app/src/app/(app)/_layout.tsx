@@ -5,7 +5,7 @@ import { Account } from '@/components/account';
 import { useT } from '@/i18n';
 import { FocusProvider, useFocusMode } from '@/lib/focus';
 import { navFor } from '@/lib/nav';
-import { useAlerts } from '@/lib/queries';
+import { useAlertCount } from '@/lib/queries';
 import { homeFor, useSession } from '@/lib/session';
 
 /**
@@ -25,10 +25,10 @@ function Shell() {
   const { user } = useSession();
   const { focused } = useFocusMode();
   const pathname = usePathname();
-  const alerts = useAlerts();
+  const alerts = useAlertCount();
   if (!user) return <Redirect href="/" />;
 
-  const open = alerts.data?.filter((a) => !a.acknowledged).length ?? 0;
+  const open = alerts.data?.new ?? 0;
   const nav: NavItem[] = navFor(user.role, t).map((link) => ({
     key: link.key,
     label: link.label,

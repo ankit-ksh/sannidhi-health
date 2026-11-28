@@ -1,45 +1,146 @@
-import { Empty, Page, Section } from '@sannidhi/ui';
-import { MemberCard } from '@/components/member-card';
-import { QueryView } from '@/components/query-view';
+import { router } from 'expo-router';
+import { StyleSheet, Text, View } from 'react-native';
+
+import {
+  CellText,
+  color,
+  DataTable,
+  ErrorState,
+  FilterChips,
+  font,
+  ListToolbar,
+  Page,
+  SearchField,
+  Small,
+  space,
+  StatusBadge,
+  type TableColumn,
+} from '@sannidhi/ui';
 import { useT } from '@/i18n';
+import type { MemberSummary } from '@/lib/api';
+import { useFormat } from '@/lib/format';
 import { useMembers } from '@/lib/queries';
+import { useListState } from '@/lib/use-list';
 
-const needsAttention = (status: string | null) => status === 'amber' || status === 'red';
+const DEFAULT_SORT = { id: 'attention', desc: false };
 
-/** All members: who needs attention first, then everyone else. */
+/**
+ * Everyone in the Care Lead's care: search, filter by status, sort, page. The server does
+ * the work, so this stays fast however many members there are.
+ */
 export default function MembersPage() {
   const t = useT();
-  const members = useMembers();
+  const { relativeDay } = useFormat();
+  const list = useListState({ size: 10, filters: { status: null }, sort: DEFAULT_SORT });
+  const members = useMembers(list.params);
+  const open = (m: MemberSummary) =>
+    router.push({ pathname: '/member/[id]', params: { id: m.id } });
+
+  const columns: TableColumn<MemberSummary>[] = [
+    {
+      id: 'name',
+      header: t.tables.name,
+      sortable: true,
+      flex: 2.4,
+      cell: (m) => (
+        <View style={{ minWidth: 0 }}>
+          <CellText strong>{m.name}</CellText>
+          <CellText muted>{[m.age, m.city, m.condition].filter(Boolean).join(' · ')}</CellText>
+        </View>
+      ),
+    },
+    {
+      id: 'attention',
+      header: t.tables.status,
+      sortable: true,
+      flex: 1.4,
+      cell: (m) => <StatusBadge value={m.status} />,
+    },
+    {
+      id: 'last_call',
+      header: t.tables.lastCall,
+      sortable: true,
+      flex: 1.3,
+      cell: (m) => <CellText muted>{m.last_call_at ? relativeDay(m.last_call_at) : '—'}</CellText>,
+    },
+    {
+      id: 'next_call',
+      header: t.tables.nextCall,
+      flex: 1.3,
+      cell: (m) => <CellText muted>{m.next_call ? relativeDay(m.next_call) : '—'}</CellText>,
+    },
+    {
+      id: 'alerts',
+      header: t.tables.openAlerts,
+      sortable: true,
+      align: 'right',
+      flex: 0.9,
+      cell: (m) =>
+        m.open_alerts ? (
+          <Text style={styles.count}>{m.open_alerts}</Text>
+        ) : (
+          <CellText muted>—</CellText>
+        ),
+    },
+  ];
+
+  const data = members.data;
   return (
-    <QueryView query={members}>
-      {(list) => {
-        const urgent = list.filter((m) => needsAttention(m.status));
-        const others = list.filter((m) => !needsAttention(m.status));
-        return (
-          <Page
-            title={t.lead.title}
-            subtitle={
-              urgent.length
-                ? t.lead.someNeedAttention(urgent.length, list.length)
-                : t.lead.allOkay(list.length)
-            }>
-            {urgent.length ? (
-              <Section title={t.lead.needsAttention}>
-                {urgent.map((m) => (
-                  <MemberCard key={m.id} m={m} />
-                ))}
-              </Section>
-            ) : null}
-            <Section title={urgent.length ? t.lead.everyoneElse : t.lead.everyone}>
-              {others.length ? (
-                others.map((m) => <MemberCard key={m.id} m={m} />)
-              ) : (
-                <Empty title={t.lead.noOthers} />
-              )}
-            </Section>
-          </Page>
-        );
-      }}
-    </QueryView>
+    <Page title={t.lead.title} subtitle={data ? t.tables.membersSubtitle(data.total) : undefined}>
+      <ListToolbar>
+        <SearchField
+          value={list.search}
+          onChange={list.setSearch}
+          placeholder={t.tables.searchMembers}
+        />
+        <FilterChips
+          label={t.tables.statusFilter}
+          value={list.filters.status}
+          onChange={(v) => list.setFilter('status', v)}
+          options={(['red', 'amber', 'green'] as const).map((s) => ({
+            value: s,
+            label: t.status[s],
+          }))}
+        />
+      </ListToolbar>
+      {members.isError ? (
+        <ErrorState onRetry={() => void members.refetch()} />
+      ) : (
+        <DataTable
+          rows={data?.items ?? []}
+          total={data?.total ?? 0}
+          page={list.page}
+          size={list.size}
+          onPage={list.setPage}
+          columns={columns}
+          rowId={(m) => m.id}
+          onRowPress={open}
+          sort={list.sort}
+          onSort={(s) => list.setSort(s ?? DEFAULT_SORT)}
+          busy={members.isFetching}
+          compact={(m) => (
+            <>
+              <View style={styles.compactTop}>
+                <Text style={styles.name} numberOfLines={1}>
+                  {m.name}
+                </Text>
+                <StatusBadge value={m.status} />
+              </View>
+              <Small>
+                {[m.city, m.last_call_at ? t.member.lastCall(relativeDay(m.last_call_at)) : null]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Small>
+            </>
+          )}
+        />
+      )}
+    </Page>
   );
 }
+
+const styles = StyleSheet.create({
+  compactTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  name: { flex: 1, minWidth: 0, fontSize: font.body, fontWeight: '700', color: color.text },
+  count: { fontSize: font.body, fontWeight: '700', color: color.primary },
+});

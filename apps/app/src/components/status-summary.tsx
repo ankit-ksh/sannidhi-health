@@ -2,7 +2,6 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { color, font, Icon, radius, space, status, type Status } from '@sannidhi/ui';
 import { useT } from '@/i18n';
-import type { MemberSummary } from '@/lib/api';
 
 const ORDER: Status[] = ['red', 'amber', 'green'];
 
@@ -10,9 +9,9 @@ const ORDER: Status[] = ['red', 'amber', 'green'];
  * The main status at a glance, kept quiet: one plain panel, a number per status, and only a
  * small icon in the status colour. Calm unless something is actually wrong.
  */
-export function StatusSummary({ members }: { members: MemberSummary[] }) {
+export function StatusSummary({ counts }: { counts: Record<Status, number> }) {
   const t = useT();
-  const count = (s: Status) => members.filter((m) => m.status === s).length;
+  const count = (s: Status) => counts[s];
   return (
     <View style={styles.panel}>
       {ORDER.map((s, i) => {

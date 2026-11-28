@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   api,
@@ -7,6 +7,7 @@ import {
   type MemberDetail,
   type MemberSummary,
   type Observation,
+  type Page,
   type ParsedPlan,
   type Plan,
   type User,
@@ -21,11 +22,27 @@ export const keys = {
   demoUsers: ['demo-users'] as const,
   me: (id: string) => ['me', id] as const,
   members: ['members'] as const,
+  memberPage: (p: ListParams) => ['members', 'page', p] as const,
+  overview: ['members', 'overview'] as const,
   member: (id: string) => ['member', id] as const,
-  calls: (id: string) => ['member', id, 'calls'] as const,
+  calls: (id: string, p: ListParams) => ['member', id, 'calls', p] as const,
+  trend: (id: string) => ['member', id, 'trend'] as const,
   alerts: ['alerts'] as const,
+  alertPage: (p: ListParams) => ['alerts', 'page', p] as const,
+  alertCount: ['alerts', 'count'] as const,
   observations: (id: string) => ['observations', id] as const,
+  observationPage: (id: string, p: ListParams) => ['observations', id, p] as const,
 };
+
+/** Search, filters, sort and page for a list. Empty values are left out of the URL. */
+export type ListParams = Record<string, string | number | boolean | null | undefined>;
+
+function query(params: ListParams): string {
+  const parts = Object.entries(params)
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
+  return parts.length ? `?${parts.join('&')}` : '';
+}
 
 /** Reads only run once someone is signed in (the API needs the demo user header). */
 function useSignedIn() {
@@ -48,10 +65,23 @@ export function useDemoUsers() {
   return useQuery({ queryKey: keys.demoUsers, queryFn: () => api<User[]>('/api/demo/users') });
 }
 
-export function useMembers() {
+/** One page of the people this person can see. Keeps the last page while the next loads. */
+export function useMembers(params: ListParams = {}) {
   return useQuery({
-    queryKey: keys.members,
-    queryFn: () => api<MemberSummary[]>('/api/members'),
+    queryKey: keys.memberPage(params),
+    queryFn: () => api<Page<MemberSummary>>(`/api/members${query(params)}`),
+    enabled: useSignedIn(),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** How many are urgent, need attention, are okay. */
+export function useOverview() {
+  return useQuery({
+    queryKey: keys.overview,
+    queryFn: () => api<{ total: number; red: number; amber: number; green: number }>(
+      '/api/members/overview',
+    ),
     enabled: useSignedIn(),
   });
 }
@@ -67,32 +97,55 @@ export function useMember(id: string | undefined) {
 
 /** A member's own record (the Member role sees exactly one). */
 export function useMyRecord() {
-  const members = useMembers();
-  const detail = useMember(members.data?.[0]?.id);
+  const members = useMembers({ size: 1 });
+  const detail = useMember(members.data?.items[0]?.id);
   return { members, detail };
 }
 
-export function useMemberCalls(id: string) {
+/** A member's calls, newest first: search, filter and page. */
+export function useMemberCalls(id: string, params: ListParams = {}) {
   return useQuery({
-    queryKey: keys.calls(id),
-    queryFn: () => api<CallItem[]>(`/api/members/${id}/calls`),
+    queryKey: keys.calls(id, params),
+    queryFn: () => api<Page<CallItem>>(`/api/members/${id}/calls${query(params)}`),
+    enabled: useSignedIn(),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The last 30 days of calls, for the mood chart. */
+export function useTrend(id: string) {
+  return useQuery({
+    queryKey: keys.trend(id),
+    queryFn: () => api<CallItem[]>(`/api/members/${id}/trend?days=30`),
     enabled: useSignedIn(),
   });
 }
 
-export function useAlerts() {
+export function useAlerts(params: ListParams = {}) {
   return useQuery({
-    queryKey: keys.alerts,
-    queryFn: () => api<AlertItem[]>('/api/alerts'),
+    queryKey: keys.alertPage(params),
+    queryFn: () => api<Page<AlertItem>>(`/api/alerts${query(params)}`),
+    enabled: useSignedIn(),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Unseen alerts, for the navigation badge. */
+export function useAlertCount() {
+  return useQuery({
+    queryKey: keys.alertCount,
+    queryFn: () => api<{ new: number }>('/api/alerts/count'),
     enabled: useSignedIn(),
   });
 }
 
-export function useObservations(memberId: string) {
+export function useObservations(memberId: string, params: ListParams = {}) {
   return useQuery({
-    queryKey: keys.observations(memberId),
-    queryFn: () => api<Observation[]>(`/api/members/${memberId}/observations`),
+    queryKey: keys.observationPage(memberId, params),
+    queryFn: () =>
+      api<Page<Observation>>(`/api/members/${memberId}/observations${query(params)}`),
     enabled: useSignedIn(),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -110,6 +163,7 @@ export function useAcknowledgeAlert() {
       ]),
   });
 }
+
 
 export function useAddObservation(memberId: string) {
   const qc = useQueryClient();

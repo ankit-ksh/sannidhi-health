@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Body, color, font, Icon, radius, Small, space, StatusBadge } from '@sannidhi/ui';
+import { Body, color, Icon, radius, Small, space, StatusBadge } from '@sannidhi/ui';
+import { NewMark } from '@/components/alerts-table';
 import { QueryView } from '@/components/query-view';
 import { useT } from '@/i18n';
 import type { AlertItem } from '@/lib/api';
@@ -23,13 +24,11 @@ export function AlertList({
   limit?: number;
 }) {
   const t = useT();
-  const alerts = useAlerts();
+  const alerts = useAlerts({ size: limit ?? 10, member_id: memberId });
   return (
     <QueryView query={alerts} loadingLabel={t.alerts.loading}>
       {(data) => {
-        const items = data
-          .filter((a) => !memberId || a.member_id === memberId)
-          .slice(0, limit ?? data.length);
+        const items = data.items;
         if (!items.length) return <Small>{emptyText}</Small>;
         return (
           <View style={{ gap: space.md }}>
@@ -76,10 +75,7 @@ function AlertCard({
             {a.acknowledged ? (
               <Small>{t.alerts.seen}</Small>
             ) : (
-              <View style={styles.newMark}>
-                <View style={styles.dot} />
-                <Text style={styles.newText}>{t.alerts.isNew}</Text>
-              </View>
+              <NewMark />
             )}
             {navigate ? <Icon name="chevron-forward" size={18} color={color.textMuted} /> : null}
           </View>
@@ -110,7 +106,4 @@ const styles = StyleSheet.create({
   },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   right: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  newMark: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.primary },
-  newText: { fontSize: font.small, fontWeight: '700', color: color.primary },
 });

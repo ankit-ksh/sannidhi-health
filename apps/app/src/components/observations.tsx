@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Body, Button, Card, ErrorText, Small, space, TextField } from '@sannidhi/ui';
+import { Body, Button, Card, ErrorText, Pager, SearchField, Small, space, TextField } from '@sannidhi/ui';
 import { useT } from '@/i18n';
 import { useFormat } from '@/lib/format';
 import { useAddObservation, useObservations } from '@/lib/queries';
+import { useListState } from '@/lib/use-list';
 
 /** Notes from family or the Care Lead ("He sounded very quiet on Sunday"). */
 export function Observations({ memberId, canAdd }: { memberId: string; canAdd: boolean }) {
@@ -12,7 +13,8 @@ export function Observations({ memberId, canAdd }: { memberId: string; canAdd: b
   const { relativeDay } = useFormat();
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const list = useObservations(memberId);
+  const paging = useListState({ size: 5 });
+  const list = useObservations(memberId, paging.params);
   const add = useAddObservation(memberId);
 
   return (
@@ -41,8 +43,11 @@ export function Observations({ memberId, canAdd }: { memberId: string; canAdd: b
           />
         </Card>
       ) : null}
-      {list.data?.length ? (
-        list.data.map((o) => (
+      {list.data && (list.data.total > paging.size || paging.search) ? (
+        <SearchField value={paging.search} onChange={paging.setSearch} placeholder={t.tables.searchNotes} />
+      ) : null}
+      {list.data?.items.length ? (
+        list.data.items.map((o) => (
           <Card key={o.id}>
             <Body>{o.text}</Body>
             <Small>
@@ -51,8 +56,17 @@ export function Observations({ memberId, canAdd }: { memberId: string; canAdd: b
           </Card>
         ))
       ) : (
-        <Small>{t.notes.none}</Small>
+        <Small>{paging.search ? t.list.noResults : t.notes.none}</Small>
       )}
+      {list.data ? (
+        <Pager
+          page={paging.page}
+          size={paging.size}
+          total={list.data.total}
+          onPage={paging.setPage}
+          busy={list.isFetching}
+        />
+      ) : null}
     </View>
   );
 }

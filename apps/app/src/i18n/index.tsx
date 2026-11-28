@@ -80,6 +80,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       status: t.status,
       statusA11y: t.statusA11y,
       newCount: t.common.newCount,
+      ...t.list,
     }),
     [t],
   );
