@@ -17,9 +17,9 @@ export const color = {
 } as const;
 
 export const status = {
-  green: { bg: '#E6F4EA', fg: '#1E5E2F', border: '#9ED1AC', icon: '✓', label: 'Doing okay', hi: 'Theek' },
-  amber: { bg: '#FFF4DB', fg: '#7A4B00', border: '#F2C46D', icon: '!', label: 'Needs attention', hi: 'Dhyan dein' },
-  red: { bg: '#FDE7E5', fg: '#8A1C12', border: '#F3A59C', icon: '‼', label: 'Urgent', hi: 'Turant' },
+  green: { bg: '#E6F4EA', fg: '#1E5E2F', border: '#9ED1AC', icon: 'checkmark-circle', label: 'Doing okay', hi: 'Theek' },
+  amber: { bg: '#FFF4DB', fg: '#7A4B00', border: '#F2C46D', icon: 'alert-circle', label: 'Needs attention', hi: 'Dhyan dein' },
+  red: { bg: '#FDE7E5', fg: '#8A1C12', border: '#F3A59C', icon: 'warning', label: 'Urgent', hi: 'Turant' },
 } as const;
 
 export type Status = keyof typeof status;
@@ -43,4 +43,8 @@ export const layout = {
   wide: 900,
   sidebar: 256,
   content: 960,
+  /** Pages with side-by-side columns get more room. */
+  contentWide: 1280,
+  /** Columns sit side by side only when their container is at least this wide. */
+  columns: 880,
 } as const;

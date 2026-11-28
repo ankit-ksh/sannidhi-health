@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Body, Card, color, font, Page, radius, Small, space } from '@sannidhi/ui';
+import { Body, Card, color, font, Icon, Page, radius, Small, space } from '@sannidhi/ui';
 import { QueryView } from '@/components/query-view';
 import { relativeDay } from '@/lib/format';
 import { useMyRecord } from '@/lib/queries';
@@ -26,7 +26,7 @@ export default function MemberHome() {
             accessibilityLabel="Baat karein. Talk to Sannidhi now"
             onPress={() => router.push({ pathname: '/call', params: { id: m.id } })}
             style={({ pressed }) => [styles.talk, pressed && { transform: [{ scale: 0.98 }] }]}>
-            <Text style={styles.talkIcon}>🎙</Text>
+            <Icon name="mic" size={60} color={color.primaryText} />
             <Text style={styles.talkHi}>Baat karein</Text>
             <Text style={styles.talkEn}>Talk to Sannidhi</Text>
           </Pressable>
@@ -68,7 +68,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.xs,
   },
-  talkIcon: { fontSize: 56 },
   talkHi: { fontSize: 34, fontWeight: '800', color: color.primaryText },
   talkEn: { fontSize: font.body, color: color.primaryText, opacity: 0.9 },
   info: { width: '100%', maxWidth: 520, borderRadius: radius.lg },

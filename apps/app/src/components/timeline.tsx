@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { color, font, Small, space, status } from '@sannidhi/ui';
+import { color, font, Icon, Small, space, status } from '@sannidhi/ui';
 import type { CallItem } from '@/lib/api';
 import { shortDate } from '@/lib/format';
 
@@ -35,7 +35,7 @@ export function MoodTimeline({ calls }: { calls: CallItem[] }) {
                     },
                   ]}>
                   {c.status !== 'green' ? (
-                    <Text style={[styles.mark, { color: tone.fg }]}>{tone.icon}</Text>
+                    <Icon name={tone.icon} size={14} color={tone.fg} />
                   ) : null}
                 </View>
                 <Text style={styles.date}>{shortDate(c.started_at)}</Text>
@@ -44,7 +44,7 @@ export function MoodTimeline({ calls }: { calls: CallItem[] }) {
           })}
         </View>
       </ScrollView>
-      <Small>Mood (1–10) after each call. ! marks a call that needs attention.</Small>
+      <Small>Mood (1–10) after each call. The alert icon marks a call that needs attention.</Small>
     </View>
   );
 }
@@ -89,7 +89,6 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
     paddingTop: 2,
   },
-  mark: { fontSize: 13, fontWeight: '800' },
   value: { fontSize: 13, color: color.textMuted },
   date: { fontSize: 11, color: color.textMuted },
   pace: {

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Icon } from './icon';
 import { color, font, layout, radius, space, status, touch, type Status } from './tokens';
 
 /** A full screen on its own (sign-in, the call): handles the safe area itself. */
@@ -32,16 +33,19 @@ export function Page({
   actions,
   children,
   scroll = true,
+  wide = false,
 }: {
   title?: string;
   subtitle?: string;
   actions?: ReactNode;
   children: ReactNode;
   scroll?: boolean;
+  /** Allow a wider content area (for pages that use Columns). */
+  wide?: boolean;
 }) {
   return (
     <View style={styles.screen}>
-      <Content scroll={scroll}>
+      <Content scroll={scroll} wide={wide}>
         {title ? <PageHeader title={title} subtitle={subtitle} actions={actions} /> : null}
         {children}
       </Content>
@@ -49,8 +53,18 @@ export function Page({
   );
 }
 
-function Content({ children, scroll }: { children: ReactNode; scroll: boolean }) {
-  const body = <View style={styles.content}>{children}</View>;
+function Content({
+  children,
+  scroll,
+  wide = false,
+}: {
+  children: ReactNode;
+  scroll: boolean;
+  wide?: boolean;
+}) {
+  const body = (
+    <View style={[styles.content, wide && { maxWidth: layout.contentWide }]}>{children}</View>
+  );
   return scroll ? <ScrollView contentContainerStyle={styles.scroll}>{body}</ScrollView> : body;
 }
 
@@ -70,6 +84,23 @@ export function PageHeader({
         {subtitle ? <Body muted>{subtitle}</Body> : null}
       </View>
       {actions ? <Row>{actions}</Row> : null}
+    </View>
+  );
+}
+
+/**
+ * Two columns side by side when there is room, stacked otherwise. Measures its own width,
+ * so it behaves the same with or without a sidebar.
+ */
+export function Columns({ main, side }: { main: ReactNode; side: ReactNode }) {
+  const [width, setWidth] = useState(0);
+  const sideBySide = width >= layout.columns;
+  return (
+    <View
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      style={[styles.columns, sideBySide && styles.columnsRow]}>
+      <View style={[styles.column, sideBySide && { flex: 3 }]}>{main}</View>
+      <View style={[styles.column, sideBySide && { flex: 2 }]}>{side}</View>
     </View>
   );
 }
@@ -192,7 +223,7 @@ export function StatusBadge({ value, size = 'md' }: { value: Status | null; size
         { backgroundColor: s.bg, borderColor: s.border },
         size === 'lg' && styles.badgeLg,
       ]}>
-      <Text style={[styles.badgeIcon, { color: s.fg }]}>{s.icon}</Text>
+      <Icon name={s.icon} size={size === 'lg' ? 20 : 17} color={s.fg} />
       <Text style={[styles.badgeText, { color: s.fg }, size === 'lg' && { fontSize: font.large }]}>
         {s.label}
       </Text>
@@ -297,6 +328,9 @@ const styles = StyleSheet.create({
     paddingBottom: space.sm,
   },
   section: { gap: space.md },
+  columns: { gap: space.xl },
+  columnsRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  column: { gap: space.xl, minWidth: 0 },
   content: {
     width: '100%',
     maxWidth: layout.content,
@@ -343,7 +377,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
   },
   badgeLg: { paddingVertical: space.sm, paddingHorizontal: space.lg },
-  badgeIcon: { fontSize: font.body, fontWeight: '800' },
   badgeText: { fontSize: font.small, fontWeight: '700' },
   chip: {
     minHeight: 44,

@@ -2,13 +2,13 @@ import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Icon, type IconName } from './icon';
 import { color, font, layout, radius, space, touch } from './tokens';
 
 export interface NavItem {
   key: string;
   label: string;
-  /** A short glyph or emoji; keeps the package free of icon-font dependencies. */
-  icon: string;
+  icon: IconName;
   active: boolean;
   onPress: () => void;
   /** Count shown next to the label (e.g. open alerts). Hidden when 0. */
@@ -108,7 +108,7 @@ function SidebarItem({ item }: { item: NavItem }) {
         (hovered || pressed) && !item.active && { backgroundColor: color.bg },
         item.active && styles.navItemActive,
       ]}>
-      <Text style={styles.navIcon}>{item.icon}</Text>
+      <Icon name={item.icon} size={22} color={item.active ? color.primaryText : color.textMuted} />
       <Text style={[styles.navLabel, item.active && styles.navLabelActive]}>{item.label}</Text>
       <Badge n={item.badge} inverted={item.active} />
     </Pressable>
@@ -122,7 +122,7 @@ function TabItem({ item }: { item: NavItem }) {
       accessibilityState={{ selected: item.active }}
       onPress={item.onPress}
       style={[styles.tab, item.active && styles.tabActive]}>
-      <Text style={styles.navIcon}>{item.icon}</Text>
+      <Icon name={item.icon} size={18} color={item.active ? color.primaryText : color.textMuted} />
       <Text style={[styles.tabLabel, item.active && { color: color.primaryText }]}>
         {item.label}
       </Text>
@@ -167,7 +167,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   navItemActive: { backgroundColor: color.primary },
-  navIcon: { fontSize: font.body, width: 24, textAlign: 'center' },
   navLabel: { flex: 1, fontSize: font.body, fontWeight: '600', color: color.text },
   navLabelActive: { color: color.primaryText },
   badge: {
