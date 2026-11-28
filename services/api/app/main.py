@@ -3,7 +3,7 @@
 Sign-in and access checks live in app.auth; live calls in app.calls.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -13,6 +13,7 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app import alerts as alert_rules
+from app import summary
 from app.access import Level, Permissions, Role, permissions
 from app.auth import access_level, current_user, member_access
 from app.calls import router as calls_router
@@ -269,6 +270,28 @@ def member_trend(member_id: str, days: int = Query(30, ge=1, le=90),
         .order_by(Call.started_at.desc())
     )
     return [_call_out(c, perms, lang) for c in calls]
+
+
+@app.get("/api/members/{member_id}/summary", response_model=summary.RangeSummary)
+def member_summary(member_id: str, start: date | None = None, end: date | None = None,
+                   user: User = Depends(current_user), db: Session = Depends(get_db),
+                   lang: Lang = Depends(request_lang)):
+    """Calls between two days (India time, both included; no start = since the first call):
+    the mood chart, the numbers and a written summary."""
+    member, _, perms = member_access(db, user, member_id)
+    end = end or datetime.now(IST).date()
+    if start and start > end:
+        raise HTTPException(422, "start must be on or before end")
+    stmt = select(Call).where(
+        Call.member_id == member.id,
+        Call.started_at < datetime.combine(end + timedelta(days=1), time(), IST),
+    )
+    if start:
+        stmt = stmt.where(Call.started_at >= datetime.combine(start, time(), IST))
+    calls = list(db.scalars(stmt.order_by(Call.started_at, Call.id)))
+    seen = summary.Seen(status=perms.see_status, scores=perms.see_scores,
+                        summaries=perms.see_summaries, transcripts=perms.see_transcripts)
+    return summary.summarise(localize(member.name, lang), calls, start, end, seen, lang)
 
 
 @app.get("/api/calls/{call_id}", response_model=CallOut)

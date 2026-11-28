@@ -1,4 +1,4 @@
-"""Demo data: one Care Lead, three members with 30 days of calls, and their Care Circles.
+"""Demo data: one Care Lead, three members with six months of calls, and their Care Circles.
 
 Run automatically on startup when the database is empty (SEED_DEMO_DATA=true).
 Deterministic, so every teammate and every judge sees the same story.
@@ -87,7 +87,10 @@ RAVI_LOW_TURNS = [
 ]
 
 
-def _slots(days: list[str], time: str, n_days: int = 30) -> list[datetime]:
+HISTORY_DAYS = 180
+
+
+def _slots(days: list[str], time: str, n_days: int = HISTORY_DAYS) -> list[datetime]:
     now = datetime.now(IST)
     hour, minute = (int(x) for x in time.split(":"))
     out = []
@@ -115,15 +118,19 @@ def _make_calls(member: dict, rng: random.Random) -> list[Call]:
                           "कहते हैं काम के दबाव से थके हैं।")
             quote = "ठीक ही हूँ... बस थक गया हूँ।"
         else:
-            mood, sleep = rng.choice([6, 7, 7, 8]), round(rng.uniform(6.0, 7.5), 1)
+            # Kamla had a quieter stretch about three months ago; it passed.
+            rough = member["id"] == "kamla" and 80 <= (slots[-1] - when).days <= 100
+            mood = rng.choice([4, 5, 5]) if rough else rng.choice([6, 7, 7, 8])
+            sleep = round(rng.uniform(5.0, 6.0) if rough else rng.uniform(6.0, 7.5), 1)
             meds = True  # a steady baseline makes the recent change easy to see
             rate, pause = round(base_rate * rng.uniform(0.95, 1.05), 2), 0.22
             name_hi = localize(member["preferred_name"], "hi")
             turns = [(w, t.format(name=name_hi)) for w, t in GOOD_TURNS]
             summary = f"Slept {sleep} hours, medicines {'taken' if meds else 'missed'}, " \
-                      f"mood {mood}/10. Sounded like their usual self."
+                      f"mood {mood}/10. " + ("Sounded quieter than usual." if rough
+                                             else "Sounded like their usual self.")
             summary_hi = f"{sleep} घंटे सोए, दवाई {'ली' if meds else 'छूटी'}, मन {mood}/10। " \
-                         "रोज़ की तरह लगे।"
+                         + ("कुछ चुप-चुप लगीं।" if rough else "रोज़ की तरह लगे।")
             quote = "ठीक थी, सात घंटे सो गया।"
         calls.append(Call(
             member_id=member["id"], started_at=when.astimezone(UTC),
@@ -156,7 +163,7 @@ def seed(db: Session) -> bool:
             id=m["id"], user_id=m["user_id"], care_lead_id="dr-meera", name=m["name"],
             preferred_name=m["preferred_name"], age=m["age"], city=m["city"],
             condition=m["condition"], needs=m["needs"], language="hi-IN",
-            consent_at=now - timedelta(days=35),
+            consent_at=now - timedelta(days=HISTORY_DAYS + 5),
         )
         db.add(member)
         db.flush()  # the member row must exist before rows that reference it
