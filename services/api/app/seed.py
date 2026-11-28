@@ -107,13 +107,13 @@ def _make_calls(member: dict, rng: random.Random) -> list[Call]:
             mood, sleep, meds = rng.choice([3, 4]), round(rng.uniform(3.5, 4.5), 1), False
             rate, pause = round(base_rate * rng.uniform(0.74, 0.8), 2), 0.38
             turns, summary = RAVI_LOW_TURNS, (
-                "Sleeping about 4 hours, missed medicines for two days, mood 3/10. "
-                "Says he is tired from work pressure."
+                f"Sleeping about {sleep:g} hours, missed medicines for two days, mood "
+                f"{mood}/10. Says he is tired from work pressure."
             )
             quote = "Theek hi hoon... bas thak gaya hoon."
         else:
             mood, sleep = rng.choice([6, 7, 7, 8]), round(rng.uniform(6.0, 7.5), 1)
-            meds = rng.random() > 0.1
+            meds = True  # a steady baseline makes the recent change easy to see
             rate, pause = round(base_rate * rng.uniform(0.95, 1.05), 2), 0.22
             turns = [(w, t.format(name=member["preferred_name"])) for w, t in GOOD_TURNS]
             summary = f"Slept {sleep} hours, medicines {'taken' if meds else 'missed'}, " \
