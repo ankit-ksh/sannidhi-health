@@ -28,8 +28,8 @@ class Settings(BaseSettings):
     sarvam_api_key: str = ""
     # Wispr Flow writes call transcripts first (app.stt); Sarvam, OpenAI, Gemini follow.
     wispr_api_key: str = ""
-    # Turns on the admin page for the AI setup (keys, provider, models). Empty = off.
-    # At least 16 characters; it also encrypts keys saved from that page.
+    # Encrypts API keys saved from the admin page (open to all for now; a token check on
+    # that page comes back later). Empty = a built-in secret: set one on a real server.
     admin_token: str = ""
 
 

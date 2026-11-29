@@ -2,17 +2,17 @@
 
 It comes from two places. The .env file (or the host's secret settings) is the base, and
 the admin page can override any part of it. Keys saved from the admin page are encrypted
-with a key made from ADMIN_TOKEN, and are never sent back in full: only a short hint.
+and are never sent back in full: only a short hint.
 
-The admin endpoints are off unless ADMIN_TOKEN is set on the server. The token lives only
-in the server's environment; the admin page asks for it and sends it with each request.
+For now the admin page is open to anyone who has the link (no token asked). ADMIN_TOKEN,
+when set, is still the secret the saved keys are encrypted with; a token check on the
+admin page comes back in a later version.
 """
 
 import base64
 import contextlib
 import contextvars
 import hashlib
-import hmac
 import json
 import logging
 import time
@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from cryptography.fernet import Fernet, InvalidToken
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -33,7 +33,6 @@ log = logging.getLogger("sannidhi.ai_setup")
 PROVIDER_NAMES = ("anthropic", "openai", "gemini", "openrouter")  # language models
 VOICE_NAMES = ("openai", "gemini", "sarvam")  # Sannidhi's voice (app.tts)
 KEY_NAMES = ("wispr", *PROVIDER_NAMES, "sarvam")
-MIN_TOKEN = 16  # shorter tokens are too easy to guess; the admin page stays off
 CACHE_SECONDS = 30
 
 
@@ -69,6 +68,15 @@ def _env() -> AiConfig:
                     keys=keys, key_source={k: "env" for k in keys})
 
 
+# Encrypts saved keys when ADMIN_TOKEN is not set. Only protects a copied database a
+# little: set ADMIN_TOKEN on a real server.
+_OPEN_SECRET = "sannidhi-open-admin"
+
+
+def _secret() -> str:
+    return get_settings().admin_token or _OPEN_SECRET
+
+
 def _fernet(token: str) -> Fernet:
     digest = hashlib.sha256(b"sannidhi-ai-setup:" + token.encode()).digest()
     return Fernet(base64.urlsafe_b64encode(digest))
@@ -76,11 +84,10 @@ def _fernet(token: str) -> Fernet:
 
 def _saved_keys(row: AiSetup) -> dict[str, str]:
     """The keys saved from the admin page. Unreadable (ADMIN_TOKEN changed) = none."""
-    token = get_settings().admin_token
-    if not row.keys_encrypted or not token:
+    if not row.keys_encrypted:
         return {}
     try:
-        return json.loads(_fernet(token).decrypt(row.keys_encrypted.encode()))
+        return json.loads(_fernet(_secret()).decrypt(row.keys_encrypted.encode()))
     except (InvalidToken, ValueError):
         log.warning("saved AI keys could not be read (was ADMIN_TOKEN changed?)")
         return {}
@@ -146,28 +153,6 @@ def trying(keys: dict[str, str]):
 # ---------- the admin endpoints ----------
 
 router = APIRouter(prefix="/api/admin/ai", tags=["admin"])
-
-_failures: dict[str, list[float]] = {}
-
-
-def require_admin(request: Request, x_admin_token: str = Header(default="")) -> str:
-    """The request carries ADMIN_TOKEN. Off (404) when the server has no token set."""
-    token = get_settings().admin_token
-    if not token:
-        raise HTTPException(404, "The admin page is off. Set ADMIN_TOKEN on the server.")
-    if len(token) < MIN_TOKEN:
-        raise HTTPException(503, f"ADMIN_TOKEN must be at least {MIN_TOKEN} characters.")
-    ip = request.client.host if request.client else "?"
-    now = time.monotonic()
-    recent = [t for t in _failures.get(ip, []) if now - t < 600]
-    if len(recent) >= 5:
-        raise HTTPException(429, "Too many wrong tokens. Try again in a few minutes.")
-    if not hmac.compare_digest(x_admin_token.encode(), token.encode()):
-        _failures[ip] = [*recent, now]
-        raise HTTPException(401, "Wrong admin token.")
-    _failures.pop(ip, None)
-    return token
-
 
 class KeyState(BaseModel):
     set: bool
@@ -286,13 +271,12 @@ def _out(row: AiSetup | None) -> AiSetupOut:
 
 
 @router.get("", response_model=AiSetupOut)
-def read_setup(_: str = Depends(require_admin), db: Session = Depends(get_db)) -> AiSetupOut:
+def read_setup(db: Session = Depends(get_db)) -> AiSetupOut:
     return _out(db.get(AiSetup, 1))
 
 
 @router.put("", response_model=AiSetupOut)
-def save_setup(body: AiSetupIn, token: str = Depends(require_admin),
-               db: Session = Depends(get_db)) -> AiSetupOut:
+def save_setup(body: AiSetupIn, db: Session = Depends(get_db)) -> AiSetupOut:
     if body.provider and body.provider not in PROVIDER_NAMES:
         raise HTTPException(422, f"Provider must be one of {', '.join(PROVIDER_NAMES)}.")
     if body.voice_provider and body.voice_provider not in VOICE_NAMES:
@@ -320,7 +304,7 @@ def save_setup(body: AiSetupIn, token: str = Depends(require_admin),
                 keys[name] = value.strip()
             else:
                 keys.pop(name, None)
-        row.keys_encrypted = (_fernet(token).encrypt(json.dumps(keys).encode()).decode()
+        row.keys_encrypted = (_fernet(_secret()).encrypt(json.dumps(keys).encode()).decode()
                               if keys else "")
     row.saved_at = datetime.now(UTC)
     db.add(row)
@@ -330,7 +314,7 @@ def save_setup(body: AiSetupIn, token: str = Depends(require_admin),
 
 
 @router.post("/test", response_model=AiTestOut)
-def test_key(body: AiTestIn, _: str = Depends(require_admin)) -> AiTestOut:
+def test_key(body: AiTestIn) -> AiTestOut:
     """One tiny request with one API key (saved, or typed and not saved yet).
 
     A language model key asks its model for one word: the model in use when this is the
@@ -362,7 +346,7 @@ def test_key(body: AiTestIn, _: str = Depends(require_admin)) -> AiTestOut:
 
 
 @router.post("/voice/preview")
-def preview_voice(body: VoicePreviewIn, _: str = Depends(require_admin)) -> Response:
+def preview_voice(body: VoicePreviewIn) -> Response:
     """Sannidhi saying a sample line in the voice given (not saved), to choose one by ear."""
     import httpx
 

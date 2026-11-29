@@ -26,7 +26,7 @@ Open **http://localhost:8080** and pick a demo person. The API is at http://loca
 
 Without a `.env` file everything runs in **demo mode** with seeded data (Dr. Meera, Ravi, Kamla ji, and their families). To enable live voice AI, copy `.env.example` to `.env` and add your keys.
 
-**AI setup.** Put a key in `.env` (for example `LLM_PROVIDER=openrouter` and `OPENROUTER_API_KEY=…`) and restart the API; `/api/health` then says `"mode": "live"`. Or set `ADMIN_TOKEN` (at least 16 characters) in `.env` and open `/admin` in the app: there you can pick the provider and models, paste keys (stored encrypted, shown only as `…last4`) and test them. The admin page is off while `ADMIN_TOKEN` is empty, and `.env` stays the base it overrides.
+**AI setup.** Put a key in `.env` (for example `LLM_PROVIDER=openrouter` and `OPENROUTER_API_KEY=…`) and restart the API; `/api/health` then says `"mode": "live"`. Or open `/admin` in the app: there you can pick the provider and models, paste keys (stored encrypted, shown only as `…last4`) and test them. For now the admin page asks for no token, so anyone with the link can change the setup; a token check comes back in a later version. `ADMIN_TOKEN` in `.env` sets the secret saved keys are encrypted with, and `.env` stays the base the page overrides.
 
 ### Without Docker (development)
 

@@ -1,4 +1,4 @@
-"""The admin page for the AI setup: off by default, token-protected, keys kept encrypted."""
+"""The admin page for the AI setup: open for now (no token), keys kept encrypted."""
 
 from types import SimpleNamespace
 
@@ -20,7 +20,7 @@ def _settings(**over):
 
 @pytest.fixture
 def env(monkeypatch):
-    """Set what the server's .env says; saved setup and failed tries are cleared after."""
+    """Set what the server's .env says; the saved setup is cleared after."""
     def set_(**over):
         monkeypatch.setattr(ai_setup, "get_settings", lambda: _settings(**over))
         ai_setup.forget()
@@ -31,29 +31,21 @@ def env(monkeypatch):
             db.delete(row)
             db.commit()
     ai_setup.forget()
-    ai_setup._failures.clear()
 
 
 def admin(token: str = TOKEN) -> dict[str, str]:
     return {"X-Admin-Token": token}
 
 
-def test_off_without_a_token(client, env):
+def test_open_without_a_token_and_keys_still_encrypted(client, env):
+    """For now the admin page needs no token; saved keys are still encrypted at rest."""
     env()
-    assert client.get("/api/admin/ai", headers=admin()).status_code == 404
-
-
-def test_short_token_keeps_it_off(client, env):
-    env(admin_token="short")
-    assert client.get("/api/admin/ai", headers=admin("short")).status_code == 503
-
-
-def test_wrong_token_is_refused_and_tries_are_limited(client, env):
-    env(admin_token=TOKEN)
-    for _ in range(5):
-        assert client.get("/api/admin/ai", headers=admin("nope")).status_code == 401
-    # Even the right token waits after five wrong ones in a row.
-    assert client.get("/api/admin/ai", headers=admin()).status_code == 429
+    assert client.get("/api/admin/ai").status_code == 200
+    out = client.put("/api/admin/ai", json={"keys": {"openai": "sk-open-5555"}}).json()
+    assert out["keys"]["openai"] == {"set": True, "hint": "…5555", "source": "admin"}
+    with SessionLocal() as db:
+        stored = db.get(AiSetup, 1).keys_encrypted
+    assert stored and "sk-open" not in stored
 
 
 def test_save_a_key_and_go_live(client, env):

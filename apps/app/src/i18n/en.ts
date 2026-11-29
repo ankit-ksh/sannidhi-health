@@ -592,10 +592,6 @@ export const en = {
     title: 'AI setup',
     subtitle:
       "Which AI model Sannidhi uses, Sannidhi's voice in calls, and the API keys. For the team running the app.",
-    tokenLabel: 'Admin token',
-    tokenHint: 'The ADMIN_TOKEN set on the server. It is not saved on this device.',
-    unlock: 'Unlock',
-    lock: 'Lock',
     inUse: 'In use now',
     live: (provider: string, model: string) => `Live: ${provider} · ${model}`,
     summaries: (model: string) => `Summaries: ${model}`,

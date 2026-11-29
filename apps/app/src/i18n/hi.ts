@@ -587,10 +587,6 @@ export const hi: Dict = {
     title: 'AI सेटअप',
     subtitle:
       'सन्निधि कौन-सा AI मॉडल इस्तेमाल करे, कॉल में सन्निधि की आवाज़, और API keys। ऐप चलाने वाली टीम के लिए।',
-    tokenLabel: 'एडमिन टोकन',
-    tokenHint: 'सर्वर पर सेट किया गया ADMIN_TOKEN। यह इस डिवाइस पर सेव नहीं होता।',
-    unlock: 'खोलें',
-    lock: 'बंद करें',
     inUse: 'अभी इस्तेमाल में',
     live: (provider: string, model: string) => `चालू: ${provider} · ${model}`,
     summaries: (model: string) => `सारांश: ${model}`,

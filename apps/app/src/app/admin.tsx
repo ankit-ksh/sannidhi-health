@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -8,6 +7,7 @@ import {
   Button,
   Chip,
   color,
+  ErrorState,
   ErrorText,
   FieldLabel,
   font,
@@ -25,7 +25,7 @@ import {
 import { LanguageMenu } from '@/components/language-choice';
 import { useT } from '@/i18n';
 import type { AiKeyName, AiKeyState, AiProvider, AiSetup, VoiceProvider } from '@/lib/api';
-import { keys, useAdminAi, useSaveAdminAi, useTestAdminAi, useVoicePreview } from '@/lib/queries';
+import { useAdminAi, useSaveAdminAi, useTestAdminAi, useVoicePreview } from '@/lib/queries';
 
 const NAMES: Record<AiKeyName, string> = {
   wispr: 'Wispr Flow',
@@ -40,26 +40,12 @@ const KEY_NAMES: AiKeyName[] = ['wispr', 'anthropic', 'openai', 'gemini', 'openr
 
 /**
  * The AI setup, for the team running the app: the language model, Sannidhi's voice in
- * calls, and the API keys. Off unless the server has ADMIN_TOKEN; the token is asked for
- * here, held in memory only, and sent with each request. Not linked from the app: open /admin.
+ * calls, and the API keys. Open for now (a token check comes back in a later version).
+ * Not linked from the app: open /admin.
  */
 export default function AdminPage() {
   const t = useT();
-  const qc = useQueryClient();
-  const [typed, setTyped] = useState('');
-  const [token, setToken] = useState<string | null>(null);
-  const setup = useAdminAi(token);
-
-  // A fresh try each time: drop the last answer (e.g. "Wrong admin token") first.
-  const unlock = () => {
-    qc.removeQueries({ queryKey: keys.adminAi });
-    setToken(typed.trim());
-  };
-  const lock = () => {
-    setToken(null);
-    setTyped('');
-    qc.removeQueries({ queryKey: keys.adminAi });
-  };
+  const setup = useAdminAi();
 
   return (
     <Screen>
@@ -72,50 +58,21 @@ export default function AdminPage() {
         <Body muted>{t.admin.subtitle}</Body>
       </View>
 
-      {!token || setup.isError ? (
-        <View style={styles.unlock}>
-          <FieldLabel>{t.admin.tokenLabel}</FieldLabel>
-          <TextField
-            accessibilityLabel={t.admin.tokenLabel}
-            value={typed}
-            onChangeText={setTyped}
-            onSubmitEditing={() => typed.trim() && unlock()}
-            secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          <Small>{t.admin.tokenHint}</Small>
-          <ErrorText>{token ? setup.error?.message : null}</ErrorText>
-          <View style={{ alignItems: 'flex-start' }}>
-            <Button
-              label={t.admin.unlock}
-              icon="lock-open-outline"
-              disabled={!typed.trim()}
-              onPress={unlock}
-            />
-          </View>
-        </View>
+      {setup.isError ? (
+        <ErrorState message={setup.error.message} onRetry={() => void setup.refetch()} />
       ) : !setup.data ? (
         <Loading />
       ) : (
-        <SetupForm token={token} setup={setup.data} onLock={lock} />
+        <SetupForm setup={setup.data} />
       )}
     </Screen>
   );
 }
 
-function SetupForm({
-  token,
-  setup,
-  onLock,
-}: {
-  token: string;
-  setup: AiSetup;
-  onLock: () => void;
-}) {
+function SetupForm({ setup }: { setup: AiSetup }) {
   const t = useT();
-  const save = useSaveAdminAi(token);
-  const preview = useVoicePreview(token);
+  const save = useSaveAdminAi();
+  const preview = useVoicePreview();
   const [provider, setProvider] = useState<AiProvider | ''>(setup.provider);
   const [model, setModel] = useState(setup.model);
   const [summaryModel, setSummaryModel] = useState(setup.summary_model);
@@ -315,7 +272,6 @@ function SetupForm({
         {KEY_NAMES.map((name) => (
           <KeyRow
             key={name}
-            token={token}
             name={name}
             state={setup.keys[name]}
             value={newKeys[name]}
@@ -325,7 +281,6 @@ function SetupForm({
       </Section>
 
       <View style={styles.actions}>
-        <Button label={t.admin.lock} variant="ghost" icon="lock-closed-outline" onPress={onLock} />
         <View style={styles.saveSide}>
           {save.isSuccess && !changed ? <Small>{t.admin.saved}</Small> : null}
           <ErrorText>{save.error?.message}</ErrorText>
@@ -370,20 +325,18 @@ function StatusLine({
 
 /** One API key: where it comes from, a field for a new one, and its own test. */
 function KeyRow({
-  token,
   name,
   state,
   value,
   onChange,
 }: {
-  token: string;
   name: AiKeyName;
   state: AiKeyState;
   value: string | undefined;
   onChange: (v: string) => void;
 }) {
   const t = useT();
-  const test = useTestAdminAi(token);
+  const test = useTestAdminAi();
   const removing = value === '';
   // Test the key typed in the field, else the one in use.
   const canTest = !removing && (!!value || state.set);
@@ -449,7 +402,6 @@ function KeyRow({
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   head: { gap: space.xs },
-  unlock: { gap: space.sm, maxWidth: 480 },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   field: { gap: space.xs },
   voices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
@@ -466,7 +418,7 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     flexWrap: 'wrap',
     gap: space.md,
     paddingTop: space.lg,

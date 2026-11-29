@@ -414,28 +414,23 @@ export function useSavePlan(memberId: string) {
 }
 
 // ---------- admin: the AI setup ----------
-// The admin token is held in memory by the admin page and sent with each request; it is
-// never stored on the device.
+// Open for now (no admin token); a token check comes back in a later version.
 
-const adminHeaders = (token: string) => ({ 'X-Admin-Token': token });
-
-export function useAdminAi(token: string | null) {
+export function useAdminAi() {
   return useQuery({
     queryKey: keys.adminAi,
-    queryFn: () => api<AiSetup>('/api/admin/ai', { headers: adminHeaders(token ?? '') }),
-    enabled: !!token,
+    queryFn: () => api<AiSetup>('/api/admin/ai'),
     retry: false,
     staleTime: 0,
   });
 }
 
-export function useSaveAdminAi(token: string) {
+export function useSaveAdminAi() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: AiSetupIn) =>
       api<AiSetup>('/api/admin/ai', {
         method: 'PUT',
-        headers: adminHeaders(token),
         body: JSON.stringify(body),
       }),
     onSuccess: (data) => {
@@ -445,25 +440,24 @@ export function useSaveAdminAi(token: string) {
 }
 
 /** Test one API key: the one typed (`value`, not saved) or else the one in use. */
-export function useTestAdminAi(token: string) {
+export function useTestAdminAi() {
   return useMutation({
     mutationFn: (body: { key: AiKeyName; value: string }) =>
       api<AiTest>('/api/admin/ai/test', {
         method: 'POST',
-        headers: adminHeaders(token),
         body: JSON.stringify(body),
       }),
   });
 }
 
 /** Hear a voice character say a sample line, before saving the choice. */
-export function useVoicePreview(token: string) {
+export function useVoicePreview() {
   return useMutation({
     mutationFn: (body: VoicePreviewIn) =>
       playAudio({
         url: `${API_URL}/api/admin/ai/voice/preview`,
         method: 'POST',
-        headers: { ...adminHeaders(token), 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       }),
   });
