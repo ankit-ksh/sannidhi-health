@@ -9,6 +9,7 @@ import {
 
 import { saveMic, savedMic } from './mics';
 import { AnswerRecorder } from './recorder';
+import { setLoudspeaker } from './route';
 import {
   type AudioClip,
   canListen,
@@ -139,6 +140,7 @@ export class CheckInCall {
   start = async () => {
     if (this.active) return;
     this.set({ ...INITIAL, phase: 'connecting', speaker: this.state.speaker });
+    void setLoudspeaker(this.state.speaker);
     this.clips = [];
     if (AnswerRecorder.supported()) {
       const mic = new AnswerRecorder();
@@ -195,7 +197,12 @@ export class CheckInCall {
     }
   };
 
-  toggleSpeaker = () => this.set({ speaker: !this.state.speaker });
+  /** Phones: loudspeaker or earpiece (on the web, the speaker is picked from a list). */
+  toggleSpeaker = () => {
+    const speaker = !this.state.speaker;
+    void setLoudspeaker(speaker);
+    this.set({ speaker });
+  };
 
   /** Use another microphone from now on (and on the next call). */
   setMic = async (id: string) => {
@@ -257,7 +264,7 @@ export class CheckInCall {
 
   /** In the voice chosen on the admin page when there is one, else the device's own. */
   private async say(turn: CallTurn, no: number) {
-    const volume = this.state.speaker ? 1 : 0.5;
+    const volume = 1;
     const n = turn.reply.voice;
     if (n != null && this.id) {
       try {

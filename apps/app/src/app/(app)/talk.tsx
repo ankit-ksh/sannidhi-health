@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Body, Button, Card, color, font, Page, radius, space } from '@sannidhi/ui';
 import { CallControl, useClock } from '@/components/call-controls';
 import { AudioPickers } from '@/components/mic-picker';
+import { PhoneRoute } from '@/components/phone-route';
 import { useTalk, useTalkState } from '@/components/talk';
 import { useT } from '@/i18n';
 
@@ -55,7 +56,14 @@ export default function TalkScreen() {
         </View>
 
         {live && !state.micBlocked ? (
-          <AudioPickers level={state.level} onMic={session.setMic} onSpeaker={session.setSpeaker} />
+          <>
+            <AudioPickers
+              level={state.level}
+              onMic={session.setMic}
+              onSpeaker={session.setSpeaker}
+            />
+            <PhoneRoute />
+          </>
         ) : null}
 
         <View style={styles.controls}>
@@ -68,13 +76,16 @@ export default function TalkScreen() {
                 onPress={session.toggleMute}
                 disabled={state.micBlocked}
               />
-              <CallControl
-                icon={state.speaker ? 'volume-high' : 'volume-low'}
-                label={t.call.speaker}
-                hint={state.speaker ? t.call.speakerOn : t.call.speakerOff}
-                on={state.speaker}
-                onPress={session.toggleSpeaker}
-              />
+              {/* Phones only: earpiece or loudspeaker. The web picks devices from lists. */}
+              {Platform.OS !== 'web' ? (
+                <CallControl
+                  icon={state.speaker ? 'volume-high' : 'volume-low'}
+                  label={t.call.speaker}
+                  hint={state.speaker ? t.call.speakerOn : t.call.speakerOff}
+                  on={state.speaker}
+                  onPress={session.toggleSpeaker}
+                />
+              ) : null}
               <CallControl icon="call" label={t.call.end} tone="end" onPress={session.hangUp} />
             </>
           ) : state.outgoing && state.ended !== 'ended' ? (

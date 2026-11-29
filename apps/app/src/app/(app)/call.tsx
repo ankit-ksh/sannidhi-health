@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
   Body,
@@ -20,6 +20,7 @@ import {
 import { CallControl, useClock } from '@/components/call-controls';
 import { CallOrb } from '@/components/call-orb';
 import { AudioPickers } from '@/components/mic-picker';
+import { PhoneRoute } from '@/components/phone-route';
 import { useCheckInCall } from '@/hooks/use-check-in-call';
 import { useT } from '@/i18n';
 import { useFormat } from '@/lib/format';
@@ -143,13 +144,16 @@ export default function CallScreen() {
               onPress={call.toggleMute}
               disabled={!call.voice}
             />
-            <CallControl
-              icon={call.speaker ? 'volume-high' : 'volume-low'}
-              label={t.call.speaker}
-              hint={call.speaker ? t.call.speakerOn : t.call.speakerOff}
-              on={call.speaker}
-              onPress={call.toggleSpeaker}
-            />
+            {/* Phones only: earpiece or loudspeaker. The web picks devices from lists. */}
+            {Platform.OS !== 'web' ? (
+              <CallControl
+                icon={call.speaker ? 'volume-high' : 'volume-low'}
+                label={t.call.speaker}
+                hint={call.speaker ? t.call.speakerOn : t.call.speakerOff}
+                on={call.speaker}
+                onPress={call.toggleSpeaker}
+              />
+            ) : null}
             <CallControl
               icon="call"
               label={t.call.end}
@@ -175,11 +179,14 @@ export default function CallScreen() {
         )}
       </View>
       {live && call.voice ? (
-        <AudioPickers
-          level={call.muted ? 0 : call.level}
-          onMic={call.setMic}
-          onSpeaker={call.setSpeaker}
-        />
+        <>
+          <AudioPickers
+            level={call.muted ? 0 : call.level}
+            onMic={call.setMic}
+            onSpeaker={call.setSpeaker}
+          />
+          <PhoneRoute />
+        </>
       ) : null}
     </View>
   );

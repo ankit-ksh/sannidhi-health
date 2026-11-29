@@ -1,5 +1,6 @@
 import { api, type TalkCall } from '@/lib/api';
 import { saveMic, saveSpeaker } from '@/lib/voice/mics';
+import { setLoudspeaker } from '@/lib/voice/route';
 
 import { Peer, type PeerState } from './peer';
 
@@ -98,7 +99,7 @@ export class TalkSession {
 
   toggleSpeaker = () => {
     const speaker = !this.state.speaker;
-    this.peer.setVolume(speaker ? 1 : 0.5);
+    void setLoudspeaker(speaker);
     this.set({ speaker });
   };
 
