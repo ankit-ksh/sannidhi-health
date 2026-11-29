@@ -16,13 +16,13 @@ dependencies = [
     "python-multipart>=0.0.34",
     "anthropic>=2.14.0",
     "cryptography>=44",
+    "httpx>=0.28",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=8.3",
     "ruff>=0.8",
-    "httpx>=0.28",
 ]
 
 [tool.ruff]
