@@ -99,7 +99,7 @@ export function Page({
           onHome={phone.onHome}
           tools={deep ? null : phone.tools}
         />
-        <Content scroll={scroll} header={header}>
+        <Content scroll={scroll} header={header} fab={!!fab}>
           {children}
         </Content>
         {fab ? <Fab {...fab} /> : null}
@@ -154,10 +154,13 @@ function Content({
   children,
   header,
   scroll,
+  fab,
 }: {
   children: ReactNode;
   header?: ReactNode;
   scroll: boolean;
+  /** A floating button sits over the bottom: leave room so it never hides the last row. */
+  fab?: boolean;
 }) {
   const [shown] = useState(() => new Animated.Value(0.4));
   useEffect(() => {
@@ -169,7 +172,7 @@ function Content({
     }).start();
   }, [shown]);
   const body = (
-    <View style={[styles.content, !scroll && styles.fill]}>
+    <View style={[styles.content, fab && styles.fabRoom, !scroll && styles.fill]}>
       {header}
       <Animated.View style={[styles.contentBody, !scroll && styles.fill, { opacity: shown }]}>
         {children}
@@ -824,6 +827,7 @@ const styles = StyleSheet.create({
   },
   contentBody: { gap: space.xxl },
   fill: { flex: 1, minHeight: 0, paddingBottom: space.lg },
+  fabRoom: { paddingBottom: 60 + space.lg * 3 },
   h1: { fontSize: font.hero, fontWeight: '700', color: color.text },
   h2: { fontSize: font.large, fontWeight: '700', color: color.text },
   body: { fontSize: font.body, color: color.text, lineHeight: 26 },

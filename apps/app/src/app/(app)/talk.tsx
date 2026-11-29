@@ -26,6 +26,7 @@ export default function TalkScreen() {
           <Body>{t.talk.noCall}</Body>
           <Button
             label={t.calls.title}
+            icon="time-outline"
             variant="secondary"
             onPress={() => router.navigate('/calls')}
           />
@@ -91,11 +92,11 @@ export default function TalkScreen() {
           ) : state.outgoing && state.ended !== 'ended' ? (
             // Nobody picked up (or it failed): go back, or ring them again.
             <View style={styles.after}>
-              <Button label={t.call.back} variant="secondary" onPress={back} />
+              <Button label={t.call.back} icon="arrow-back" variant="secondary" onPress={back} />
               <Button label={t.talk.callAgain} icon="call" onPress={callAgain} />
             </View>
           ) : (
-            <Button label={t.call.back} variant="secondary" onPress={back} />
+            <Button label={t.call.back} icon="arrow-back" variant="secondary" onPress={back} />
           )}
         </View>
       </View>

@@ -71,7 +71,12 @@ export function ChatInbox({ openId }: { openId?: number }) {
           <SearchField value={list.search} onChange={list.setSearch} placeholder={t.chat.search} />
         </View>
         {wide ? (
-          <Button label={t.chat.newChat} variant="secondary" onPress={() => setNewOpen(true)} />
+          <Button
+            label={t.chat.newChat}
+            icon="create-outline"
+            variant="secondary"
+            onPress={() => setNewOpen(true)}
+          />
         ) : null}
       </View>
       <View style={styles.box}>
@@ -376,6 +381,7 @@ function NewChat({ onClose, onOpened }: { onClose: () => void; onOpened: (id: nu
           <Button label={t.common.cancel} variant="ghost" onPress={onClose} />
           <Button
             label={t.chat.start}
+            icon="chatbubble-outline"
             disabled={!about || !target}
             loading={openDirect.isPending}
             onPress={() =>

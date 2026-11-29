@@ -85,9 +85,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.sm,
+    paddingHorizontal: space.xxl,
   },
-  talkText: { fontSize: 30, fontWeight: '800', color: color.primaryText, textAlign: 'center' },
-  info: { width: '100%', maxWidth: 520, borderRadius: radius.lg },
+  talkText: { fontSize: 28, fontWeight: '800', color: color.primaryText, textAlign: 'center' },
+  // A soft filled panel (not the page's hairline block, whose rule would bend at the corners).
+  info: {
+    width: '100%',
+    maxWidth: 520,
+    padding: space.lg,
+    borderRadius: radius.lg,
+    borderBottomWidth: 0,
+    backgroundColor: color.bg,
+  },
   family: {
     width: '100%',
     maxWidth: 520,

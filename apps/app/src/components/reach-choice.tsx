@@ -55,6 +55,7 @@ function ReachForm({ initial }: { initial: Reach }) {
         {save.isSuccess && !changed ? <Small>{t.talk.saved}</Small> : null}
         <Button
           label={t.talk.save}
+          icon="checkmark"
           disabled={!changed}
           loading={save.isPending}
           onPress={() => save.mutate({ reach_by: by, phone: phone.trim() })}

@@ -173,6 +173,7 @@ export default function CallScreen() {
         ) : (
           <Button
             label={t.call.back}
+            icon="arrow-back"
             variant="secondary"
             onPress={() => (router.canGoBack() ? router.back() : router.navigate(home))}
           />

@@ -331,6 +331,7 @@ function SetupForm({
           <ErrorText>{save.error?.message}</ErrorText>
           <Button
             label={t.admin.save}
+            icon="checkmark"
             disabled={!changed}
             loading={save.isPending}
             onPress={submit}
@@ -423,7 +424,12 @@ function KeyRow({
           onPress={() => test.mutate({ key: name, value: value ?? '' })}
         />
         {state.source === 'admin' ? (
-          <Button label={t.admin.remove} variant="ghost" onPress={() => edit('')} />
+          <Button
+            label={t.admin.remove}
+            icon="trash-outline"
+            variant="ghost"
+            onPress={() => edit('')}
+          />
         ) : null}
       </View>
       {test.data ? (

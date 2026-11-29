@@ -241,10 +241,16 @@ export function PlanEditor({
             <Small>{t.plan.unsaved}</Small>
           ) : null}
           {dirty ? (
-            <Button label={t.plan.reset} variant="ghost" onPress={() => change(base)} />
+            <Button
+              label={t.plan.reset}
+              icon="refresh"
+              variant="ghost"
+              onPress={() => change(base)}
+            />
           ) : null}
           <Button
             label={t.plan.save}
+            icon="checkmark"
             onPress={submit}
             loading={save.isPending}
             disabled={!dirty && !!plan}

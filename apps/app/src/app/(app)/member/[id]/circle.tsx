@@ -103,12 +103,20 @@ function CircleTable({ m, manage }: { m: MemberDetail; manage?: boolean }) {
   );
 
   const columns: TableColumn<CirclePerson>[] = [
-    { id: 'name', header: c.name, flex: 1.6, cell: (p) => <Name p={p} me={p.user_id === user?.id} /> },
-    { id: 'relation', header: c.relation, flex: 1.2, cell: (p) => <CellText muted>{p.relation}</CellText> },
+    {
+      id: 'name',
+      header: c.name,
+      flex: 1.6,
+      cell: (p) => <Name p={p} me={p.user_id === user?.id} />,
+    },
+    {
+      id: 'relation',
+      header: c.relation,
+      flex: 1.2,
+      cell: (p) => <CellText muted>{p.relation}</CellText>,
+    },
     { id: 'access', header: c.access, flex: 1.4, cell: (p) => <Level p={p} /> },
-    ...(manage
-      ? [{ id: 'menu', header: '', flex: 0.4, align: 'right' as const, cell: menu }]
-      : []),
+    ...(manage ? [{ id: 'menu', header: '', flex: 0.4, align: 'right' as const, cell: menu }] : []),
   ];
 
   const data = people.data;
@@ -184,6 +192,7 @@ function ChangePerson({
           <Button label={t.common.cancel} variant="ghost" onPress={onClose} />
           <Button
             label={c.save}
+            icon="checkmark"
             loading={change.isPending}
             disabled={!relation.trim()}
             onPress={() =>
@@ -279,7 +288,12 @@ function AddPerson({ memberId }: { memberId: string }) {
         </View>
         <ErrorText>{error ?? add.error?.message}</ErrorText>
         <FormActions>
-          <Button label={c.add} loading={add.isPending} onPress={submit} />
+          <Button
+            label={c.add}
+            icon="person-add-outline"
+            loading={add.isPending}
+            onPress={submit}
+          />
         </FormActions>
       </Card>
     </Section>

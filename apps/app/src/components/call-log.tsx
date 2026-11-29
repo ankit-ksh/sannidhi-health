@@ -227,7 +227,8 @@ function What({ item, when }: { item: CallLogItem; when?: string }) {
   // The phone row already shows the way by its arrow: name the outcome only when it matters.
   const text = [
     when && item.outcome === 'answered' ? null : t.talk.outcome[item.outcome](incoming),
-    item.channel === 'phone' ? t.talk.onPhone : null,
+    // "Called on phone" already says how.
+    item.channel === 'phone' && item.outcome !== 'dialed' ? t.talk.onPhone : null,
     when,
     when && item.duration_s ? t.talk.duration(item.duration_s) : null,
   ]

@@ -60,6 +60,7 @@ export default function MemberOverview() {
                 {p.see_scores || p.see_summaries ? (
                   <Button
                     label={t.summary.button}
+                    icon="document-text-outline"
                     variant="secondary"
                     accessibilityHint={t.summary.hint}
                     onPress={() => open('summary')}
