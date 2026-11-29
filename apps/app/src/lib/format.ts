@@ -43,7 +43,9 @@ export function useFormat() {
   const { lang, t } = useLanguage();
   return useMemo(() => {
     const locale = LOCALE[lang];
-    const dateFmt = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: TZ });
+    // Hindi's short months ("नव॰") read like a degree sign, so Hindi uses full month names.
+    const month = lang === 'hi' ? 'long' : 'short';
+    const dateFmt = new Intl.DateTimeFormat(locale, { day: 'numeric', month, timeZone: TZ });
     const timeFmt = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone: TZ });
     // Hindi says the part of the day ("शाम 8:00"), not am/pm.
     const clock = (d: Date) => {
@@ -51,14 +53,14 @@ export function useFormat() {
       const { hour: h, minute } = ist(d);
       const part =
         h >= 4 && h < 12 ? 'सुबह' : h >= 12 && h < 16 ? 'दोपहर' : h >= 16 && h < 20 ? 'शाम' : 'रात';
-      return `${part} ${h % 12 || 12}:${String(minute).padStart(2, '0')}`;
+      return `${part} ${h % 12 || 12}:${String(minute).padStart(2, '0')} बजे`;
     };
     const weekdayFmt = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: TZ });
-    const monthFmt = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: TZ });
-    const monthYearFmt = new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric', timeZone: TZ });
+    const monthFmt = new Intl.DateTimeFormat(locale, { month, timeZone: TZ });
+    const monthYearFmt = new Intl.DateTimeFormat(locale, { month, year: 'numeric', timeZone: TZ });
     const fullDateFmt = new Intl.DateTimeFormat(locale, {
       day: 'numeric',
-      month: 'short',
+      month,
       year: 'numeric',
       timeZone: TZ,
     });

@@ -150,7 +150,7 @@ function HeroVisual({ wide }: { wide: boolean }) {
   const { t } = useLanguage();
   const l = t.landing;
   return (
-    <View style={[styles.visual, wide && { flex: 1 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={[styles.visual, wide && { flex: 1, marginBottom: 64 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={styles.glow} />
       <View style={styles.phone}>
         <View style={styles.notch} />
@@ -319,9 +319,9 @@ const styles = StyleSheet.create({
   endText: { color: color.primaryText, fontWeight: '700', fontSize: font.small },
   alertCard: {
     position: 'absolute',
-    // Overlaps the phone's lower corner, below its End button.
+    // Hangs off the phone's lower corner, clear of its End button.
     right: 0,
-    bottom: -36,
+    bottom: -88,
     width: 260,
     gap: space.sm,
     padding: space.lg,

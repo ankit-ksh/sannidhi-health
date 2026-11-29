@@ -115,6 +115,7 @@ export interface SummaryPoint {
   calls: number;
   mood: number | null;
   status: StatusValue | null;
+  meds_missed: number;
 }
 
 export interface RangeSummary {
@@ -131,10 +132,11 @@ export interface RangeSummary {
     meds_taken: number;
     meds_known: number;
     attention: number;
+    watch: number;
   };
   text: string | null;
   source: 'ai' | 'template' | null;
-  quotes: string[];
+  quotes: { day: string; text: string }[];
 }
 
 export interface CallItem {

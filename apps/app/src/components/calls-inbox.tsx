@@ -14,6 +14,7 @@ import {
   Small,
   space,
   SplitView,
+  status,
   StatusBadge,
 } from '@sannidhi/ui';
 import { useT } from '@/i18n';
@@ -27,7 +28,7 @@ import { useListState } from '@/lib/use-list';
  * read the open call on the right (summary, what we heard, the conversation).
  * Phones show the list, then the open call on its own with a way back.
  */
-export function CallsInbox({ memberId }: { memberId: string }) {
+export function CallsInbox({ memberId, memberName }: { memberId: string; memberName: string }) {
   const t = useT();
   const list = useListState({ size: 8, filters: { status: null } });
   const calls = useMemberCalls(memberId, list.params);
@@ -88,7 +89,7 @@ export function CallsInbox({ memberId }: { memberId: string }) {
       list={listPane}
       detail={
         open ? (
-          <CallDetail call={open} onBack={picked ? () => setPicked(null) : undefined} />
+          <CallDetail call={open} memberName={memberName} onBack={picked ? () => setPicked(null) : undefined} />
         ) : (
           <View style={[styles.detailBox, styles.center]}>
             <Small>{t.tables.pickCall}</Small>
@@ -132,7 +133,7 @@ function CallListItem({
         <Text style={styles.itemDate} numberOfLines={1}>
           {relativeDay(call.started_at)}
         </Text>
-        <StatusBadge value={call.status} />
+        <CallBadge call={call} />
       </View>
       {facts.length ? (
         <Text style={styles.itemText} numberOfLines={1}>
@@ -147,6 +148,22 @@ function CallListItem({
   );
 }
 
+/**
+ * A call that raised no alert can still have gone badly (one low call is not yet a
+ * pattern under the care plan's rule). Say "worth watching" then, never "doing okay".
+ */
+function CallBadge({ call }: { call: CallItem }) {
+  const t = useT();
+  const rough = (call.mood != null && call.mood <= 4) || call.meds_taken === false;
+  if (call.status !== 'green' || !rough) return <StatusBadge value={call.status} />;
+  return (
+    <View accessible accessibilityLabel={t.calls.watch} style={styles.watch}>
+      <Icon name="eye-outline" size={17} color={status.amber.fg} />
+      <Text style={[styles.watchText, { color: status.amber.fg }]}>{t.calls.watch}</Text>
+    </View>
+  );
+}
+
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.fact}>
@@ -157,7 +174,15 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 /** One call, read like a message: what it found, then the conversation as a chat. */
-function CallDetail({ call, onBack }: { call: CallItem; onBack?: () => void }) {
+function CallDetail({
+  call,
+  memberName,
+  onBack,
+}: {
+  call: CallItem;
+  memberName: string;
+  onBack?: () => void;
+}) {
   const t = useT();
   const { relativeDay } = useFormat();
   const facts = [
@@ -185,7 +210,7 @@ function CallDetail({ call, onBack }: { call: CallItem; onBack?: () => void }) {
               {call.channel === 'app' ? t.calls.app : t.calls.phone}
             </Small>
           </View>
-          <StatusBadge value={call.status} />
+          <CallBadge call={call} />
         </View>
       </View>
 
@@ -211,12 +236,14 @@ function CallDetail({ call, onBack }: { call: CallItem; onBack?: () => void }) {
             <View style={{ gap: space.sm }}>
               {call.transcript.map((line, i) => {
                 const mine = line.who !== 'sannidhi';
+                // Name the speaker only when it changes; the side already says who is talking.
+                const newSpeaker = i === 0 || call.transcript![i - 1].who !== line.who;
                 return (
                   <View key={i} style={[styles.bubbleRow, mine && { justifyContent: 'flex-end' }]}>
                     <View style={[styles.bubble, mine ? styles.bubbleMember : styles.bubbleSannidhi]}>
-                      <Text style={styles.bubbleWho}>
-                        {mine ? t.calls.memberSpeaker : t.calls.sannidhi}
-                      </Text>
+                      {newSpeaker ? (
+                        <Text style={styles.bubbleWho}>{mine ? memberName : t.calls.sannidhi}</Text>
+                      ) : null}
                       <Text style={styles.bubbleText}>{line.text}</Text>
                     </View>
                   </View>
@@ -231,6 +258,8 @@ function CallDetail({ call, onBack }: { call: CallItem; onBack?: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  watch: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  watchText: { fontSize: font.small, fontWeight: '600' },
   pane: { flex: 1, gap: space.md, minHeight: 0 },
   listBox: {
     flex: 1,

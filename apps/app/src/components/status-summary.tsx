@@ -22,11 +22,12 @@ export function StatusSummary({ counts }: { counts: Record<Status, number> }) {
             accessible
             accessibilityLabel={`${t.status[s]}: ${n}`}
             style={[styles.cell, i > 0 && styles.divider]}>
-            <Text style={[styles.count, n === 0 && styles.zero]}>{n}</Text>
-            <View style={styles.label}>
-              <Icon name={status[s].icon} size={16} color={n ? status[s].fg : color.textMuted} />
-              <Text style={styles.labelText}>{t.status[s]}</Text>
+            {/* Icon beside the number, so the label below gets the cell's full width. */}
+            <View style={styles.top}>
+              <Text style={[styles.count, n === 0 && styles.zero]}>{n}</Text>
+              <Icon name={status[s].icon} size={18} color={n ? status[s].fg : color.textMuted} />
             </View>
+            <Text style={styles.labelText}>{t.status[s]}</Text>
           </View>
         );
       })}
@@ -47,6 +48,6 @@ const styles = StyleSheet.create({
   divider: { borderLeftWidth: 1, borderLeftColor: color.border },
   count: { fontSize: font.hero, fontWeight: '700', color: color.text },
   zero: { color: color.textMuted, fontWeight: '400' },
-  label: { flexDirection: 'row', alignItems: 'flex-start', gap: space.xs },
-  labelText: { flexShrink: 1, fontSize: font.small, color: color.textMuted },
+  top: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  labelText: { fontSize: font.small, color: color.textMuted },
 });

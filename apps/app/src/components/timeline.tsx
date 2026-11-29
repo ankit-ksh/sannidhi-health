@@ -32,8 +32,12 @@ export function MoodChart({ summary }: { summary: RangeSummary }) {
       : f.dayLabel(ymd);
   const fits = Math.max(2, Math.floor(width / LABEL_WIDTH));
   const every = Math.ceil(bars.length / fits);
-  const average = summary.stats.mood != null ? Math.round(summary.stats.mood) : null;
+  const average = summary.stats.mood;
   const height = (mood: number) => Math.max(6, (mood / 10) * BAR_MAX);
+  const isLow = (mood: number | null) => average != null && (mood ?? 0) <= average - 2;
+  const anyLow = bars.some((p) => isLow(p.mood));
+  const anyFlag = bars.some((p) => p.status === 'amber' || p.status === 'red');
+  const anyMeds = bars.some((p) => p.meds_missed > 0);
   const spoken = bars.map((p) => t.timeline.point(label(p.start), p.mood ?? 0)).join(', ');
 
   return (
@@ -41,18 +45,21 @@ export function MoodChart({ summary }: { summary: RangeSummary }) {
       <View style={styles.plot} onLayout={(e) => setWidth(e.nativeEvent.layout.width - 64)}>
         {average != null && bars.length > 1 ? (
           <View style={[styles.usual, { bottom: height(average) + DATE_ROW }]} pointerEvents="none">
-            <Text style={styles.usualText}>{t.timeline.average(average)}</Text>
+            <Text style={styles.usualText}>{t.timeline.average(average.toFixed(1))}</Text>
           </View>
         ) : null}
         {bars.map((p, i) => {
           const mood = p.mood ?? 0;
-          const low = average != null && mood <= average - 2;
+          const low = isLow(mood);
           const flagged = p.status === 'amber' || p.status === 'red';
           const showLabel = (bars.length - 1 - i) % every === 0; // always label the latest
           return (
             <View key={p.start} style={styles.col}>
               {flagged && p.status ? (
                 <Icon name={status[p.status].icon} size={14} color={status[p.status].fg} />
+              ) : null}
+              {p.meds_missed ? (
+                <Icon name="medkit-outline" size={13} color={status.amber.fg} />
               ) : null}
               {bars.length <= 31 ? <Text style={styles.value}>{Math.round(mood)}</Text> : null}
               <View
@@ -76,7 +83,16 @@ export function MoodChart({ summary }: { summary: RangeSummary }) {
           );
         })}
       </View>
-      <Small>{t.timeline.legend(t.timeline.per[summary.bucket])}</Small>
+      <Small>
+        {[
+          t.timeline.legend(t.timeline.per[summary.bucket]),
+          anyLow ? t.timeline.legendLow : null,
+          anyFlag ? t.timeline.legendAlert : null,
+          anyMeds ? t.timeline.legendMeds : null,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      </Small>
     </View>
   );
 }
@@ -108,7 +124,14 @@ const styles = StyleSheet.create({
   },
   col: { flex: 1, maxWidth: 48, minWidth: 0, alignItems: 'center', gap: 4 },
   bar: { width: '70%', maxWidth: 30, borderRadius: 6 },
-  value: { fontSize: 13, color: color.textMuted },
+  // A surface-coloured halo keeps the number readable where the average line crosses it.
+  value: {
+    fontSize: 13,
+    color: color.textMuted,
+    backgroundColor: color.surface,
+    paddingHorizontal: 2,
+    zIndex: 1,
+  },
   dateRow: { alignSelf: 'stretch', height: DATE_ROW - 4 },
   date: {
     position: 'absolute',

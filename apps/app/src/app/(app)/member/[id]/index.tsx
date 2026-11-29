@@ -33,7 +33,9 @@ export default function MemberOverview() {
   const { relativeDay } = useFormat();
   const { user } = useSession();
   const member = useMember(id);
-  const callCount = useMemberCalls(id, { size: 1 }).data?.total;
+  const latest = useMemberCalls(id, { size: 1 }).data;
+  const callCount = latest?.total;
+  const last = latest?.items[0];
   const newAlerts = useAlerts({ member_id: id, state: 'new', size: 1 }).data?.total ?? 0;
   const crumbs = useMemberCrumbs();
   const open = (section: string) => router.push(`/member/${id}/${section}` as never);
@@ -60,7 +62,7 @@ export default function MemberOverview() {
                 {user?.role === 'care_lead' ? (
                   <Button
                     label={t.member.startCall}
-                    variant="secondary"
+                    variant="primary"
                     accessibilityHint={t.member.startCallHint}
                     onPress={() => router.push({ pathname: '/call', params: { id: m.id } })}
                   />
@@ -69,23 +71,52 @@ export default function MemberOverview() {
             }>
             <Columns
               main={
-                <Card style={styles.status}>
-                  <Row style={{ justifyContent: 'space-between' }}>
-                    <StatusBadge value={m.status} size="lg" />
-                    {m.next_call ? (
-                      <Small>{t.member.nextCall(relativeDay(m.next_call))}</Small>
+                <View style={{ gap: space.lg }}>
+                  <Card style={styles.status}>
+                    <Row style={{ justifyContent: 'space-between' }}>
+                      <StatusBadge value={m.status} size="lg" />
+                      {m.next_call ? (
+                        <Small>{t.member.nextCall(relativeDay(m.next_call))}</Small>
+                      ) : null}
+                    </Row>
+                    {m.status_reasons.length ? (
+                      <View style={{ gap: space.xs }}>
+                        {m.status_reasons.map((r) => (
+                          <Text key={r} style={styles.reason}>
+                            • {r}
+                          </Text>
+                        ))}
+                      </View>
                     ) : null}
-                  </Row>
-                  {m.status_reasons.length ? (
-                    <View style={{ gap: space.xs }}>
-                      {m.status_reasons.map((r) => (
-                        <Text key={r} style={styles.reason}>
-                          • {r}
-                        </Text>
-                      ))}
-                    </View>
+                  </Card>
+                  {last && (p.see_scores || p.see_summaries) ? (
+                    <Section title={t.member.lastCallTitle}>
+                      <Card style={{ gap: space.sm }}>
+                        <Text style={styles.lastWhen}>{relativeDay(last.started_at)}</Text>
+                        {p.see_scores ? (
+                          <Small>
+                            {[
+                              last.mood != null ? t.calls.mood(last.mood) : null,
+                              last.sleep_hours != null ? t.calls.sleep(last.sleep_hours) : null,
+                              last.meds_taken != null
+                                ? last.meds_taken
+                                  ? t.calls.medsTaken
+                                  : t.calls.medsMissed
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </Small>
+                        ) : null}
+                        {p.see_summaries && last.summary ? (
+                          <Text style={styles.reason} numberOfLines={3}>
+                            {last.summary}
+                          </Text>
+                        ) : null}
+                      </Card>
+                    </Section>
                   ) : null}
-                </Card>
+                </View>
               }
               side={
                 <Section title={t.member.sections}>
@@ -143,4 +174,5 @@ export default function MemberOverview() {
 const styles = StyleSheet.create({
   status: { gap: space.md },
   reason: { fontSize: font.body, color: color.text, lineHeight: 26 },
+  lastWhen: { fontSize: font.body, fontWeight: '600', color: color.text },
 });

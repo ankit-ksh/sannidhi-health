@@ -126,7 +126,7 @@ export default function MemberSummary() {
                   <Stat
                     icon="happy-outline"
                     label={t.summary.mood}
-                    value={`${data.stats.mood}/10`}
+                    value={`${data.stats.mood.toFixed(1)}/10`}
                     trend={trendOf(data.stats.mood_change)}
                   />
                 ) : null}
@@ -134,7 +134,7 @@ export default function MemberSummary() {
                   <Stat
                     icon="moon-outline"
                     label={t.summary.sleep}
-                    value={t.summary.hours(data.stats.sleep)}
+                    value={t.summary.hours(data.stats.sleep.toFixed(1))}
                     trend={trendOf(data.stats.sleep_change)}
                   />
                 ) : null}
@@ -163,18 +163,12 @@ export default function MemberSummary() {
                       <Section title={t.summary.written}>
                         <Card style={{ gap: space.sm }}>
                           <Text style={styles.body}>{data.text}</Text>
-                          <View style={styles.source}>
-                            <Icon
-                              name={
-                                data.source === 'ai' ? 'sparkles-outline' : 'calculator-outline'
-                              }
-                              size={14}
-                              color={color.textMuted}
-                            />
-                            <Small>
-                              {data.source === 'ai' ? t.summary.byAi : t.summary.byNumbers}
-                            </Small>
-                          </View>
+                          {data.source === 'ai' ? (
+                            <View style={styles.source}>
+                              <Icon name="sparkles-outline" size={14} color={color.textMuted} />
+                              <Small>{t.summary.byAi}</Small>
+                            </View>
+                          ) : null}
                         </Card>
                       </Section>
                     ) : null}
@@ -182,9 +176,10 @@ export default function MemberSummary() {
                       <Section title={t.summary.words}>
                         <Card style={{ gap: space.md }}>
                           {data.quotes.map((q) => (
-                            <Text key={q} style={styles.quote}>
-                              “{q}”
-                            </Text>
+                            <View key={`${q.day}-${q.text}`} style={{ gap: 2 }}>
+                              <Text style={styles.quote}>“{q.text}”</Text>
+                              <Small>{f.fullDate(q.day)}</Small>
+                            </View>
                           ))}
                         </Card>
                       </Section>

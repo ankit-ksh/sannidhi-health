@@ -10,7 +10,7 @@ export default function MemberCalls() {
   const t = useT();
   return (
     <MemberSection id={id} title={t.member.recentCalls} scroll={false}>
-      {(m) => <CallsInbox memberId={m.id} />}
+      {(m) => <CallsInbox memberId={m.id} memberName={m.preferred_name || m.name} />}
     </MemberSection>
   );
 }
