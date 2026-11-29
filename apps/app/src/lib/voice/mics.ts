@@ -1,6 +1,7 @@
 /**
- * Choosing the microphone (web): the list of inputs, the choice kept on this device, and a
- * live level meter so the member can see the mic hears them before the call starts.
+ * Choosing the microphone and the speaker (web): the list of each, the choice kept on this
+ * device, a live level meter so the member can see the mic hears them before the call
+ * starts, and a short test sound for the speaker.
  */
 
 export interface Mic {
@@ -93,9 +94,18 @@ export const micsSupported = () =>
  * may use the microphone.
  */
 export async function listMics(): Promise<Mic[]> {
+  return listDevices('audioinput');
+}
+
+/** The speakers and headphones, tidied the same way (browsers that can switch output). */
+export async function listSpeakers(): Promise<Mic[]> {
+  return speakersSupported() ? listDevices('audiooutput') : [];
+}
+
+async function listDevices(kind: 'audioinput' | 'audiooutput'): Promise<Mic[]> {
   if (!micsSupported()) return [];
   const all = (await navigator.mediaDevices.enumerateDevices()).filter(
-    (d) => d.kind === 'audioinput' && !LOOPBACK.test(d.label),
+    (d) => d.kind === kind && !(kind === 'audioinput' && LOOPBACK.test(d.label)),
   );
   const out: Mic[] = [];
   const def = all.find((d) => d.deviceId === 'default');
@@ -108,7 +118,11 @@ export async function listMics(): Promise<Mic[]> {
     .forEach((d, i) => {
       const info = d.label
         ? describeMic(d.label)
-        : { label: `Microphone ${i + 1}`, detail: '', kind: 'mic' as const };
+        : {
+            label: `${kind === 'audioinput' ? 'Microphone' : 'Speaker'} ${i + 1}`,
+            detail: '',
+            kind: 'mic' as const,
+          };
       out.push({ id: d.deviceId, ...info });
     });
   return out;
@@ -149,6 +163,62 @@ export function saveMic(id: string) {
   } catch {
     /* private mode: the choice lasts this visit */
   }
+}
+
+const SPEAKER_KEY = 'sannidhi.speakerId';
+
+/** Chrome, Edge and Firefox can send a page's sound to a chosen output; Safari cannot. */
+export const speakersSupported = () =>
+  typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype;
+
+/** The chosen speaker on this device ('' = the system default). */
+export function savedSpeaker(): string {
+  try {
+    return localStorage.getItem(SPEAKER_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveSpeaker(id: string) {
+  try {
+    if (id) localStorage.setItem(SPEAKER_KEY, id);
+    else localStorage.removeItem(SPEAKER_KEY);
+  } catch {
+    /* private mode: the choice lasts this visit */
+  }
+}
+
+type Sinkable = HTMLMediaElement & { setSinkId?: (id: string) => Promise<void> };
+
+/** Play this element on the chosen speaker; if it is gone (unplugged), the default one. */
+export async function routeAudio(el: HTMLMediaElement, id = savedSpeaker()) {
+  const sink = el as Sinkable;
+  if (!sink.setSinkId) return;
+  const target = id === 'default' ? '' : id;
+  await sink.setSinkId(target).catch(() => sink.setSinkId?.('').catch(() => {}));
+}
+
+/** A short two-note chime on one speaker, so you can hear where the call will sound. */
+export async function testSpeaker(id: string) {
+  const rate = 24000;
+  const notes = [660, 880];
+  const each = 0.22;
+  const samples = new Float32Array(Math.round(rate * each * notes.length));
+  notes.forEach((f, n) => {
+    const start = Math.round(rate * each * n);
+    const len = Math.round(rate * each);
+    for (let i = 0; i < len; i++) {
+      const fade = Math.min(1, i / 300, (len - i) / 1200);
+      samples[start + i] = Math.sin((2 * Math.PI * f * i) / rate) * 0.3 * fade;
+    }
+  });
+  const { encodeWav } = await import('./wav');
+  const url = URL.createObjectURL(encodeWav(samples, rate));
+  const audio = new Audio(url);
+  await routeAudio(audio, id);
+  audio.onended = () => URL.revokeObjectURL(url);
+  await audio.play();
 }
 
 /** Audio constraints for the chosen mic, the same for the call and the meter. */

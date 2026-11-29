@@ -16,6 +16,7 @@ import {
   listenOnce,
   playAudio,
   prepareListening,
+  setSpeaker,
   speak,
   stopSpeaking,
 } from './speech';
@@ -203,6 +204,9 @@ export class CheckInCall {
       /* that mic could not be opened: keep the one in use */
     });
   };
+
+  /** Hear Sannidhi on another speaker (her recorded voice; the device voice cannot move). */
+  setSpeaker = (id: string) => setSpeaker(id);
 
   end = async () => {
     if (!this.active || !this.id) return;

@@ -19,7 +19,7 @@ import {
 } from '@sannidhi/ui';
 import { CallControl, useClock } from '@/components/call-controls';
 import { CallOrb } from '@/components/call-orb';
-import { MicPicker } from '@/components/mic-picker';
+import { AudioPickers } from '@/components/mic-picker';
 import { useCheckInCall } from '@/hooks/use-check-in-call';
 import { useT } from '@/i18n';
 import { useFormat } from '@/lib/format';
@@ -88,7 +88,7 @@ export default function CallScreen() {
           ) : null}
           <Body>{t.call.intro}</Body>
           <Small>{call.voice ? `${t.call.micHint} ${t.call.talkOver}` : t.call.typeHint}</Small>
-          <MicPicker preview />
+          <AudioPickers preview />
         </Card>
       ) : null}
 
@@ -175,7 +175,11 @@ export default function CallScreen() {
         )}
       </View>
       {live && call.voice ? (
-        <MicPicker level={call.muted ? 0 : call.level} onChange={call.setMic} />
+        <AudioPickers
+          level={call.muted ? 0 : call.level}
+          onMic={call.setMic}
+          onSpeaker={call.setSpeaker}
+        />
       ) : null}
     </View>
   );

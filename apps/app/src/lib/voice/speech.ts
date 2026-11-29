@@ -6,6 +6,7 @@
 
 import { apiError } from '@/lib/api';
 
+import { routeAudio, saveSpeaker } from './mics';
 import type { AudioRequest, Heard, ListenOptions } from './speech-types';
 
 export type { AudioClip, AudioRequest, Heard, ListenOptions } from './speech-types';
@@ -32,6 +33,7 @@ export async function playAudio(req: AudioRequest, { volume = 1 } = {}) {
     await new Promise<void>((resolve, reject) => {
       const audio = new Audio(url);
       audio.volume = volume;
+      void routeAudio(audio);
       const done = () => {
         if (playing?.audio === audio) playing = null;
         resolve();
@@ -44,6 +46,12 @@ export async function playAudio(req: AudioRequest, { volume = 1 } = {}) {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/** Move Sannidhi's voice to another speaker, even mid-sentence. */
+export function setSpeaker(id: string) {
+  saveSpeaker(id);
+  if (playing) void routeAudio(playing.audio, id);
 }
 
 function stopAudio() {

@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { Button, color, ErrorText, type IconName, SelectMenu, space } from '@sannidhi/ui';
+import {
+  Button,
+  color,
+  ErrorText,
+  IconButton,
+  type IconName,
+  SelectMenu,
+  space,
+} from '@sannidhi/ui';
 import { useT } from '@/i18n';
 import {
   allowMics,
@@ -11,8 +19,13 @@ import {
   micsHaveNames,
   micsSupported,
   onMicsChange,
+  listSpeakers,
   savedMic,
   saveMic,
+  savedSpeaker,
+  saveSpeaker,
+  speakersSupported,
+  testSpeaker,
 } from '@/lib/voice/mics';
 
 const ICONS: Record<Mic['kind'], IconName> = {
@@ -127,6 +140,99 @@ export function MicPicker({
   );
 }
 
+/**
+ * The microphone and the speaker side by side, for any call: Sannidhi's or a person's.
+ * Each can be changed mid-call; the choice is kept on this device.
+ */
+export function AudioPickers({
+  preview,
+  level,
+  onMic,
+  onSpeaker,
+}: {
+  preview?: boolean;
+  level?: number;
+  onMic?: (id: string) => void;
+  onSpeaker?: (id: string) => void;
+}) {
+  return (
+    <View style={styles.pair}>
+      <MicPicker preview={preview} level={level} onChange={onMic} />
+      <SpeakerPicker onChange={onSpeaker} />
+    </View>
+  );
+}
+
+const SPEAKER_ICONS: Record<Mic['kind'], IconName> = {
+  bluetooth: 'bluetooth',
+  headset: 'headset-outline',
+  usb: 'volume-high-outline',
+  builtin: 'laptop-outline',
+  default: 'volume-high-outline',
+  mic: 'volume-high-outline',
+};
+
+/**
+ * Which speaker or headphones the call plays on (web browsers that can switch output),
+ * with a short test sound. Hidden until the browser shares device names (after the mic is
+ * allowed), and where the browser cannot switch output.
+ */
+export function SpeakerPicker({ onChange }: { onChange?: (id: string) => void }) {
+  const t = useT();
+  const [list, setList] = useState<Mic[]>([]);
+  const [value, setValue] = useState(savedSpeaker);
+  const supported = Platform.OS === 'web' && speakersSupported();
+
+  const refresh = useCallback(async () => {
+    const [all, named] = await Promise.all([listSpeakers(), micsHaveNames()]);
+    setList(named ? all : []);
+  }, []);
+
+  useEffect(() => {
+    if (!supported) return;
+    void Promise.resolve().then(refresh);
+    return onMicsChange(() => void refresh());
+  }, [supported, refresh]);
+
+  if (!supported || list.length < 1) return null;
+  const chosen = list.some((s) => s.id === value) ? value : (list[0]?.id ?? '');
+
+  return (
+    <View style={styles.speaker}>
+      <SelectMenu
+        label={t.call.speakerLabel}
+        icon="volume-high-outline"
+        value={chosen}
+        options={list.map((s) =>
+          s.kind === 'default'
+            ? {
+                value: s.id,
+                label: t.call.micDefault,
+                detail: s.detail ? t.call.micNow(s.detail) : undefined,
+                icon: SPEAKER_ICONS.default,
+              }
+            : {
+                value: s.id,
+                label: s.label,
+                detail: s.detail || undefined,
+                icon: SPEAKER_ICONS[s.kind],
+              },
+        )}
+        onChange={(id) => {
+          saveSpeaker(id);
+          setValue(id);
+          onChange?.(id);
+        }}
+      />
+      <IconButton
+        icon="musical-note-outline"
+        label={t.call.speakerTest}
+        onPress={() => void testSpeaker(chosen).catch(() => {})}
+      />
+    </View>
+  );
+}
+
 const BARS = [0.06, 0.16, 0.3, 0.48, 0.7];
 
 /** Five rising bars, lit as the voice gets louder: "the mic hears you". */
@@ -153,6 +259,15 @@ function LevelBars({ level, label }: { level: number; label: string }) {
 
 const styles = StyleSheet.create({
   wrap: { gap: space.sm, maxWidth: '100%', alignItems: 'flex-start' },
+  pair: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+    gap: space.sm,
+    maxWidth: '100%',
+  },
+  speaker: { flexDirection: 'row', alignItems: 'center', gap: space.xs, maxWidth: '100%' },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 18, marginLeft: 4 },
   bar: { width: 4, borderRadius: 2, backgroundColor: color.border },
 });

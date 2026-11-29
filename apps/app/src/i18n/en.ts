@@ -576,6 +576,8 @@ export const en = {
       'The microphone is blocked. Allow it in the browser (the icon in the address bar) and start again, or type your answers.',
     noRecogniser: 'This browser cannot turn speech into text, so please type your answers.',
     micLabel: 'Microphone',
+    speakerLabel: 'Speaker',
+    speakerTest: 'Play a test sound',
     micChoose: 'Choose a microphone',
     micDefault: 'System default',
     micNow: (name: string) => `Now: ${name}`,

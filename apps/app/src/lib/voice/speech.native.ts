@@ -203,3 +203,6 @@ export function listenOnce(opts: ListenOptions = {}) {
     },
   };
 }
+
+/** Phones play through the route the system picks (speaker, earpiece, headset). */
+export function setSpeaker(_id: string) {}

@@ -22,5 +22,6 @@ export function useCheckInCall(memberId: string) {
     toggleMute: call.toggleMute,
     toggleSpeaker: call.toggleSpeaker,
     setMic: call.setMic,
+    setSpeaker: call.setSpeaker,
   };
 }

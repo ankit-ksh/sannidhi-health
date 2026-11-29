@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Body, Button, Card, color, font, Page, radius, space } from '@sannidhi/ui';
 import { CallControl, useClock } from '@/components/call-controls';
+import { AudioPickers } from '@/components/mic-picker';
 import { useTalk, useTalkState } from '@/components/talk';
 import { useT } from '@/i18n';
 
@@ -52,6 +53,10 @@ export default function TalkScreen() {
           </Text>
           {state.micBlocked && live ? <Text style={styles.warn}>{t.talk.micBlocked}</Text> : null}
         </View>
+
+        {live && !state.micBlocked ? (
+          <AudioPickers level={state.level} onMic={session.setMic} onSpeaker={session.setSpeaker} />
+        ) : null}
 
         <View style={styles.controls}>
           {live ? (

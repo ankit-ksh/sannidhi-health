@@ -1,4 +1,5 @@
 import { api, type TalkCall } from '@/lib/api';
+import { saveMic, saveSpeaker } from '@/lib/voice/mics';
 
 import { Peer, type PeerState } from './peer';
 
@@ -17,6 +18,8 @@ export interface TalkState {
   connectedAt: number | null;
   /** This side's microphone was refused: they can hear, not speak. */
   micBlocked: boolean;
+  /** How loud this side's voice is, 0..1, for the mic meter. */
+  level: number;
 }
 
 const POLL_MS = 1500;
@@ -32,6 +35,10 @@ export class TalkSession {
   private peer = new Peer();
   private id: number | null = null;
   private poll: ReturnType<typeof setInterval> | null = null;
+  private levels: ReturnType<typeof setInterval> | null = setInterval(() => {
+    const level = this.state.muted ? 0 : this.peer.level();
+    if (Math.abs(level - this.state.level) > 0.02) this.set({ level });
+  }, 100);
   private closed = false;
 
   private constructor(other: { id: string; name: string }, phase: TalkPhase) {
@@ -44,6 +51,7 @@ export class TalkSession {
       speaker: true,
       connectedAt: null,
       micBlocked: false,
+      level: 0,
     };
     this.peer.onState = (s) => this.onPeer(s);
   }
@@ -92,6 +100,20 @@ export class TalkSession {
     const speaker = !this.state.speaker;
     this.peer.setVolume(speaker ? 1 : 0.5);
     this.set({ speaker });
+  };
+
+  /** Use another microphone from now on (and on the next call). */
+  setMic = async (id: string) => {
+    saveMic(id);
+    await this.peer.setMic(id).catch(() => {
+      /* that mic could not be opened: keep the one in use */
+    });
+  };
+
+  /** Hear the call on another speaker (kept for next time). */
+  setSpeaker = (id: string) => {
+    saveSpeaker(id);
+    this.peer.setSpeaker(id);
   };
 
   hangUp = () => {
@@ -174,6 +196,8 @@ export class TalkSession {
     if (this.closed) return;
     this.closed = true;
     if (this.poll) clearInterval(this.poll);
+    if (this.levels) clearInterval(this.levels);
+    this.levels = null;
     this.peer.close();
     this.set({ phase: 'ended', ended: reason });
     this.onEnd?.();
