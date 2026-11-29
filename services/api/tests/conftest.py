@@ -5,7 +5,10 @@ from pathlib import Path
 # Use a throwaway SQLite file so tests need no Postgres.
 _db = Path(tempfile.mkdtemp()) / "test.sqlite3"
 os.environ["DATABASE_URL"] = f"sqlite:///{_db.as_posix()}"
-os.environ["ANTHROPIC_API_KEY"] = ""
+# Tests never use a real model, whatever a local .env says.
+for _var in ("LLM_PROVIDER", "LLM_MODEL", "LLM_SUMMARY_MODEL", "ANTHROPIC_API_KEY",
+             "OPENAI_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY"):
+    os.environ[_var] = ""
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

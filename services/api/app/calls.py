@@ -1,7 +1,9 @@
-"""Live check-in calls: start, take turns, finish (analyse, score, alert).
+"""Check-in calls: start, take turns, finish (analyse, score, alert).
 
-Round 2 runs the call in the browser (speech recognition + voice) and the conversation here.
-Sessions live in memory: fine for one API process; move to Redis with the worker later.
+The browser does speech recognition and the voice; the conversation runs here. With an
+Anthropic key, Claude writes each line (app.voice.live) and reads the call afterwards;
+the scripted engine runs alongside every call, answers anything safety-related itself,
+and takes over if Claude is unavailable. Sessions live in memory: fine for one API process.
 """
 
 import json
@@ -19,9 +21,12 @@ from sqlalchemy.orm import Session
 from app import alerts as alert_rules
 from app.access import Level
 from app.auth import current_user, member_access
+from app.config import get_settings
 from app.db import get_db
 from app.i18n import Lang, localize, request_lang
 from app.models import Alert, Call, Member, User
+from app.voice import live
+from app.voice import understand as u
 from app.voice.analysis import speech_markers
 from app.voice.script import Line, ScriptedCall
 
@@ -30,6 +35,9 @@ router = APIRouter(prefix="/api/calls", tags=["calls"])
 
 SESSION_TTL_S = 60 * 60
 MAX_SEGMENT_BYTES = 5 * 1024 * 1024
+# A live call wraps up after this many answers, however the conversation is going.
+MAX_LIVE_TURNS = 16
+GOODBYE = Line("आपसे बात करके बहुत अच्छा लगा। अपना ख्याल रखिए। नमस्ते।")
 
 
 @dataclass
@@ -39,6 +47,10 @@ class CallSession:
     started_by: str
     engine: ScriptedCall
     started_at: datetime
+    ctx: live.CallContext
+    # Claude writes the lines while this is true; the first failure hands over to the script.
+    live: bool = False
+    done: bool = False
     turns: list[dict] = field(default_factory=list)
     created: float = field(default_factory=time.monotonic)
 
@@ -116,31 +128,66 @@ def start_call(body: StartIn, user: User = Depends(current_user),
     circle = next((localize(c.user.name, "hi").split()[0] for c in member.circle
                    if c.access_level in ("primary", "alerts")), None)
     topics = member.plan.topics if member.plan else ["sleep", "medicines", "mood"]
-    engine = ScriptedCall(localize(member.preferred_name, "hi"),
-                          localize(lead.name, "hi") if lead else "आपके डॉक्टर",
-                          topics, member.needs, circle)
+    name_hi = localize(member.preferred_name, "hi")
+    lead_hi = localize(lead.name, "hi") if lead else "आपके डॉक्टर"
+    engine = ScriptedCall(name_hi, lead_hi, topics, member.needs, circle)
+    member_called = level == Level.SELF  # the member rang Sannidhi themselves
+    last = db.scalars(select(Call).where(Call.member_id == member.id)
+                      .order_by(Call.started_at.desc()).limit(1)).first()
+    ctx = live.CallContext(member_name=name_hi, care_lead=lead_hi, topics=topics,
+                           needs=member.needs, circle_name=circle,
+                           last_call=last.summary if last else None,
+                           member_called=member_called)
     s = CallSession(id=uuid.uuid4().hex, member_id=member.id, started_by=user.id,
-                    engine=engine, started_at=datetime.now(UTC))
+                    engine=engine, started_at=datetime.now(UTC), ctx=ctx,
+                    live=get_settings().live_ai)
     _sessions[s.id] = s
-    log.info("call %s started for %s", s.id, member.id)
+    log.info("call %s started for %s (%s)", s.id, member.id, "live" if s.live else "script")
+    opening = (Line(f"नमस्ते {name_hi}, मैं सन्निधि। आपने फ़ोन किया, बहुत अच्छा लगा। "
+                    "बताइए, कैसे हैं?") if member_called else engine.opening())
     return StartOut(call_id=s.id, member_name=localize(member.preferred_name),
                     slow_voice="hard_of_hearing" in member.needs,
-                    reply=_say(s, engine.opening()), done=False, step=engine.step)
+                    reply=_say(s, opening), done=False, step=engine.step)
 
 
 @router.post("/{call_id}/turn", response_model=TurnOut)
 def take_turn(call_id: str, body: TurnIn, user: User = Depends(current_user)):
     s = _session(call_id, user)
-    if s.engine.done:
+    if s.done or (not s.live and s.engine.done):
         raise HTTPException(409, "The call has ended")
+    text = (body.text or "").strip()
     if body.event == "silence":
         line = s.engine.silence()
-    elif body.text and body.text.strip():
-        s.turns.append({"who": "member", "text": body.text.strip()})
-        line = s.engine.reply(body.text.strip())
+        s.done = s.engine.done
+    elif text:
+        s.turns.append({"who": "member", "text": text})
+        line, s.done = _next(s, text)
     else:
         raise HTTPException(422, "Send what the member said, or event=silence")
-    return TurnOut(reply=_say(s, line), done=s.engine.done, step=s.engine.step)
+    return TurnOut(reply=_say(s, line), done=s.done, step=s.engine.step)
+
+
+def _next(s: CallSession, text: str) -> tuple[Line, bool]:
+    """Sannidhi's reply to one answer, and whether the call ends with it."""
+    # Safety first, always by rule: these get the fixed, reviewed lines.
+    safety = (s.engine.in_risk or u.is_risk(text) or u.is_emergency(text)
+              or u.wants_stop(text))
+    if safety and s.engine.done:
+        # The script ran out of questions while Claude talked on; reopen it so the safety
+        # lines and flags still work.
+        s.engine.done, s.engine.i = False, s.engine.steps.index("open_space")
+    # The script hears every answer, so its notes are complete and it can take over.
+    scripted = s.engine.reply(text) if not s.engine.done else GOODBYE
+    if safety or not s.live:
+        return scripted, s.engine.done
+    if sum(t["who"] == "member" for t in s.turns) >= MAX_LIVE_TURNS:
+        return GOODBYE, True
+    nxt = live.next_line(s.ctx, s.turns)
+    if nxt is None:
+        s.live = False  # stay on the script for the rest of this call
+        log.info("call %s continues on the script", s.id)
+        return scripted, s.engine.done
+    return Line(nxt.reply), nxt.end_call
 
 
 SUMMARY_TEXT: dict[Lang, dict[str, str]] = {
@@ -214,13 +261,30 @@ async def finish_call(call_id: str, duration_s: int = Form(0), channel: str = Fo
     # What they chose to share matters most; otherwise their fullest answer.
     shared = f.open_share if len(f.open_share.split()) >= 3 else ""
     quote = shared or max(member_lines, key=lambda t: len(t.split()), default="")
+    summary, summary_hi = _summary(f, "en"), _summary(f, "hi")
+    mood, sleep, meds, risk = f.mood, f.sleep_hours, f.meds_taken, f.risk or f.emergency
+
+    # Claude's reading of the whole conversation, where available. It heard the questions
+    # that were really asked, so its numbers replace the script's guesses; but it can only
+    # add a risk the rules caught, never clear one.
+    notes = live.call_notes(s.ctx.member_name, s.turns) if get_settings().live_ai else None
+    if notes:
+        summary, summary_hi = notes.summary_en or summary, notes.summary_hi or summary_hi
+        mood = notes.mood if notes.mood is not None and 1 <= notes.mood <= 10 else None
+        sleep = (notes.sleep_hours if notes.sleep_hours is not None
+                 and 0 <= notes.sleep_hours <= 16 else None)
+        meds = notes.meds_taken
+        risk = risk or notes.risk
+        said = " ".join(member_lines)
+        if notes.key_quote and notes.key_quote.strip() in said:
+            quote = notes.key_quote.strip()
 
     call = Call(
         member_id=s.member_id, started_at=s.started_at, duration_s=max(duration_s, 1),
-        channel=channel if channel in ("app", "phone") else "app", mode="demo",
-        transcript=s.turns, summary=_summary(f, "en"), summary_hi=_summary(f, "hi"),
-        key_quote=quote, mood=f.mood,
-        sleep_hours=f.sleep_hours, meds_taken=f.meds_taken, risk=f.risk or f.emergency,
+        channel=channel if channel in ("app", "phone") else "app",
+        mode="live" if notes else "demo",
+        transcript=s.turns, summary=summary, summary_hi=summary_hi,
+        key_quote=quote, mood=mood, sleep_hours=sleep, meds_taken=meds, risk=risk,
         speech_rate=markers.speech_rate if markers else None,
         pause_ratio=markers.pause_ratio if markers else None,
     )

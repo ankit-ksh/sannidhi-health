@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 
+from app import llm
 from app.config import get_settings
 from app.i18n import Lang
 from app.models import Call
@@ -20,7 +21,6 @@ from app.models import Call
 log = logging.getLogger(__name__)
 IST = ZoneInfo("Asia/Kolkata")
 RANK = {"green": 0, "amber": 1, "red": 2}
-MODEL = "claude-opus-5-5"
 
 
 class Point(BaseModel):
@@ -235,15 +235,13 @@ _cache: dict[tuple, str] = {}
 
 def ai_text(name: str, start: date | None, end: date, s: Stats, calls: list[Call],
             lang: Lang) -> str | None:
-    """Claude's summary of the stretch, or None if it is unavailable (the caller falls back)."""
+    """The model's summary of the stretch, or None if it is unavailable (the caller falls back)."""
     settings = get_settings()
     if not settings.live_ai or not calls:
         return None
     key = (calls[0].member_id, start, end, lang, calls[-1].id, len(calls))
     if key in _cache:
         return _cache[key]
-
-    import anthropic  # only needed in live mode
 
     notes = "\n".join(
         f"{local_day(c).isoformat()} [{c.status}] {c.summary}" for c in calls[-120:]
@@ -254,23 +252,7 @@ def ai_text(name: str, start: date | None, end: date, s: Stats, calls: list[Call
         f"Numbers: {s.model_dump_json()}\n\nCheck-in notes (oldest first):\n{notes}\n\n"
         f"Write the summary in {language}."
     )
-    try:
-        client = anthropic.Anthropic(api_key=settings.anthropic_api_key, timeout=60.0)
-        response = client.beta.messages.create(
-            model=MODEL,
-            max_tokens=4000,
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-            output_config={"effort": "low"},
-            system=SYSTEM,
-            messages=[{"role": "user", "content": prompt}],
-        )
-    except anthropic.APIError as e:  # network, rate limit, bad key: use the template
-        log.warning("AI summary failed: %s", e)
-        return None
-    if response.stop_reason == "refusal":
-        return None
-    text = "".join(b.text for b in response.content if b.type == "text").strip()
+    text = llm.ask_text(SYSTEM, prompt, timeout=60.0, smart=True)
     if text:
         _cache[key] = text
     return text or None
