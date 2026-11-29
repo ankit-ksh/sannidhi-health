@@ -12,6 +12,8 @@ export interface NavLink {
   href: Href;
   /** Path prefixes that count as "inside" this item (e.g. a member page under Members). */
   match: string[];
+  /** Extra paths that count as this item only on phones (no sidebar). */
+  matchNarrow?: string[];
   /** Show the open-alerts count. */
   alertBadge?: boolean;
   /** Sidebar placement on wide screens (see NavItem.sidebar). */
@@ -43,7 +45,9 @@ export function navFor(role: Role, t: Dict): NavLink[] {
       label: t.nav.settings,
       icon: 'settings-outline',
       href: '/settings',
-      match: ['/settings', '/profile'],
+      match: ['/settings'],
+      // Phones reach Profile from Settings; wide screens have their own account row.
+      matchNarrow: ['/profile'],
       sidebar: 'bottom',
     },
     // Wide: the account row opens Profile. Phones: Settings › Profile.

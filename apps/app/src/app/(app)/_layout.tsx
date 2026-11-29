@@ -1,6 +1,6 @@
 import { Redirect, router, Stack, usePathname } from 'expo-router';
 
-import { AppShell, color, type NavItem } from '@sannidhi/ui';
+import { AppShell, color, type NavItem, useIsWide } from '@sannidhi/ui';
 import { Account } from '@/components/account';
 import { useT } from '@/i18n';
 import { FocusProvider, useFocusMode } from '@/lib/focus';
@@ -26,6 +26,7 @@ function Shell() {
   const { focused } = useFocusMode();
   const pathname = usePathname();
   const alerts = useAlertCount();
+  const wide = useIsWide();
   if (!user) return <Redirect href="/" />;
 
   const open = alerts.data?.new ?? 0;
@@ -36,7 +37,9 @@ function Shell() {
     badge: link.alertBadge ? open : undefined,
     sidebar: link.sidebar,
     tab: link.tab,
-    active: link.match.some((p) => pathname.startsWith(p)),
+    active: [...link.match, ...(wide ? [] : (link.matchNarrow ?? []))].some((p) =>
+      pathname.startsWith(p),
+    ),
     onPress: () => router.navigate(link.href),
   }));
 
