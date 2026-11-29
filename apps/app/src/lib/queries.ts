@@ -4,10 +4,12 @@ import {
   api,
   type AlertItem,
   type CallItem,
+  type CallLogItem,
   type ChatItem,
   type ChatMessage,
   type ChatPerson,
   type ChatThread,
+  type Contact,
   type AccessLevel,
   type CirclePerson,
   type MemberDetail,
@@ -17,6 +19,8 @@ import {
   type ParsedPlan,
   type Plan,
   type RangeSummary,
+  type Reach,
+  type TalkCall,
   type User,
 } from './api';
 import { useSession } from './session';
@@ -33,7 +37,9 @@ export const keys = {
   overview: ['members', 'overview'] as const,
   member: (id: string) => ['member', id] as const,
   calls: (id: string, p: ListParams) => ['member', id, 'calls', p] as const,
-  callLog: (p: ListParams) => ['calls', p] as const,
+  callLog: (p: ListParams) => ['call-log', p] as const,
+  contacts: ['contacts'] as const,
+  reach: ['reach'] as const,
   rangeSummary: (id: string, range: object) => ['member', id, 'summary', range] as const,
   alerts: ['alerts'] as const,
   alertPage: (p: ListParams) => ['alerts', 'page', p] as const,
@@ -110,24 +116,80 @@ export function useMyRecord() {
   return { members, detail };
 }
 
-/** A member's calls, newest first: search, filter and page. */
-export function useMemberCalls(id: string, params: ListParams = {}) {
+// ---------- calls between people ----------
+
+/** The Calls tab: only the calls you were on, newest first. */
+export function useCallLog(params: ListParams = {}) {
   return useQuery({
-    queryKey: keys.calls(id, params),
-    queryFn: () => api<Page<CallItem>>(`/api/members/${id}/calls${query(params)}`),
+    queryKey: keys.callLog(params),
+    queryFn: () => api<Page<CallLogItem>>(`/api/talk/log${query(params)}`),
     enabled: useSignedIn(),
     placeholderData: keepPreviousData,
+    refetchInterval: 10_000,
   });
 }
 
-/** One member's calls, or (no member) the Calls tab: every call this person can see. */
-export function useCalls(memberId: string | undefined, params: ListParams = {}) {
+/** People you can call: those around the same member. */
+export function useContacts() {
   return useQuery({
-    queryKey: memberId ? keys.calls(memberId, params) : keys.callLog(params),
-    queryFn: () =>
-      api<Page<CallItem>>(
-        memberId ? `/api/members/${memberId}/calls${query(params)}` : `/api/calls${query(params)}`,
-      ),
+    queryKey: keys.contacts,
+    queryFn: () => api<Contact[]>('/api/talk/contacts'),
+    enabled: useSignedIn(),
+  });
+}
+
+/** Anyone ringing you right now. Checked every few seconds while `on`. */
+export function useIncomingCalls(on: boolean) {
+  return useQuery({
+    queryKey: ['incoming-calls'],
+    queryFn: () => api<TalkCall[]>('/api/talk/incoming'),
+    enabled: useSignedIn() && on,
+    refetchInterval: 3000,
+  });
+}
+
+export function useDeclineCall() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api<TalkCall>(`/api/talk/calls/${id}/decline`, { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['incoming-calls'] }),
+  });
+}
+
+/** Call someone on their phone: logs it, then the app opens the dialer with `tel`. */
+export function usePhoneCall() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (to: string) =>
+      api<TalkCall>('/api/talk/calls', { method: 'POST', body: JSON.stringify({ to }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['call-log'] }),
+  });
+}
+
+/** How you are reached: in the app, or on your phone. */
+export function useReach() {
+  const qc = useQueryClient();
+  const reach = useQuery({
+    queryKey: keys.reach,
+    queryFn: () => api<Reach>('/api/talk/me'),
+    enabled: useSignedIn(),
+  });
+  const save = useMutation({
+    mutationFn: (body: Reach) =>
+      api<Reach>('/api/talk/me', { method: 'PUT', body: JSON.stringify(body) }),
+    onSuccess: (data) => {
+      qc.setQueryData(keys.reach, data);
+      void qc.invalidateQueries({ queryKey: keys.contacts });
+    },
+  });
+  return { reach, save };
+}
+
+/** A member's calls with Sannidhi, newest first: search, filter and page. */
+export function useMemberCalls(memberId: string, params: ListParams = {}) {
+  return useQuery({
+    queryKey: keys.calls(memberId, params),
+    queryFn: () => api<Page<CallItem>>(`/api/members/${memberId}/calls${query(params)}`),
     enabled: useSignedIn(),
     placeholderData: keepPreviousData,
   });

@@ -54,7 +54,7 @@ export function navFor(role: Role, t: Dict): NavLink[] {
     label: t.nav.calls,
     icon: 'call-outline',
     href: '/calls',
-    match: ['/calls'],
+    match: ['/calls', '/talk'],
   };
   const common: NavLink[] = [
     {
@@ -83,7 +83,7 @@ export function navFor(role: Role, t: Dict): NavLink[] {
     return [
       home('/lead', ['/lead']),
       { key: 'members', label: t.nav.members, icon: 'people-outline', href: '/members', match: ['/members', '/member'] },
-      { ...calls, match: ['/calls', '/call'] }, // a call the lead starts lives here too
+      { ...calls, match: ['/calls', '/call', '/talk'] }, // a call the lead starts lives here too
       messages,
       alerts,
       ...common,

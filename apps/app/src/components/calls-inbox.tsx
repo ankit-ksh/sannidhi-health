@@ -20,24 +20,18 @@ import {
 import { useT } from '@/i18n';
 import type { CallItem } from '@/lib/api';
 import { useFormat } from '@/lib/format';
-import { useCalls, useChats, useSendMessage } from '@/lib/queries';
-import { useSession } from '@/lib/session';
+import { useChats, useMemberCalls, useSendMessage } from '@/lib/queries';
 import { useListState } from '@/lib/use-list';
 
 /**
- * Calls like a mail inbox: search and page through the list on the left, read the open
- * call on the right (summary, what we heard, the conversation). Phones show the list,
- * then the open call on its own with a way back.
- *
- * With `memberId`: that member's calls. Without: the Calls tab, every call this person
- * can see, each row naming the member (unless it is the member's own log).
+ * A member's calls with Sannidhi like a mail inbox: search and page through the list on
+ * the left, read the open call on the right (summary, what we heard, the conversation).
+ * Phones show the list, then the open call on its own with a way back.
  */
-export function CallsInbox({ memberId }: { memberId?: string }) {
+export function CallsInbox({ memberId }: { memberId: string }) {
   const t = useT();
-  const { user } = useSession();
-  const showMember = !memberId && user?.role !== 'member';
   const list = useListState({ size: 8, filters: { status: null, direction: null } });
-  const calls = useCalls(memberId, list.params);
+  const calls = useMemberCalls(memberId, list.params);
   const [picked, setPicked] = useState<CallItem | null>(null);
   const items = calls.data?.items ?? [];
   // Wide screens open the newest call straight away; nothing to click to get started.
@@ -46,11 +40,7 @@ export function CallsInbox({ memberId }: { memberId?: string }) {
   const listPane = (
     <View style={styles.pane}>
       <ListToolbar>
-        <SearchField
-          value={list.search}
-          onChange={list.setSearch}
-          placeholder={showMember ? t.calls.search : t.tables.searchCalls}
-        />
+        <SearchField value={list.search} onChange={list.setSearch} placeholder={t.tables.searchCalls} />
         <FilterMenu
           groups={[
             {
@@ -85,7 +75,6 @@ export function CallsInbox({ memberId }: { memberId?: string }) {
               <CallListItem
                 key={c.id}
                 call={c}
-                showMember={showMember}
                 first={i === 0}
                 selected={open?.id === c.id}
                 onPress={() => setPicked(c)}
@@ -120,7 +109,6 @@ export function CallsInbox({ memberId }: { memberId?: string }) {
         open ? (
           <CallDetail
             call={open}
-            showMember={showMember}
             onBack={picked ? () => setPicked(null) : undefined}
           />
         ) : (
@@ -156,13 +144,11 @@ function Direction({ call, extra }: { call: CallItem; extra?: string }) {
 
 function CallListItem({
   call,
-  showMember,
   first,
   selected,
   onPress,
 }: {
   call: CallItem;
-  showMember: boolean;
   first: boolean;
   selected: boolean;
   onPress: () => void;
@@ -187,11 +173,11 @@ function CallListItem({
       ]}>
       <View style={styles.itemTop}>
         <Text style={styles.itemDate} numberOfLines={1}>
-          {showMember ? call.member_name : relativeDay(call.started_at)}
+          {relativeDay(call.started_at)}
         </Text>
         <CallBadge call={call} />
       </View>
-      <Direction call={call} extra={showMember ? relativeDay(call.started_at) : undefined} />
+      <Direction call={call} />
       {facts.length ? (
         <Text style={styles.itemText} numberOfLines={1}>
           {facts.join(' · ')}
@@ -256,15 +242,7 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 /** One call, read like a message: what it found, then the conversation as a chat. */
-function CallDetail({
-  call,
-  showMember,
-  onBack,
-}: {
-  call: CallItem;
-  showMember: boolean;
-  onBack?: () => void;
-}) {
+function CallDetail({ call, onBack }: { call: CallItem; onBack?: () => void }) {
   const t = useT();
   const { relativeDay } = useFormat();
   const facts = [
@@ -286,13 +264,10 @@ function CallDetail({
         ) : null}
         <View style={styles.itemTop}>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Text style={styles.detailTitle}>
-              {showMember ? call.member_name : relativeDay(call.started_at)}
-            </Text>
+            <Text style={styles.detailTitle}>{relativeDay(call.started_at)}</Text>
             <Direction
               call={call}
               extra={[
-                showMember ? relativeDay(call.started_at) : null,
                 t.calls.minutes(Math.max(1, Math.round(call.duration_s / 60))),
                 call.channel === 'app' ? t.calls.app : t.calls.phone,
               ]

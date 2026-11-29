@@ -258,3 +258,51 @@ export interface CallResult {
   summary: string;
   reasons: string[];
 }
+
+// ---------- calls between people ----------
+
+export interface TalkCall {
+  id: number;
+  channel: 'app' | 'phone';
+  status: 'ringing' | 'accepted' | 'declined' | 'missed' | 'ended' | 'dialed';
+  caller_id: string;
+  caller_name: string;
+  callee_id: string;
+  callee_name: string;
+  created_at: string;
+  answered_at: string | null;
+  ended_at: string | null;
+  offer: string | null;
+  answer: string | null;
+  tel: string | null;
+}
+
+export interface Contact {
+  user_id: string;
+  name: string;
+  role: Role;
+  about: string;
+  relation: string;
+  reach_by: 'app' | 'phone';
+  phone: string | null;
+}
+
+export interface CallLogItem {
+  kind: 'person' | 'sannidhi';
+  id: number;
+  at: string;
+  direction: 'outgoing' | 'incoming';
+  other_id: string | null;
+  other_name: string;
+  other_relation: string;
+  channel: 'app' | 'phone';
+  outcome: 'answered' | 'missed' | 'declined' | 'dialed' | 'ringing';
+  duration_s: number | null;
+  check_in_status: StatusValue | null;
+  summary: string | null;
+}
+
+export interface Reach {
+  reach_by: 'app' | 'phone';
+  phone: string;
+}

@@ -275,7 +275,9 @@ def call_log(p: PageParams = Depends(page_params), user: User = Depends(current_
         mine = [m.id for m in db.scalars(select(Member).where(Member.user_id == user.id))]
         for c in db.scalars(select(Call).where(Call.member_id.in_(mine))):
             items.append(LogItem(
-                kind="sannidhi", id=c.id, at=c.started_at, direction=c.direction,
+                kind="sannidhi", id=c.id, at=c.started_at,
+                # From the member's side: Sannidhi ringing them is an incoming call.
+                direction="incoming" if c.direction == "outgoing" else "outgoing",
                 other_id=None, other_name="Sannidhi", channel=c.channel, outcome="answered",
                 duration_s=c.duration_s, check_in_status=c.status,
                 summary=(c.summary_hi or c.summary) if lang == "hi" else c.summary))

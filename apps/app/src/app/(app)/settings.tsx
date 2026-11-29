@@ -2,10 +2,11 @@ import { router } from 'expo-router';
 
 import { Card, LinkList, LinkRow, Page, Section } from '@sannidhi/ui';
 import { LanguageChoice } from '@/components/language-choice';
+import { ReachChoice } from '@/components/reach-choice';
 import { useT } from '@/i18n';
 import { useSession } from '@/lib/session';
 
-/** Personal settings: the account (opens Profile) and the app's language. */
+/** Personal settings: the account (opens Profile), how people call you, the language. */
 export default function SettingsPage() {
   const t = useT();
   const { user } = useSession();
@@ -20,6 +21,11 @@ export default function SettingsPage() {
             onPress={() => router.push('/profile')}
           />
         </LinkList>
+      </Section>
+      <Section title={t.talk.reachTitle} hint={t.talk.reachHint}>
+        <Card>
+          <ReachChoice />
+        </Card>
       </Section>
       <Section title={t.settings.language} hint={t.settings.languageHint}>
         <Card>

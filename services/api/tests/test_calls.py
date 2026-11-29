@@ -73,10 +73,11 @@ def test_risk_call_turns_member_red_and_alerts_family_without_quoting(client):
 
 
 
-def test_a_call_the_member_makes_is_incoming(client):
+def test_a_call_the_member_makes_is_outgoing_in_their_log(client):
     start = _start(client, "kamla", "kamla")
     _say(client, start["call_id"], "kamla", "haan")
     client.post(f"/api/calls/{start['call_id']}/finish", headers=as_user("kamla"),
                 data={"duration_s": "30"})
     log = client.get("/api/talk/log", headers=as_user("kamla")).json()["items"]
-    assert log[0]["kind"] == "sannidhi" and log[0]["direction"] == "incoming"
+    assert log[0]["kind"] == "sannidhi" and log[0]["direction"] == "outgoing"
+    assert any(i["direction"] == "incoming" for i in log)  # scheduled check-ins ring them

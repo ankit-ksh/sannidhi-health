@@ -2,6 +2,7 @@ import { Redirect, router, Stack, usePathname } from 'expo-router';
 
 import { AppShell, color, type NavItem, useIsWide } from '@sannidhi/ui';
 import { Account } from '@/components/account';
+import { TalkProvider } from '@/components/talk';
 import { useT } from '@/i18n';
 import { navFor } from '@/lib/nav';
 import { useAlertCount, useChatUnread } from '@/lib/queries';
@@ -35,6 +36,7 @@ export default function SignedInLayout() {
   }));
 
   return (
+    <TalkProvider>
     <AppShell
       nav={nav}
       onHome={() => router.navigate(homeFor(user.role))}
@@ -49,5 +51,6 @@ export default function SignedInLayout() {
         }}
       />
     </AppShell>
+    </TalkProvider>
   );
 }
