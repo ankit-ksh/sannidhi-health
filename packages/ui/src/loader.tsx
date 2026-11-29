@@ -6,11 +6,11 @@ import { color } from './tokens';
 /** The one loading animation in the app: four dots bouncing in turn. */
 export const loader = {
   dots: 4,
-  size: { sm: 6, md: 9, lg: 12 },
-  /** One full bounce of a single dot. */
-  bounceMs: 360,
-  /** Delay between neighbouring dots. */
-  staggerMs: 120,
+  size: { sm: 8, md: 12, lg: 16 },
+  /** One full bounce of a single dot (up and back down). */
+  bounceMs: 640,
+  /** Delay between neighbouring dots: a gentle wave across the row. */
+  staggerMs: 140,
 };
 
 type Size = keyof typeof loader.size;
@@ -45,7 +45,9 @@ export function Dots({
   useEffect(() => {
     const native = Platform.OS !== 'web';
     const half = loader.bounceMs / 2;
-    const rest = loader.staggerMs * (loader.dots - 1) + loader.bounceMs * 0.6;
+    // Every dot's loop lasts as long as the whole wave, so the dots never drift apart.
+    const rest = loader.staggerMs * (loader.dots - 1) + loader.bounceMs * 0.25;
+    const smooth = Easing.inOut(Easing.sin);
     const loops = values.map((v, i) =>
       Animated.loop(
         Animated.sequence([
@@ -53,13 +55,13 @@ export function Dots({
           Animated.timing(v, {
             toValue: 1,
             duration: half,
-            easing: Easing.out(Easing.quad),
+            easing: smooth,
             useNativeDriver: native,
           }),
           Animated.timing(v, {
             toValue: 0,
             duration: half,
-            easing: Easing.in(Easing.quad),
+            easing: smooth,
             useNativeDriver: native,
           }),
           Animated.delay(rest - i * loader.staggerMs),
@@ -75,7 +77,7 @@ export function Dots({
       accessible={!!label}
       accessibilityRole={label ? 'progressbar' : undefined}
       accessibilityLabel={label}
-      style={[styles.row, { gap: d * 0.6, height: d * 2.4 }]}>
+      style={[styles.row, { gap: d * 0.7, height: d * 2.6 }]}>
       {values.map((v, i) => (
         <Animated.View
           key={i}
@@ -84,10 +86,10 @@ export function Dots({
             height: d,
             borderRadius: d / 2,
             backgroundColor: tint,
-            opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }),
+            opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }),
             transform: still
               ? []
-              : [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -d * 1.1] }) }],
+              : [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -d * 1.2] }) }],
           }}
         />
       ))}

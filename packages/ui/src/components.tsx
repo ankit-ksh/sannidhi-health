@@ -468,8 +468,8 @@ export function Loading({ label, delayMs = 250 }: { label?: string; delayMs?: nu
   if (!visible) return <View style={styles.center} />;
   return (
     <View style={styles.center} accessibilityLiveRegion="polite">
-      <Dots size="lg" />
-      <Body muted>{label ?? text.loading}</Body>
+      {/* Only the dots; the words are for screen readers. */}
+      <Dots size="lg" label={label ?? text.loading} />
     </View>
   );
 }
