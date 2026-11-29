@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -6,6 +7,7 @@ import {
   Card,
   color,
   Columns,
+  Dialog,
   font,
   LinkList,
   LinkRow,
@@ -22,7 +24,6 @@ import { QueryView } from '@/components/query-view';
 import { useT } from '@/i18n';
 import { useFormat } from '@/lib/format';
 import { useAlerts, useContacts, useMember, useMemberCalls } from '@/lib/queries';
-import { useSession } from '@/lib/session';
 
 /**
  * A member at a glance: how they are and why, and rows that open the details (calls,
@@ -32,7 +33,6 @@ export default function MemberOverview() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useT();
   const { relativeDay } = useFormat();
-  const { user } = useSession();
   const member = useMember(id);
   const latest = useMemberCalls(id, { size: 1 }).data;
   const callCount = latest?.total;
@@ -41,6 +41,9 @@ export default function MemberOverview() {
   const crumbs = useMemberCrumbs();
   const { call } = useTalk();
   const contacts = useContacts().data;
+  // A member without the app: show their number to dial (a tel: link alone does nothing
+  // on a computer).
+  const [dial, setDial] = useState<{ name: string; phone: string } | null>(null);
   const open = (section: string) => router.push(`/member/${id}/${section}` as never);
 
   return (
@@ -62,14 +65,6 @@ export default function MemberOverview() {
                     onPress={() => open('summary')}
                   />
                 ) : null}
-                {user?.role === 'care_lead' ? (
-                  <Button
-                    label={t.member.tryCall}
-                    variant="secondary"
-                    accessibilityHint={t.member.tryCallHint}
-                    onPress={() => router.push({ pathname: '/call', params: { id: m.id } })}
-                  />
-                ) : null}
                 {(() => {
                   // Ring the member themselves: in the app if they have it, else their phone.
                   const them = m.user_id ? contacts?.find((c) => c.user_id === m.user_id) : null;
@@ -77,14 +72,12 @@ export default function MemberOverview() {
                   if (!them && !tel) return null;
                   return (
                     <Button
-                      label={t.member.callThem(m.preferred_name)}
+                      label={t.member.call}
                       icon="call-outline"
                       variant="primary"
-                      accessibilityHint={t.member.callThemHint}
+                      accessibilityHint={t.member.callHint(m.preferred_name)}
                       onPress={() =>
-                        them
-                          ? call(them)
-                          : void Linking.openURL(`tel:${tel}`).catch(() => {})
+                        them ? call(them) : setDial({ name: m.preferred_name, phone: m.phone! })
                       }
                     />
                   );
@@ -178,7 +171,11 @@ export default function MemberOverview() {
                       <LinkRow
                         icon="people-outline"
                         title={t.member.careCircle}
-                        hint={m.circle.length ? t.member.circleHint(m.circle.length) : t.circleManage.nobody}
+                        hint={
+                          m.circle.length
+                            ? t.member.circleHint(m.circle.length)
+                            : t.circleManage.nobody
+                        }
                         onPress={() => open('circle')}
                       />
                     ) : null}
@@ -186,6 +183,38 @@ export default function MemberOverview() {
                 </Section>
               }
             />
+            <Dialog
+              visible={!!dial}
+              title={dial ? t.member.phoneTitle(dial.name) : ''}
+              onClose={() => setDial(null)}
+              actions={
+                <>
+                  <Button
+                    label={t.member.close}
+                    variant="secondary"
+                    onPress={() => setDial(null)}
+                  />
+                  <Button
+                    label={t.member.dialNow}
+                    icon="call-outline"
+                    onPress={() => {
+                      if (dial)
+                        void Linking.openURL(`tel:${dial.phone.replace(/\s/g, '')}`).catch(
+                          () => {},
+                        );
+                    }}
+                  />
+                </>
+              }>
+              {dial ? (
+                <View style={{ gap: space.sm }}>
+                  <Text selectable style={styles.number}>
+                    {dial.phone}
+                  </Text>
+                  <Small>{t.member.phoneHint(dial.name)}</Small>
+                </View>
+              ) : null}
+            </Dialog>
           </Page>
         );
       }}
@@ -194,6 +223,7 @@ export default function MemberOverview() {
 }
 
 const styles = StyleSheet.create({
+  number: { fontSize: font.hero, fontWeight: '700', color: color.text, letterSpacing: 0.5 },
   status: { gap: space.md },
   reason: { fontSize: font.body, color: color.text, lineHeight: 26 },
   lastWhen: { fontSize: font.body, fontWeight: '600', color: color.text },

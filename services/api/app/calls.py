@@ -138,8 +138,10 @@ def _say(s: CallSession, line: Line) -> LineOut:
 def start_call(body: StartIn, user: User = Depends(current_user),
                db: Session = Depends(get_db)):
     member, level, _ = member_access(db, user, body.member_id)
-    if level not in (Level.SELF, Level.FULL):
-        raise HTTPException(403, "Only the member, or their Care Lead for a demo, can start a call")
+    # Only the member calls Sannidhi from the app. Nobody answers in their place: every
+    # saved call feeds their record, numbers and alerts.
+    if level != Level.SELF:
+        raise HTTPException(403, "Only the member can call Sannidhi")
     _gc()
     lead = db.get(User, member.care_lead_id)
     # The call speaks Hindi, so names go into it in Devanagari.

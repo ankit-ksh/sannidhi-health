@@ -57,21 +57,11 @@ export default function CallScreen() {
   }, [saved]);
   const [width, setWidth] = useState(0);
 
-  const crumbs =
-    user?.role === 'care_lead'
-      ? [
-          { label: t.nav.members, onPress: () => router.navigate('/members') },
-          ...(member.data
-            ? [
-                {
-                  label: member.data.name,
-                  onPress: () => router.navigate({ pathname: '/member/[id]', params: { id } }),
-                },
-              ]
-            : []),
-          { label: t.call.title },
-        ]
-      : [{ label: t.nav.home, onPress: () => router.navigate(home) }, { label: t.call.title }];
+  // Only members call Sannidhi themselves.
+  const crumbs = [
+    { label: t.nav.home, onPress: () => router.navigate(home) },
+    { label: t.call.title },
+  ];
 
   const head = (
     <View style={styles.head}>
@@ -107,7 +97,7 @@ export default function CallScreen() {
           <StatusBadge value={call.result.status} size="lg" />
           <Body>{call.result.summary}</Body>
           {/* The member talks to Sannidhi; who else sees the call is not said here. */}
-          <Small>{user?.role === 'member' ? t.call.thanksMember : t.call.thanks}</Small>
+          <Small>{t.call.thanks}</Small>
         </Card>
       ) : null}
 
@@ -132,7 +122,7 @@ export default function CallScreen() {
           lines={call.lines}
           interim={call.interim}
           hearing={call.hearing && !muted}
-          you={user?.role === 'member' || !member.data ? t.call.you : member.data.name}
+          you={t.call.you}
         />
       ) : null}
       {live && !call.voice && call.phase === 'listening' ? (

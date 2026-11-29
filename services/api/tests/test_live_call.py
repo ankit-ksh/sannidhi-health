@@ -81,14 +81,14 @@ def test_live_call_speaks_claudes_lines_and_saves_its_notes(client, claude):
 
 def test_script_takes_over_when_claude_fails(client, claude):
     claude.lines = []  # every call to Claude "fails"
-    start = _start(client, "kamla", "dr-meera")  # a scheduled check-in, started by the lead
+    start = _start(client, "kamla", "kamla")
     # Sannidhi calls as herself, never on someone's behalf.
     assert "मैं सन्निधि" in start["reply"]["text"]
     assert "की तरफ़ से" not in start["reply"]["text"]
-    turn = _say(client, start["call_id"], "dr-meera", "haan")
+    turn = _say(client, start["call_id"], "kamla", "haan")
     assert turn["reply"]["text"].endswith("कितने घंटे सोए?")  # the script's next question
     asked = len(claude.asked)
-    _say(client, start["call_id"], "dr-meera", "saat ghante")
+    _say(client, start["call_id"], "kamla", "saat ghante")
     assert len(claude.asked) == asked  # once it fails, the call stays on the script
 
 

@@ -13,8 +13,10 @@ def _say(client, call_id, user, text):
     return res.json()
 
 
-def test_care_circle_cannot_start_a_call(client):
+def test_only_the_member_can_start_a_call(client):
     res = client.post("/api/calls/start", headers=as_user("sunita"), json={"member_id": "ravi"})
+    assert res.status_code == 403
+    res = client.post("/api/calls/start", headers=as_user("dr-meera"), json={"member_id": "ravi"})
     assert res.status_code == 403
     res = client.post("/api/calls/start", headers=as_user("ravi"), json={"member_id": "kamla"})
     assert res.status_code == 404
@@ -60,11 +62,11 @@ def test_call_with_no_answers_is_not_saved(client):
 
 
 def test_risk_call_turns_member_red_and_alerts_family_without_quoting(client):
-    cid = _start(client, "ravi", "dr-meera")["call_id"]
-    _say(client, cid, "dr-meera", "haan")
-    _say(client, cid, "dr-meera", "ab jeene ka mann nahi karta")
-    _say(client, cid, "dr-meera", "pata nahi")
-    out = client.post(f"/api/calls/{cid}/finish", headers=as_user("dr-meera"),
+    cid = _start(client, "ravi", "ravi")["call_id"]
+    _say(client, cid, "ravi", "haan")
+    _say(client, cid, "ravi", "ab jeene ka mann nahi karta")
+    _say(client, cid, "ravi", "pata nahi")
+    out = client.post(f"/api/calls/{cid}/finish", headers=as_user("ravi"),
                       data={"duration_s": "60"}).json()
     assert out["status"] == "red"
     alerts = client.get("/api/alerts", headers=as_user("sunita")).json()["items"]

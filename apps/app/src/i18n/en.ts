@@ -244,10 +244,14 @@ export const en = {
   },
 
   member: {
-    callThem: (name: string) => `Call ${name}`,
-    callThemHint: 'Calls them in the app, or on their phone if that is how they are reached',
-    tryCall: 'Try a Sannidhi call',
-    tryCallHint: 'Hear the check-in call Sannidhi makes, with you answering for them',
+    call: 'Call',
+    callHint: (name: string) =>
+      `Calls ${name} in the app, or on their phone if that is how they are reached`,
+    phoneTitle: (name: string) => `Call ${name} on their phone`,
+    phoneHint: (name: string) =>
+      `${name} does not use the app. Dial this number from your phone.`,
+    dialNow: 'Call from this device',
+    close: 'Close',
     nextCall: (when: string) => `Next call: ${when}`,
     lastCall: (when: string) => `Last call: ${when}`,
     openAlerts: (n: number) => (n === 1 ? '1 new alert' : `${n} new alerts`),
@@ -548,8 +552,7 @@ export const en = {
     end: 'End call',
     back: 'Go back',
     transcript: 'Live transcript',
-    thanks: 'Thank you. Your Care Lead has this update.',
-    thanksMember: 'Thank you for talking with me. Take care.',
+    thanks: 'Thank you for talking with me. Take care.',
     answerPlaceholder: 'Type your answer',
     answerA11y: 'Your answer',
     send: 'Send',
