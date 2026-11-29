@@ -21,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import alerts as alert_rules
-from app import llm, tts
+from app import llm, stt, tts
 from app.access import Level
 from app.auth import current_user, member_access
 from app.db import get_db
@@ -40,6 +40,8 @@ MAX_SEGMENT_BYTES = 5 * 1024 * 1024
 # A live call wraps up after this many answers, however the conversation is going.
 MAX_LIVE_TURNS = 16
 GOODBYE = Line("आपसे बात करके बहुत अच्छा लगा। अपना ख्याल रखिए। नमस्ते।")
+# The member spoke but the words could not be made out (noise, a failed transcription).
+UNCLEAR = Line("माफ़ कीजिए, ठीक से सुनाई नहीं दिया। एक बार फिर बताइए?")
 
 
 @dataclass
@@ -80,6 +82,13 @@ class StartOut(TurnOut):
     call_id: str
     member_name: str
     slow_voice: bool
+    # The server can turn recorded answers into text (POST /{call_id}/hear); otherwise the
+    # app uses the device's own recogniser.
+    hears: bool = False
+
+
+class HeardOut(BaseModel):
+    text: str  # "" when nothing was said
 
 
 class StartIn(BaseModel):
@@ -88,7 +97,7 @@ class StartIn(BaseModel):
 
 class TurnIn(BaseModel):
     text: str | None = None
-    event: str | None = None  # "silence"
+    event: str | None = None  # "silence" | "unclear"
 
 
 class FinishOut(BaseModel):
@@ -156,6 +165,7 @@ def start_call(body: StartIn, user: User = Depends(current_user),
                     "बताइए, कैसे हैं?") if member_called else engine.opening())
     return StartOut(call_id=s.id, member_name=localize(member.preferred_name),
                     slow_voice="hard_of_hearing" in member.needs,
+                    hears=stt.active() is not None,
                     reply=_say(s, opening), done=False, step=engine.step)
 
 
@@ -168,12 +178,29 @@ def take_turn(call_id: str, body: TurnIn, user: User = Depends(current_user)):
     if body.event == "silence":
         line = s.engine.silence()
         s.done = s.engine.done
+    elif body.event == "unclear":
+        line = UNCLEAR  # asks again; does not count as silence
     elif text:
         s.turns.append({"who": "member", "text": text})
         line, s.done = _next(s, text)
     else:
-        raise HTTPException(422, "Send what the member said, or event=silence")
+        raise HTTPException(422, "Send what the member said, or event=silence|unclear")
     return TurnOut(reply=_say(s, line), done=s.done, step=s.engine.step)
+
+
+@router.post("/{call_id}/hear", response_model=HeardOut)
+async def hear(call_id: str, audio: UploadFile = File(...),
+               user: User = Depends(current_user)) -> HeardOut:
+    """One recorded answer (WAV) as text. 502 when the provider failed: the app says it
+    could not hear and listens again."""
+    _session(call_id, user)
+    wav = await audio.read(stt.MAX_BYTES + 1)
+    if len(wav) > stt.MAX_BYTES:
+        raise HTTPException(413, "The answer is too long")
+    text = stt.transcribe(wav)
+    if text is None:
+        raise HTTPException(502, "Could not turn the answer into text")
+    return HeardOut(text=text)
 
 
 @router.get("/{call_id}/voice/{n}")
