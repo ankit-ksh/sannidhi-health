@@ -423,6 +423,11 @@ export const hi: Dict = {
     badTime: 'समय 20:00 जैसा होना चाहिए।',
     needTopic: 'पूछने के लिए कम से कम एक बात चुनें।',
     listJoin: ', ',
+    callsTitle: 'आपको कौन कॉल कर सकता है',
+    callsHint:
+      'चुने गए लोग ऐप में आपको कॉल कर सकते हैं। सदस्य और उनका परिवार आपस में हमेशा कॉल कर सकते हैं, और आप किसी को भी।',
+    caller: (name, relation) => `${name} (${relation})`,
+    theMember: 'सदस्य',
     own: 'आपके अपने सवाल',
     ownHint: 'सन्निधि ये सवाल ऊपर की बातों के बाद पूछेगी। जैसे आप बोलते, वैसे लिखें।',
     ownA11y: 'नया सवाल',
@@ -472,6 +477,8 @@ export const hi: Dict = {
   talk: {
     title: 'कॉल',
     subtitle: 'आपकी कॉल: सन्निधि से और आपके अपनों से।',
+    callAgain: 'फिर से कॉल करें',
+    incomingTab: (name) => `📞 ${name} कॉल कर रहे हैं`,
     newCall: 'नई कॉल',
     noCalls: 'अभी कोई कॉल नहीं।',
     searchLog: 'नाम से खोजें',

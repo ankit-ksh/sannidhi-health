@@ -24,11 +24,18 @@ interface Talk {
   session: TalkSession | null;
   /** Call someone: in the app, or on their phone if that is how they are reached. */
   call: (to: Pick<Contact, 'user_id' | 'name' | 'reach_by'>) => void;
+  /** Ring the same person again after they did not answer, staying on the call screen. */
+  callAgain: () => void;
   /** Whether this device can make in-app calls (web browsers can; Expo Go cannot). */
   inApp: boolean;
 }
 
-const TalkContext = createContext<Talk>({ session: null, call: () => {}, inApp: false });
+const TalkContext = createContext<Talk>({
+  session: null,
+  call: () => {},
+  callAgain: () => {},
+  inApp: false,
+});
 
 export function useTalk() {
   return useContext(TalkContext);
@@ -96,6 +103,12 @@ export function TalkProvider({ children }: { children: ReactNode }) {
     router.push('/talk');
   };
 
+  const callAgain = () => {
+    const other = session?.getState().other;
+    if (!other || busy) return;
+    setSession(TalkSession.place(other, refresh));
+  };
+
   const pickUp = (c: TalkCall) => {
     forget(c.id);
     setSession(TalkSession.pickUp(c, refresh));
@@ -103,7 +116,7 @@ export function TalkProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <TalkContext.Provider value={{ session, call, inApp }}>
+    <TalkContext.Provider value={{ session, call, callAgain, inApp }}>
       {children}
       {incoming && !busy ? (
         <IncomingCall
@@ -133,6 +146,21 @@ function IncomingCall({
     declineCall.mutate(call.id);
   };
   useEffect(() => ring(), [call.id]);
+  // In a background tab, the tab title flashes so the call is noticed.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const title = document.title;
+    const flash = t.talk.incomingTab(call.caller_name);
+    let on = false;
+    const timer = setInterval(() => {
+      on = !on;
+      document.title = on ? flash : title;
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+      document.title = title;
+    };
+  }, [call.id, call.caller_name, t]);
   return (
     <Dialog
       visible

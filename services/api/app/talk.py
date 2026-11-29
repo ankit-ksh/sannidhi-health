@@ -50,10 +50,13 @@ def _my_members(db: Session, user: User) -> list[Member]:
 
 def _contacts(db: Session, user: User) -> dict[str, Contact]:
     """Everyone who looks after the same people as you (or after you): the member, their
-    Care Lead and their circle. The same people you can message."""
+    Care Lead and their circle. The member and their circle can always call each other and
+    the Care Lead can call anyone; who may call the Care Lead is set in the care plan."""
     out: dict[str, Contact] = {}
     for m in _my_members(db, user):
-        people: list[tuple[str, str]] = [(m.care_lead_id, "Care Lead")]
+        blocked = m.plan.no_calls_to_lead if m.plan else []
+        people: list[tuple[str, str]] = (
+            [] if user.id in blocked else [(m.care_lead_id, "Care Lead")])
         people += [(c.user_id, c.relation) for c in m.circle]
         if m.user_id:
             people.append((m.user_id, "Member"))

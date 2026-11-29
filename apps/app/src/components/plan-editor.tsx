@@ -49,14 +49,23 @@ const EMPTY: Plan = {
   language: 'hi-IN',
   topics: [],
   alert_rule: '',
+  no_calls_to_lead: [],
 };
+
+/** Someone who looks after the member (or the member), for "who may call you". */
+export interface PlanPerson {
+  user_id: string;
+  name: string;
+  relation: string;
+}
 
 const same = (a: Plan, b: Plan) =>
   a.time === b.time &&
   a.language === b.language &&
   a.alert_rule === b.alert_rule &&
   [...a.days].sort().join() === [...b.days].sort().join() &&
-  a.topics.join('|') === b.topics.join('|');
+  a.topics.join('|') === b.topics.join('|') &&
+  [...(a.no_calls_to_lead ?? [])].sort().join() === [...(b.no_calls_to_lead ?? [])].sort().join();
 
 const isKnown = (k: string) => (TOPIC_KEYS as readonly string[]).includes(k);
 
@@ -69,10 +78,13 @@ export function PlanEditor({
   memberId,
   plan,
   canEdit,
+  callers,
 }: {
   memberId: string;
   plan: Plan | null;
   canEdit: boolean;
+  /** Given only to the Care Lead: the people who may be allowed to call them. */
+  callers?: PlanPerson[];
 }) {
   const t = useT();
   const f = useFormat();
@@ -195,6 +207,31 @@ export function PlanEditor({
           onPress={addQuestion}
         />
       </View>
+
+      {callers?.length ? (
+        <>
+          <FieldLabel>{t.plan.callsTitle}</FieldLabel>
+          <Small>{t.plan.callsHint}</Small>
+          <Row>
+            {callers.map((p) => {
+              const off = (draft.no_calls_to_lead ?? []).includes(p.user_id);
+              return (
+                <Chip
+                  key={p.user_id}
+                  label={t.plan.caller(p.name, p.relation)}
+                  selected={!off}
+                  onPress={() =>
+                    change({
+                      ...draft,
+                      no_calls_to_lead: toggle(draft.no_calls_to_lead ?? [], p.user_id),
+                    })
+                  }
+                />
+              );
+            })}
+          </Row>
+        </>
+      ) : null}
 
       <FieldLabel>{t.plan.alertRule}</FieldLabel>
       <TextField

@@ -77,6 +77,9 @@ class CarePlan(Base):
     language: Mapped[str] = mapped_column(String(10), default="hi-IN")
     topics: Mapped[list[str]] = mapped_column(JSON, default=list)  # sleep, medicines, mood...
     alert_rule: Mapped[str] = mapped_column(Text, default="")
+    # People (the member, someone in their circle) the Care Lead chose not to take calls
+    # from. Everyone else who looks after the member may call the Care Lead.
+    no_calls_to_lead: Mapped[list[str]] = mapped_column(JSON, default=list)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     member: Mapped[Member] = relationship(back_populates="plan")

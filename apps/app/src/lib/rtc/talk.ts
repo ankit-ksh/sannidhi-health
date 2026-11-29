@@ -9,6 +9,8 @@ export interface TalkState {
   phase: TalkPhase;
   ended: TalkEnd | null;
   other: { id: string; name: string };
+  /** This side placed the call (so it can call again if nobody answers). */
+  outgoing: boolean;
   muted: boolean;
   speaker: boolean;
   /** When both sides were connected (ms), for the call timer. */
@@ -37,6 +39,7 @@ export class TalkSession {
       phase,
       ended: null,
       other,
+      outgoing: phase === 'dialing',
       muted: false,
       speaker: true,
       connectedAt: null,

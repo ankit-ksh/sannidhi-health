@@ -107,6 +107,8 @@ export interface Plan {
   language: string;
   topics: string[];
   alert_rule: string;
+  /** People the Care Lead does not take calls from (user ids). */
+  no_calls_to_lead?: string[];
   updated_at?: string;
 }
 

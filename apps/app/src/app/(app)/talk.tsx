@@ -12,7 +12,7 @@ import { useT } from '@/i18n';
  */
 export default function TalkScreen() {
   const t = useT();
-  const { session } = useTalk();
+  const { session, callAgain } = useTalk();
   const state = useTalkState(session);
   const clock = useClock(state?.phase === 'live' ? state.connectedAt : null);
   const back = () => (router.canGoBack() ? router.back() : router.navigate('/calls'));
@@ -22,7 +22,11 @@ export default function TalkScreen() {
       <Page title={t.talk.title}>
         <Card style={styles.card}>
           <Body>{t.talk.noCall}</Body>
-          <Button label={t.calls.title} variant="secondary" onPress={() => router.navigate('/calls')} />
+          <Button
+            label={t.calls.title}
+            variant="secondary"
+            onPress={() => router.navigate('/calls')}
+          />
         </Card>
       </Page>
     );
@@ -33,7 +37,9 @@ export default function TalkScreen() {
     state.phase === 'ended' && state.ended ? t.talk.ended[state.ended] : t.talk.phase[state.phase];
 
   return (
-    <Page crumbs={[{ label: t.calls.title, onPress: back }, { label: state.other.name }]} scroll={false}>
+    <Page
+      crumbs={[{ label: t.calls.title, onPress: back }, { label: state.other.name }]}
+      scroll={false}>
       <View style={styles.screen}>
         <View style={styles.head}>
           <View style={[styles.avatar, state.phase === 'live' && styles.avatarLive]}>
@@ -66,6 +72,12 @@ export default function TalkScreen() {
               />
               <CallControl icon="call" label={t.call.end} tone="end" onPress={session.hangUp} />
             </>
+          ) : state.outgoing && state.ended !== 'ended' ? (
+            // Nobody picked up (or it failed): go back, or ring them again.
+            <View style={styles.after}>
+              <Button label={t.call.back} variant="secondary" onPress={back} />
+              <Button label={t.talk.callAgain} icon="call" onPress={callAgain} />
+            </View>
           ) : (
             <Button label={t.call.back} variant="secondary" onPress={back} />
           )}
@@ -79,6 +91,7 @@ const AVATAR = 132;
 
 const styles = StyleSheet.create({
   card: { gap: space.md, alignItems: 'flex-start' },
+  after: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.md },
   screen: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'space-between' },
   head: { alignItems: 'center', gap: space.xs, paddingTop: space.xl },
   avatar: {

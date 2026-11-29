@@ -41,6 +41,7 @@ class PlanOut(BaseModel):
     language: str
     topics: list[str]
     alert_rule: LocalText
+    no_calls_to_lead: list[str] = []
     updated_at: UtcDateTime
 
 
@@ -52,6 +53,9 @@ class PlanIn(BaseModel):
     # Known topics ("sleep", "mood", ...) and the Care Lead's own questions, as written.
     topics: list[str]
     alert_rule: str = ""
+    # Who may not call the Care Lead (user ids). Only the Care Lead can change it; left
+    # out (None), it stays as it was.
+    no_calls_to_lead: list[str] | None = None
 
     @field_validator("topics")
     @classmethod

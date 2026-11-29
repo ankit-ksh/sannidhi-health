@@ -427,6 +427,11 @@ export const en = {
     badTime: 'Time must look like 20:00.',
     needTopic: 'Pick at least one thing to ask about.',
     listJoin: ', ',
+    callsTitle: 'Who can call you',
+    callsHint:
+      'Chosen people can call you in the app. The member and their family can always call each other, and you can call anyone.',
+    caller: (name: string, relation: string) => `${name} (${relation})`,
+    theMember: 'Member',
     own: 'Your own questions',
     ownHint: 'Sannidhi asks these after the topics above. Write them the way you would say them.',
     ownA11y: 'New question',
@@ -476,6 +481,8 @@ export const en = {
   talk: {
     title: 'Call',
     subtitle: 'Your calls: with Sannidhi and with the people around you.',
+    callAgain: 'Call again',
+    incomingTab: (name: string) => `📞 ${name} is calling`,
     newCall: 'New call',
     noCalls: 'No calls yet.',
     searchLog: 'Search by name',

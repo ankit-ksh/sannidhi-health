@@ -413,6 +413,9 @@ def save_plan(member_id: str, body: PlanIn, user: User = Depends(current_user),
     plan = member.plan or CarePlan(member_id=member.id)
     plan.dictation, plan.days, plan.time = body.dictation, body.days, body.time
     plan.language, plan.topics, plan.alert_rule = body.language, body.topics, body.alert_rule
+    if body.no_calls_to_lead is not None and user.id == member.care_lead_id:
+        people = {c.user_id for c in member.circle} | ({member.user_id} - {None})
+        plan.no_calls_to_lead = [u for u in dict.fromkeys(body.no_calls_to_lead) if u in people]
     plan.updated_at = datetime.now(UTC)
     db.add(plan)
     db.commit()

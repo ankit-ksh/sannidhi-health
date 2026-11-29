@@ -145,13 +145,17 @@ export function useContacts() {
   });
 }
 
-/** Anyone ringing you right now. Checked every few seconds while `on`. */
+/**
+ * Anyone ringing you right now. Checked every few seconds while `on`, also while the app
+ * is in a background tab: a call must reach you wherever you are in the browser.
+ */
 export function useIncomingCalls(on: boolean) {
   return useQuery({
     queryKey: ['incoming-calls'],
     queryFn: () => api<TalkCall[]>('/api/talk/incoming'),
     enabled: useSignedIn() && on,
-    refetchInterval: 3000,
+    refetchInterval: 2500,
+    refetchIntervalInBackground: true,
   });
 }
 

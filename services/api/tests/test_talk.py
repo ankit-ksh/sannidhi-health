@@ -107,3 +107,24 @@ def test_log_search_and_filters(client):
     assert all(i["outcome"] in ("missed", "declined") for i in missed)
     assert all(i["outcome"] == "answered" for i in log(result="answered")["items"])
     assert log(q="nobody-by-this-name")["total"] == 0
+
+
+def test_care_lead_chooses_who_may_call_them(client):
+    lead = as_user("dr-meera")
+    plan = client.get("/api/members/ravi", headers=lead).json()["plan"]
+    body = {k: plan[k] for k in ("days", "time", "language", "topics", "alert_rule")}
+    res = client.put("/api/members/ravi/plan", headers=lead,
+                     json={**body, "no_calls_to_lead": ["ravi", "sunita", "stranger"]})
+    assert res.json()["no_calls_to_lead"] == ["ravi", "sunita"]  # only people around Ravi
+
+    ravi = {c["user_id"] for c in client.get("/api/talk/contacts", headers=as_user("ravi")).json()}
+    assert ravi == {"sunita", "arjun"}  # family still reach each other
+    assert _call(client, "ravi", "dr-meera").status_code == 404
+    assert _call(client, "sunita", "dr-meera").status_code == 404
+    assert _call(client, "arjun", "dr-meera").status_code == 201  # not switched off
+    assert _call(client, "dr-meera", "ravi").status_code == 201  # the lead calls anyone
+
+    # Saving the plan without the field keeps the choice.
+    client.put("/api/members/ravi/plan", headers=lead, json=body)
+    again = client.get("/api/members/ravi", headers=lead).json()["plan"]
+    assert again["no_calls_to_lead"] == ["ravi", "sunita"]
