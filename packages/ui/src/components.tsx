@@ -1,6 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   Easing,
   Platform,
@@ -19,6 +18,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from './icon';
+import { Dots } from './loader';
 import { useUiText } from './text';
 import { color, font, layout, radius, space, status, touch, type Status } from './tokens';
 
@@ -343,7 +343,7 @@ export function Button({
         style,
       ]}>
       {loading ? (
-        <ActivityIndicator color={variant === 'primary' ? color.primaryText : color.primary} />
+        <Dots size="sm" tint={variant === 'primary' ? color.primaryText : color.primary} />
       ) : (
         <Text
           style={[
@@ -466,7 +466,7 @@ export function Loading({ label, delayMs = 250 }: { label?: string; delayMs?: nu
   if (!visible) return <View style={styles.center} />;
   return (
     <View style={styles.center} accessibilityLiveRegion="polite">
-      <ActivityIndicator size="large" color={color.primary} />
+      <Dots size="lg" />
       <Body muted>{label ?? text.loading}</Body>
     </View>
   );

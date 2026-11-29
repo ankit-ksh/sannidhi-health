@@ -8,7 +8,6 @@ import {
 } from '@tanstack/react-table';
 import { useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
@@ -17,6 +16,7 @@ import {
 } from 'react-native';
 
 import { Icon } from './icon';
+import { Dots } from './loader';
 import { useUiText } from './text';
 import { color, font, radius, space, touch } from './tokens';
 
@@ -140,7 +140,7 @@ export function Pager({
   return (
     <View style={styles.pager}>
       <Text style={styles.pagerText}>{text.range(from, to, total)}</Text>
-      {busy ? <ActivityIndicator size="small" color={color.primary} /> : null}
+      {busy ? <Dots size="sm" /> : null}
       <View style={{ flexDirection: 'row', gap: space.xs }}>
         <PageButton
           icon="chevron-back"
@@ -357,7 +357,7 @@ export function DataTable<T>({
       {!rows.length ? (
         <View style={styles.empty}>
           {busy ? (
-            <ActivityIndicator color={color.primary} />
+            <Dots />
           ) : (
             <Text style={styles.emptyText}>{emptyText ?? text.noResults}</Text>
           )}
