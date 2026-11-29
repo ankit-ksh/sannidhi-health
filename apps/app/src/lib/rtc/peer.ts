@@ -78,7 +78,8 @@ export class Peer {
     } catch {
       this.micBlocked = true;
       // Still take part: receive the other person's voice.
-      if (!this.pc.getTransceivers().length) this.pc.addTransceiver('audio', { direction: 'recvonly' });
+      if (!this.pc.getTransceivers().length)
+        this.pc.addTransceiver('audio', { direction: 'recvonly' });
     }
   }
 
@@ -101,7 +102,9 @@ export class Peer {
 
 /** A soft two-tone ring, repeated, until stopped. */
 export function ring(): () => void {
-  const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  const Ctx =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctx) return () => {};
   const ctx = new Ctx();
   const beep = (at: number, freq: number) => {
@@ -125,5 +128,92 @@ export function ring(): () => void {
   return () => {
     clearInterval(timer);
     void ctx.close();
+  };
+}
+
+/**
+ * Soft music for the caller while the other phone rings, like an Indian caller tune: a
+ * slow Bhupali-style phrase (Sa Re Ga Pa Dha) over a quiet Sa-Pa drone, looped until
+ * stopped. Generated here, so there is no audio file to ship.
+ */
+export function callerTune(): () => void {
+  const Ctx =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return () => {};
+  const ctx = new Ctx();
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0, ctx.currentTime);
+  out.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 1.2); // fade in
+  out.connect(ctx.destination);
+
+  const SA = 261.63; // C4
+  const note = (semitones: number) => SA * 2 ** (semitones / 12);
+  // Sa Re Ga Pa Dha Sa' with gentle steps back; [semitones above Sa, beats].
+  const PHRASE: [number, number][] = [
+    [0, 1],
+    [2, 1],
+    [4, 2],
+    [7, 1],
+    [9, 1],
+    [7, 2],
+    [4, 1],
+    [7, 1],
+    [9, 1],
+    [12, 3],
+    [9, 1],
+    [7, 1],
+    [4, 2],
+    [2, 1],
+    [4, 1],
+    [0, 4],
+  ];
+  const BEAT = 0.42;
+  const LOOP = PHRASE.reduce((n, [, beats]) => n + beats, 0) * BEAT;
+
+  const tone = (freq: number, at: number, length: number, level: number, type: OscillatorType) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(level, at + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    osc.connect(gain).connect(out);
+    osc.start(at);
+    osc.stop(at + length + 0.05);
+  };
+
+  const play = (from: number) => {
+    // The drone: Sa and Pa an octave down, breathing slowly under the melody.
+    tone(SA / 2, from, LOOP, 0.05, 'sine');
+    tone(note(7) / 2, from + LOOP / 2, LOOP / 2, 0.035, 'sine');
+    let at = from;
+    for (const [step, beats] of PHRASE) {
+      const length = beats * BEAT * 1.6; // let each note ring into the next
+      tone(note(step), at, length, 0.09, 'triangle');
+      tone(note(step) * 2, at, length * 0.6, 0.015, 'sine'); // a little shimmer
+      at += beats * BEAT;
+    }
+  };
+
+  let next = ctx.currentTime + 0.1;
+  play(next);
+  next += LOOP;
+  // Schedule each loop a little before the last one ends, so there is no gap.
+  const timer = setInterval(() => {
+    if (ctx.currentTime > next - 1.5) {
+      play(next);
+      next += LOOP;
+    }
+  }, 500);
+
+  return () => {
+    clearInterval(timer);
+    const now = ctx.currentTime;
+    out.gain.cancelScheduledValues(now);
+    out.gain.setValueAtTime(out.gain.value, now);
+    out.gain.linearRampToValueAtTime(0, now + 0.3); // fade out, no click
+    setTimeout(() => void ctx.close(), 400);
   };
 }

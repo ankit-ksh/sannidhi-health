@@ -32,3 +32,7 @@ export class Peer {
 export function ring(): () => void {
   return () => {};
 }
+
+export function callerTune(): () => void {
+  return () => {};
+}

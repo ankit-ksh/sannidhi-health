@@ -14,7 +14,7 @@ import { Button, color, Dialog, font, space } from '@sannidhi/ui';
 import { useT } from '@/i18n';
 import type { Contact, TalkCall } from '@/lib/api';
 import { useDeclineCall, useIncomingCalls, usePhoneCall } from '@/lib/queries';
-import { canTalkInApp, ring } from '@/lib/rtc/peer';
+import { callerTune, canTalkInApp, ring } from '@/lib/rtc/peer';
 import { TalkSession, type TalkState } from '@/lib/rtc/talk';
 
 interface Talk {
@@ -63,6 +63,9 @@ export function TalkProvider({ children }: { children: ReactNode }) {
     qc.setQueryData<TalkCall[]>(['incoming-calls'], (list) => list?.filter((c) => c.id !== id));
   };
   const phone = usePhoneCall();
+  // While your call rings on their side, you hear a soft caller tune instead of silence.
+  const waiting = state?.phase === 'dialing' || state?.phase === 'ringing';
+  useEffect(() => (waiting ? callerTune() : undefined), [waiting]);
 
   const refresh = () => void qc.invalidateQueries({ queryKey: ['call-log'] });
 
