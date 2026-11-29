@@ -28,17 +28,26 @@ from app.models import (
 IST = ZoneInfo("Asia/Kolkata")
 WEEKDAY = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}
 
+def _phone(n: int) -> str:
+    """A demo number that cannot reach a real person."""
+    return f"+91 00000 {n:05d}"
+
+
 USERS = [
     User(id="dr-meera", name="Dr. Meera Kulkarni", role="care_lead",
-         title="Psychiatrist, Pune", org_id="org-dr-meera", verified=True),
+         title="Psychiatrist, Pune", org_id="org-dr-meera", verified=True,
+         phone=_phone(1)),
     User(id="sunita", name="Sunita Sharma", role="care_circle", title="Ravi's mother",
-         org_id="org-dr-meera"),
+         org_id="org-dr-meera", phone=_phone(2)),
     User(id="arjun", name="Arjun Mehta", role="care_circle", title="Ravi's friend",
-         org_id="org-dr-meera"),
+         org_id="org-dr-meera", phone=_phone(3)),
     User(id="priya", name="Priya Iyer", role="care_circle", title="Kamla ji's daughter",
-         org_id="org-dr-meera"),
-    User(id="ravi", name="Ravi Sharma", role="member", title="Member", org_id="org-dr-meera"),
-    User(id="kamla", name="Kamla Iyer", role="member", title="Member", org_id="org-dr-meera"),
+         org_id="org-dr-meera", phone=_phone(4)),
+    User(id="ravi", name="Ravi Sharma", role="member", title="Member", org_id="org-dr-meera",
+         phone=_phone(5)),
+    # Kamla ji keeps a basic phone: people ring her on it rather than in the app.
+    User(id="kamla", name="Kamla Iyer", role="member", title="Member", org_id="org-dr-meera",
+         phone=_phone(6), reach_by="phone"),
 ]
 
 MEMBERS = [

@@ -23,6 +23,8 @@ class User(Base):
     title: Mapped[str] = mapped_column(String(120), default="")  # e.g. "Psychiatrist, Pune"
     email: Mapped[str] = mapped_column(String(200), default="")
     phone: Mapped[str] = mapped_column(String(20), default="")
+    # How people reach them: "app" (in-app calls) or "phone" (no internet, a basic phone).
+    reach_by: Mapped[str] = mapped_column(String(10), default="app", server_default="app")
     org_id: Mapped[str] = mapped_column(String(64))  # one-person org per Care Lead for now
     verified: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -173,3 +175,26 @@ class ChatRead(Base):
                                                  primary_key=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
     last_read_id: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class PersonCall(Base):
+    """A call between two people. In the app it is WebRTC, signalled through these rows
+    (one offer, one answer); on the phone it is a dial-out we can only log as tried."""
+
+    __tablename__ = "person_calls"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    caller_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    callee_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    channel: Mapped[str] = mapped_column(String(10))  # app | phone
+    # ringing → accepted → ended, or declined / missed / cancelled; phone calls: dialed
+    status: Mapped[str] = mapped_column(String(12))
+    offer: Mapped[str] = mapped_column(Text, default="")  # WebRTC session descriptions
+    answer: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow,
+                                                 index=True)
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    caller: Mapped[User] = relationship(foreign_keys=[caller_id])
+    callee: Mapped[User] = relationship(foreign_keys=[callee_id])
