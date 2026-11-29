@@ -289,6 +289,8 @@ def _summary(f, lang: Lang) -> str:
     if f.unclear:
         extras.append(t["unclear"].format(v=", ".join(TOPIC_TEXT[lang].get(x, x)
                                                        for x in f.unclear)))
+    # The plan's own questions, with the member's answer in their words.
+    extras += [f"{q} “{a}”" for q, a in f.custom.items()]
     return " ".join([text, *extras])
 
 

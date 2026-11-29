@@ -117,6 +117,10 @@ export interface MemberDetail extends MemberSummary {
   circle: CirclePerson[];
   plan: Plan | null;
   permissions: Record<string, boolean>;
+  /** Their own app account, so you can call them in the app. */
+  user_id: string | null;
+  /** Their phone (the Care Lead sees it), for members without the app. */
+  phone: string | null;
 }
 
 /** One bar of the summary charts: a day, week or month. */

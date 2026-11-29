@@ -62,3 +62,14 @@ def test_observation_requires_text(client):
     res = client.post("/api/members/ravi/observations", headers=as_user("sunita"),
                       json={"text": "  "})
     assert res.status_code == 422
+
+
+def test_plan_keeps_own_questions_tidied(client):
+    body = {"days": ["mon"], "time": "09:00", "language": "hi-IN",
+            "topics": ["sleep", "  Do you  remember things? ", "Do you remember things?", ""]}
+    res = client.put("/api/members/farida/plan", headers=as_user("dr-meera"), json=body)
+    assert res.status_code == 200
+    assert res.json()["topics"] == ["sleep", "Do you remember things?"]
+    body["topics"] = ["x" * 201]
+    assert client.put("/api/members/farida/plan", headers=as_user("dr-meera"),
+                      json=body).status_code == 422

@@ -6,7 +6,7 @@ Optional fields are left empty when the viewer may not see them.
 from datetime import UTC, datetime
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel
+from pydantic import AfterValidator, BaseModel, field_validator
 
 from app.i18n import LocalText
 
@@ -49,8 +49,23 @@ class PlanIn(BaseModel):
     days: list[str]
     time: str
     language: str
+    # Known topics ("sleep", "mood", ...) and the Care Lead's own questions, as written.
     topics: list[str]
     alert_rule: str = ""
+
+    @field_validator("topics")
+    @classmethod
+    def _clean_topics(cls, topics: list[str]) -> list[str]:
+        out: list[str] = []
+        for t in topics:
+            t = " ".join(t.split())
+            if t and t not in out:
+                out.append(t)
+        if any(len(t) > 200 for t in out):
+            raise ValueError("Keep each question under 200 characters")
+        if len(out) > 15:
+            raise ValueError("At most 15 topics and questions")
+        return out
 
 
 class ParseIn(BaseModel):
@@ -127,3 +142,5 @@ class MemberDetail(MemberSummary):
     circle: list[CircleOut] = []
     plan: PlanOut | None = None
     permissions: dict[str, bool]
+    user_id: str | None = None  # their own app account, so people can call them
+    phone: str | None = None  # shown to the Care Lead only, to ring them

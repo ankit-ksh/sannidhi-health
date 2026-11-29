@@ -179,12 +179,12 @@ def seed(db: Session) -> bool:
     db.add_all(USERS)
     db.flush()
     now = datetime.now(UTC)
-    for m in MEMBERS:
+    for i, m in enumerate(MEMBERS):
         member = Member(
             id=m["id"], user_id=m["user_id"], care_lead_id="dr-meera", name=m["name"],
             preferred_name=m["preferred_name"], age=m["age"], city=m["city"],
             condition=m["condition"], needs=m["needs"], language="hi-IN",
-            consent_at=now - timedelta(days=HISTORY_DAYS + 5),
+            phone=_phone(20 + i), consent_at=now - timedelta(days=HISTORY_DAYS + 5),
         )
         db.add(member)
         db.flush()  # the member row must exist before rows that reference it

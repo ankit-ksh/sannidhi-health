@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import {
   Button,
@@ -17,10 +17,11 @@ import {
   StatusBadge,
 } from '@sannidhi/ui';
 import { useMemberCrumbs } from '@/components/member-frame';
+import { useTalk } from '@/components/talk';
 import { QueryView } from '@/components/query-view';
 import { useT } from '@/i18n';
 import { useFormat } from '@/lib/format';
-import { useAlerts, useMember, useMemberCalls } from '@/lib/queries';
+import { useAlerts, useContacts, useMember, useMemberCalls } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 
 /**
@@ -38,6 +39,8 @@ export default function MemberOverview() {
   const last = latest?.items[0];
   const newAlerts = useAlerts({ member_id: id, state: 'new', size: 1 }).data?.total ?? 0;
   const crumbs = useMemberCrumbs();
+  const { call } = useTalk();
+  const contacts = useContacts().data;
   const open = (section: string) => router.push(`/member/${id}/${section}` as never);
 
   return (
@@ -61,12 +64,31 @@ export default function MemberOverview() {
                 ) : null}
                 {user?.role === 'care_lead' ? (
                   <Button
-                    label={t.member.startCall}
-                    variant="primary"
-                    accessibilityHint={t.member.startCallHint}
+                    label={t.member.tryCall}
+                    variant="secondary"
+                    accessibilityHint={t.member.tryCallHint}
                     onPress={() => router.push({ pathname: '/call', params: { id: m.id } })}
                   />
                 ) : null}
+                {(() => {
+                  // Ring the member themselves: in the app if they have it, else their phone.
+                  const them = m.user_id ? contacts?.find((c) => c.user_id === m.user_id) : null;
+                  const tel = m.phone?.replace(/\s/g, '');
+                  if (!them && !tel) return null;
+                  return (
+                    <Button
+                      label={t.member.callThem(m.preferred_name)}
+                      icon="call-outline"
+                      variant="primary"
+                      accessibilityHint={t.member.callThemHint}
+                      onPress={() =>
+                        them
+                          ? call(them)
+                          : void Linking.openURL(`tel:${tel}`).catch(() => {})
+                      }
+                    />
+                  );
+                })()}
               </Row>
             }>
             <Columns

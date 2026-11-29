@@ -241,6 +241,8 @@ def get_member(member_id: str, user: User = Depends(current_user),
         plan=PlanOut.model_validate(plan, from_attributes=True)
         if plan and (perms.edit_plan or level == Level.SELF) else None,
         permissions=perms.__dict__,
+        user_id=member.user_id,
+        phone=(member.phone or None) if level == Level.FULL else None,
     )
 
 

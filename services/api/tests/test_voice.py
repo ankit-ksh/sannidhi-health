@@ -87,3 +87,14 @@ def test_speech_markers_track_rate():
     slow = speech_markers([_speechlike_wav(4, 3)])
     assert fast and slow and fast.speech_rate > slow.speech_rate
     assert speech_markers([_speechlike_wav(0.4, 4)]) is None
+
+
+def test_plans_own_question_is_asked_as_written_and_kept():
+    c = ScriptedCall("Ravi", "Dr. Meera", ["sleep", "क्या आपको चीज़ें याद रहती हैं?"], [], None)
+    c.opening()
+    c.reply("हाँ")
+    assert "याद रहती" in c.reply("सात घंटे सोया").text
+    assert c.step.startswith("custom:")
+    c.reply("कभी कभी भूल जाता हूँ")
+    assert c.facts.custom == {"क्या आपको चीज़ें याद रहती हैं?": "कभी कभी भूल जाता हूँ"}
+    assert c.step == "open_space"

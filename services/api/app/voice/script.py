@@ -32,6 +32,8 @@ class Facts:
     silent_turns: int = 0
     unclear: list[str] = field(default_factory=list)
     open_share: str = ""
+    # The plan's own questions and what the member said: {question: answer}.
+    custom: dict[str, str] = field(default_factory=dict)
 
 
 TOPIC_ORDER = ["sleep", "medicines", "mood", "anxiety", "memory", "appetite", "loneliness"]
@@ -66,7 +68,12 @@ class ScriptedCall:
         self.lead = care_lead_name
         self.circle_name = circle_name
         self.needs = needs
-        self.steps = ["open"] + [t for t in TOPIC_ORDER if t in topics] + ["open_space", "close"]
+        # Anything in the plan that is not a known topic is the Care Lead's own question,
+        # asked as written, after the usual topics.
+        self.custom = [t for t in topics if t not in TOPIC_ORDER]
+        self.steps = (["open"] + [t for t in TOPIC_ORDER if t in topics]
+                      + [f"custom:{n}" for n in range(len(self.custom))]
+                      + ["open_space", "close"])
         self.i = 0
         self.tries = 0
         self.facts = Facts()
@@ -86,6 +93,8 @@ class ScriptedCall:
             return Line("और कुछ है जो आप मुझसे बाँटना चाहें? मैं सुन रही हूँ।")
         if self.step == "close":
             return self._close()
+        if self.step.startswith("custom:"):
+            return Line(self.custom[int(self.step[7:])])
         return QUESTIONS[self.step]
 
     def _advance(self, prefix: Line | None = None) -> Line:
@@ -176,6 +185,10 @@ class ScriptedCall:
         if u.cant_hear(text):
             return Line("मैं धीरे और ज़ोर से बोलती हूँ। फ़ोन की आवाज़ थोड़ी बढ़ा लीजिए। "
                         + REPHRASE.get(self.step, self._ask_current()).text)
+
+        if self.step.startswith("custom:"):
+            self.facts.custom[self._ask_current().text] = text
+            return self._advance(Line("अच्छा, बताने के लिए धन्यवाद।"))
 
         handler = getattr(self, f"_on_{self.step}", None)
         return handler(text) if handler else self._advance()

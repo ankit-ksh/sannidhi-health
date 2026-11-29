@@ -65,7 +65,11 @@ class CallNotes(BaseModel):
 
 
 def _system(ctx: CallContext) -> str:
-    topics = "\n".join(f"- {TOPIC_HINTS.get(t, t)}" for t in ctx.topics)
+    # Anything not a known topic is a question the plan added: ask it in your own words, in
+    # the call's language, keeping its meaning.
+    topics = "\n".join(f"- {TOPIC_HINTS[t]}" if t in TOPIC_HINTS
+                       else f"- this question from their plan, in your own words: {t}"
+                       for t in ctx.topics)
     needs = " ".join(NEEDS_HINTS[n] for n in ctx.needs if n in NEEDS_HINTS)
     why = (
         f"{ctx.member_name} has phoned you themselves. First listen to why they called and "
