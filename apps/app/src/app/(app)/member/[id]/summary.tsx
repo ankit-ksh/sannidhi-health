@@ -1,12 +1,13 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import {
   Card,
   color,
   Columns,
   DateField,
+  Dots,
   ErrorState,
   ErrorText,
   font,
@@ -101,7 +102,7 @@ export default function MemberSummary() {
                     min={from}
                     max={today}
                   />
-                  {summary.isFetching ? <ActivityIndicator color={color.primary} /> : null}
+                  {summary.isFetching ? <Dots size="sm" /> : null}
                 </View>
                 {DAY_RE.test(from) && DAY_RE.test(to) && from > to ? (
                   <ErrorText>{t.summary.badRange}</ErrorText>
