@@ -100,35 +100,120 @@ export class Peer {
   }
 }
 
-/** A soft two-tone ring, repeated, until stopped. */
-export function ring(): () => void {
+// ---------- call music ----------
+
+const SA = 261.63; // C4, the tonic both tunes are built on
+const note = (semitones: number) => SA * 2 ** (semitones / 12);
+
+type Voice = (freq: number, at: number, length: number, level: number) => void;
+
+/**
+ * Plays `phrase` over and over until stopped, fading in and out so it never clicks.
+ * `phrase` schedules one pass from a start time and returns how long that pass lasts.
+ */
+function loop(
+  volume: number,
+  fadeIn: number,
+  phrase: (ctx: AudioContext, out: GainNode, from: number) => number,
+): () => void {
   const Ctx =
     window.AudioContext ??
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctx) return () => {};
   const ctx = new Ctx();
-  const beep = (at: number, freq: number) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.frequency.value = freq;
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(0.12, at + 0.03);
-    gain.gain.linearRampToValueAtTime(0, at + 0.35);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(at);
-    osc.stop(at + 0.4);
-  };
-  const pattern = () => {
-    const t = ctx.currentTime;
-    beep(t, 660);
-    beep(t + 0.45, 880);
-  };
-  pattern();
-  const timer = setInterval(pattern, 2500);
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0, ctx.currentTime);
+  out.gain.linearRampToValueAtTime(volume, ctx.currentTime + fadeIn);
+  out.connect(ctx.destination);
+
+  let next = ctx.currentTime + 0.1;
+  next += phrase(ctx, out, next);
+  // Schedule each pass a little before the last one ends, so there is no gap.
+  const timer = setInterval(() => {
+    if (ctx.currentTime > next - 1.5) next += phrase(ctx, out, next);
+  }, 500);
+
   return () => {
     clearInterval(timer);
-    void ctx.close();
+    const now = ctx.currentTime;
+    out.gain.cancelScheduledValues(now);
+    out.gain.setValueAtTime(out.gain.value, now);
+    out.gain.linearRampToValueAtTime(0, now + 0.3);
+    setTimeout(() => void ctx.close(), 400);
   };
+}
+
+/** A soft held tone (flute-like), for the drone and the caller tune. */
+function soft(ctx: AudioContext, out: GainNode, type: OscillatorType = 'triangle'): Voice {
+  return (freq, at, length, level) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(level, at + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    osc.connect(gain).connect(out);
+    osc.start(at);
+    osc.stop(at + length + 0.05);
+  };
+}
+
+/** A plucked string (sitar-like): bright at the start, mellowing as it decays. */
+function plucked(ctx: AudioContext, out: GainNode): Voice {
+  return (freq, at, length, level) => {
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.value = freq;
+    filter.type = 'lowpass';
+    filter.Q.value = 4;
+    filter.frequency.setValueAtTime(freq * 8, at);
+    filter.frequency.exponentialRampToValueAtTime(freq * 1.5, at + length);
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(level, at + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    osc.connect(filter).connect(gain).connect(out);
+    osc.start(at);
+    osc.stop(at + length + 0.05);
+  };
+}
+
+/**
+ * The ringtone when someone calls you: a bright, plucked phrase in Raag Yaman (Ni Re Ga
+ * Ma# Pa, the evening raag), quicker than the caller tune so it catches the ear, with a
+ * short pause between passes like a phone's ring.
+ */
+export function ring(): () => void {
+  // [semitones above Sa, beats]; 11 = Ni below Sa' (Ni Re Ga use -1, 2, 4), 6 = tivra Ma.
+  const PHRASE: [number, number][] = [
+    [-1, 0.5],
+    [2, 0.5],
+    [4, 1],
+    [6, 0.5],
+    [7, 0.5],
+    [9, 1],
+    [11, 0.5],
+    [12, 1.5],
+    [11, 0.5],
+    [9, 0.5],
+    [7, 1],
+    [4, 2],
+  ];
+  const BEAT = 0.26;
+  const REST = 1.2;
+  return loop(0.55, 0.3, (ctx, out, from) => {
+    const pluck = plucked(ctx, out);
+    const hum = soft(ctx, out, 'sine');
+    let at = from;
+    for (const [step, beats] of PHRASE) {
+      pluck(note(step), at, Math.max(0.6, beats * BEAT * 2.5), 0.11);
+      at += beats * BEAT;
+    }
+    hum(SA / 2, from, at - from + 0.6, 0.04); // a low Sa under the phrase
+    return at - from + REST;
+  });
 }
 
 /**
@@ -137,18 +222,6 @@ export function ring(): () => void {
  * stopped. Generated here, so there is no audio file to ship.
  */
 export function callerTune(): () => void {
-  const Ctx =
-    window.AudioContext ??
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Ctx) return () => {};
-  const ctx = new Ctx();
-  const out = ctx.createGain();
-  out.gain.setValueAtTime(0, ctx.currentTime);
-  out.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 1.2); // fade in
-  out.connect(ctx.destination);
-
-  const SA = 261.63; // C4
-  const note = (semitones: number) => SA * 2 ** (semitones / 12);
   // Sa Re Ga Pa Dha Sa' with gentle steps back; [semitones above Sa, beats].
   const PHRASE: [number, number][] = [
     [0, 1],
@@ -169,51 +242,20 @@ export function callerTune(): () => void {
     [0, 4],
   ];
   const BEAT = 0.42;
-  const LOOP = PHRASE.reduce((n, [, beats]) => n + beats, 0) * BEAT;
-
-  const tone = (freq: number, at: number, length: number, level: number, type: OscillatorType) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.value = freq;
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(level, at + 0.04);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
-    osc.connect(gain).connect(out);
-    osc.start(at);
-    osc.stop(at + length + 0.05);
-  };
-
-  const play = (from: number) => {
+  const LENGTH = PHRASE.reduce((n, [, beats]) => n + beats, 0) * BEAT;
+  return loop(0.5, 1.2, (ctx, out, from) => {
+    const flute = soft(ctx, out);
+    const drone = soft(ctx, out, 'sine');
     // The drone: Sa and Pa an octave down, breathing slowly under the melody.
-    tone(SA / 2, from, LOOP, 0.05, 'sine');
-    tone(note(7) / 2, from + LOOP / 2, LOOP / 2, 0.035, 'sine');
+    drone(SA / 2, from, LENGTH, 0.05);
+    drone(note(7) / 2, from + LENGTH / 2, LENGTH / 2, 0.035);
     let at = from;
     for (const [step, beats] of PHRASE) {
       const length = beats * BEAT * 1.6; // let each note ring into the next
-      tone(note(step), at, length, 0.09, 'triangle');
-      tone(note(step) * 2, at, length * 0.6, 0.015, 'sine'); // a little shimmer
+      flute(note(step), at, length, 0.09);
+      drone(note(step) * 2, at, length * 0.6, 0.015); // a little shimmer
       at += beats * BEAT;
     }
-  };
-
-  let next = ctx.currentTime + 0.1;
-  play(next);
-  next += LOOP;
-  // Schedule each loop a little before the last one ends, so there is no gap.
-  const timer = setInterval(() => {
-    if (ctx.currentTime > next - 1.5) {
-      play(next);
-      next += LOOP;
-    }
-  }, 500);
-
-  return () => {
-    clearInterval(timer);
-    const now = ctx.currentTime;
-    out.gain.cancelScheduledValues(now);
-    out.gain.setValueAtTime(out.gain.value, now);
-    out.gain.linearRampToValueAtTime(0, now + 0.3); // fade out, no click
-    setTimeout(() => void ctx.close(), 400);
-  };
+    return LENGTH;
+  });
 }
