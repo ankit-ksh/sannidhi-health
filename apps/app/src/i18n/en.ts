@@ -242,7 +242,34 @@ export const en = {
     planSummary: 'When Sannidhi calls and what it asks',
     notesHint: 'What family and the Care Lead noticed',
     circleHint: (n: number) => (n === 1 ? '1 person' : `${n} people`),
-    level: { alerts: 'Alerts only', updates: 'Updates', primary: 'Primary caregiver' },
+    level: { alerts: 'Alerts only', updates: 'Updates', primary: 'Lead caretaker' },
+  },
+
+  circleManage: {
+    subtitle: 'Who looks after them, and what each person sees',
+    manageHint:
+      'The Care Lead and the lead caretaker can add or remove people. There is one lead caretaker; they see everything and can change the care plan.',
+    levelHint: {
+      alerts: 'Only hears when something needs attention',
+      updates: 'Also sees call summaries and scores',
+      primary: 'Sees everything and manages this circle',
+    },
+    access: 'What they see',
+    makeLead: 'Make lead caretaker',
+    remove: 'Remove',
+    confirmRemove: (name: string) => `Remove ${name} from the Care Circle? They will no longer hear about this person.`,
+    confirmLead: (name: string) => `Make ${name} the lead caretaker? The current lead keeps updates.`,
+    you: 'You',
+    handOver: 'To step down, make someone else the lead caretaker first.',
+    addTitle: 'Add someone',
+    name: 'Name',
+    namePlaceholder: 'e.g. Imran Khan',
+    relation: 'How they are related',
+    relationPlaceholder: 'e.g. Son, neighbour, friend',
+    add: 'Add to circle',
+    needBoth: 'Add their name and how they are related.',
+    empty: 'No one in the Care Circle yet.',
+    nobody: 'No one yet',
   },
 
   calls: {

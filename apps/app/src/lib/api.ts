@@ -104,7 +104,7 @@ export interface MemberDetail extends MemberSummary {
   language: string;
   needs: string[];
   care_lead: User;
-  circle: { user_id: string; name: string; relation: string; access_level: string }[];
+  circle: CirclePerson[];
   plan: Plan | null;
   permissions: Record<string, boolean>;
 }
@@ -137,6 +137,15 @@ export interface RangeSummary {
   text: string | null;
   source: 'ai' | 'template' | null;
   quotes: { day: string; text: string }[];
+}
+
+export type AccessLevel = 'alerts' | 'updates' | 'primary';
+
+export interface CirclePerson {
+  user_id: string;
+  name: string;
+  relation: string;
+  access_level: AccessLevel;
 }
 
 export interface CallItem {

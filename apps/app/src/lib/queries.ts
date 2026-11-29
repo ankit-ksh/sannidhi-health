@@ -4,6 +4,8 @@ import {
   api,
   type AlertItem,
   type CallItem,
+  type AccessLevel,
+  type CirclePerson,
   type MemberDetail,
   type MemberSummary,
   type Observation,
@@ -177,6 +179,30 @@ export function useAddObservation(memberId: string) {
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.observations(memberId) }),
   });
+}
+
+/** The Care Circle: add, change (incl. making someone lead caretaker) and remove people. */
+export function useCircle(memberId: string) {
+  const qc = useQueryClient();
+  const base = `/api/members/${memberId}/circle`;
+  const done = () => qc.invalidateQueries({ queryKey: keys.member(memberId) });
+  return {
+    add: useMutation({
+      mutationFn: (p: { name: string; relation: string; access_level: AccessLevel }) =>
+        api<CirclePerson[]>(base, { method: 'POST', body: JSON.stringify(p) }),
+      onSuccess: done,
+    }),
+    change: useMutation({
+      mutationFn: ({ userId, ...p }: { userId: string; access_level: AccessLevel }) =>
+        api<CirclePerson[]>(`${base}/${userId}`, { method: 'PATCH', body: JSON.stringify(p) }),
+      onSuccess: done,
+    }),
+    remove: useMutation({
+      mutationFn: (userId: string) =>
+        api<CirclePerson[]>(`${base}/${userId}`, { method: 'DELETE' }),
+      onSuccess: done,
+    }),
+  };
 }
 
 export function useParsePlan() {

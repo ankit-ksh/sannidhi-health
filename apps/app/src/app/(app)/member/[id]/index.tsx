@@ -152,11 +152,11 @@ export default function MemberOverview() {
                       hint={t.member.notesHint}
                       onPress={() => open('notes')}
                     />
-                    {m.circle.length ? (
+                    {m.circle.length || p.manage_circle ? (
                       <LinkRow
                         icon="people-outline"
                         title={t.member.careCircle}
-                        hint={t.member.circleHint(m.circle.length)}
+                        hint={m.circle.length ? t.member.circleHint(m.circle.length) : t.circleManage.nobody}
                         onPress={() => open('circle')}
                       />
                     ) : null}
