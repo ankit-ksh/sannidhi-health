@@ -119,7 +119,7 @@ def test_each_key_is_tested_on_its_own(client, env, monkeypatch):
     out = client.post("/api/admin/ai/test", headers=admin(),
                       json={"key": "gemini", "value": "g-typed-1"}).json()
     assert out == {**out, "ok": True, "provider": "gemini", "error": None}
-    assert seen == [("gemini", "gemini-flash-latest", "g-typed-1")]
+    assert seen == [("gemini", "gemini-flash-lite-latest", "g-typed-1")]
     assert ai_setup.key("gemini") == ""  # not kept after the test
     client.put("/api/admin/ai", headers=admin(), json={"keys": {"openai": "sk-x-4444"}})
     monkeypatch.setattr(llm, "check", lambda p, model=None: "401: Invalid API key")

@@ -35,7 +35,7 @@ def test_no_key_means_demo_mode(use):
 def test_provider_choice_and_models(use):
     use(gemini_api_key="g")
     p = llm.active()
-    assert p.name == "gemini" and llm.model_for(p, smart=False) == "gemini-flash-latest"
+    assert p.name == "gemini" and llm.model_for(p, smart=False) == "gemini-flash-lite-latest"
     use(gemini_api_key="g", openai_api_key="o", llm_provider="openai", llm_model="gpt-x")
     p = llm.active()
     assert p.name == "openai" and llm.model_for(p, False) == "gpt-x"
@@ -70,7 +70,7 @@ def test_gemini_json_reply_is_parsed(use, monkeypatch):
     assert line == NextLine(reply="नमस्ते", end_call=False)
     url, body, headers = seen[0]
     assert url.startswith("https://generativelanguage.googleapis.com/v1beta/openai/")
-    assert body["model"] == "gemini-flash-latest" and headers["authorization"] == "Bearer g"
+    assert body["model"] == "gemini-flash-lite-latest" and headers["authorization"] == "Bearer g"
     assert "JSON schema" in body["messages"][0]["content"]
 
 
@@ -87,3 +87,29 @@ def test_bad_replies_and_errors_give_none(use, monkeypatch):
     assert llm.ask_json("s", "p", NextLine, timeout=5) is None
     assert llm.ask_json("s", "p", NextLine, timeout=5) is None
     assert llm.ask_json("s", "p", NextLine, timeout=5) is None
+
+
+def test_provider_errors_are_read_whatever_their_shape(use, monkeypatch):
+    """Gemini answers errors as a JSON list; a busy (503) answer is tried once more."""
+    use(gemini_api_key="g")
+    monkeypatch.setattr(llm.time, "sleep", lambda s: None)
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(503, json=[{"error": {"code": 503, "message": "overloaded",
+                                                    "status": "UNAVAILABLE"}}])
+
+    real = httpx.Client
+    monkeypatch.setattr(llm.httpx, "Client",
+                        lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    assert llm.check(llm.active()) == "503: overloaded"
+    assert len(calls) == 2  # tried twice
+    for reply, want in [(httpx.Response(401, json={"error": {"message": "bad key"}}),
+                         "401: bad key"),
+                        (httpx.Response(503, text=""), "503: The provider is busy"),
+                        (httpx.Response(500, json=[]), "500: []")]:
+        req = httpx.Request("POST", "https://x")
+        reply.request = req
+        err = httpx.HTTPStatusError("x", request=req, response=reply)
+        assert llm._http_error(err).startswith(want)

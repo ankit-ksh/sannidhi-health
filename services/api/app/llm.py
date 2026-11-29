@@ -12,6 +12,7 @@ Every function returns None on any failure, so callers fall back to the rule-bas
 import json
 import logging
 import re
+import time
 from dataclasses import dataclass
 
 import httpx
@@ -36,7 +37,7 @@ PROVIDERS: dict[str, Provider] = {
     "openai": Provider("openai", "https://api.openai.com/v1", "gpt-5-mini", "gpt-5"),
     # Google's rolling aliases, so the defaults keep working as models are renamed.
     "gemini": Provider("gemini", "https://generativelanguage.googleapis.com/v1beta/openai",
-                       "gemini-flash-latest", "gemini-flash-latest"),
+                       "gemini-flash-lite-latest", "gemini-flash-lite-latest"),
     "openrouter": Provider("openrouter", "https://openrouter.ai/api/v1",
                            "openai/gpt-5-mini", "openai/gpt-5-mini"),
 }
@@ -128,14 +129,22 @@ def check(p: Provider, model: str | None = None) -> str | None:
 
 
 def _http_error(e: httpx.HTTPStatusError) -> str:
-    """The provider's own message (e.g. "invalid API key"), never the request headers."""
+    """The provider's own message (e.g. "invalid API key"), never the request headers.
+
+    Shapes differ: {"error": {"message": ...}} (OpenAI, Sarvam), a list of those (Gemini's
+    OpenAI-compatible endpoint), or plain text. Never raises."""
     try:
         body = e.response.json()
-        err = body.get("error", body)
-        message = err.get("message") if isinstance(err, dict) else str(err)
     except ValueError:
-        message = e.response.text
-    return f"{e.response.status_code}: {message}"[:300]
+        body = e.response.text
+    if isinstance(body, list) and body:
+        body = body[0]
+    err = body.get("error", body) if isinstance(body, dict) else body
+    message = err.get("message") if isinstance(err, dict) else None
+    status = e.response.status_code
+    if status == 503 and not message:
+        message = "The provider is busy right now. Try again in a minute."
+    return f"{status}: {message or str(err)}"[:300]
 
 
 # ---------- Anthropic ----------
@@ -198,6 +207,10 @@ def _chat(p: Provider, system: str, prompt: str, timeout: float, smart: bool,
         headers["X-Title"] = "Sannidhi"
     with httpx.Client(timeout=timeout) as http:
         res = http.post(f"{p.base_url}/chat/completions", json=body, headers=headers)
+        if res.status_code == 503:
+            # "Busy" (Gemini says this often under load): one more try after a moment.
+            time.sleep(1.5)
+            res = http.post(f"{p.base_url}/chat/completions", json=body, headers=headers)
         if res.status_code == 400 and ("response_format" in body or "reasoning_effort" in body):
             # Some models reject one of the extras; the JSON rule in the prompt still holds.
             body.pop("response_format", None)
