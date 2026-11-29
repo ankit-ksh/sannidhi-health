@@ -19,7 +19,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import llm
-from app.config import get_settings
 from app.i18n import Lang
 from app.models import Call, SavedSummary
 
@@ -245,7 +244,7 @@ def calls_key(calls: list[Call]) -> str:
 def ai_text(name: str, start: date | None, end: date, s: Stats, calls: list[Call],
             lang: Lang) -> str | None:
     """The model's summary of the stretch, or None if it is unavailable (the caller falls back)."""
-    if not get_settings().live_ai or not calls:
+    if not llm.live() or not calls:
         return None
     notes = "\n".join(
         f"{local_day(c).isoformat()} [{c.status}] {c.summary}" for c in calls[-120:]
@@ -295,7 +294,7 @@ def summarise(db: Session, name: str, calls: list[Call], start: date | None, end
     out = RangeSummary(start=start, end=end, bucket=bucket, points=points(calls, bucket, seen),
                        stats=s)
     if seen.summaries:
-        out.can_redo = get_settings().live_ai and bool(calls)
+        out.can_redo = llm.live() and bool(calls)
         saved = written(db, name, calls, start, end, s, lang, redo=redo)
         if saved:
             out.text, out.source, out.made_at = saved.text, "ai", saved.made_at

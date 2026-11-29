@@ -15,6 +15,7 @@ dependencies = [
     "numpy>=2.5.5",
     "python-multipart>=0.0.34",
     "anthropic>=2.14.0",
+    "cryptography>=44",
 ]
 
 [dependency-groups]

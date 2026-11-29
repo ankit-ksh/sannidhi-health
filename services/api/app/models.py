@@ -212,3 +212,17 @@ class SavedSummary(Base):
     calls_key: Mapped[str] = mapped_column(String(64), index=True)  # hash of the call ids
     text: Mapped[str] = mapped_column(Text)
     made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AiSetup(Base):
+    """The AI setup saved from the admin page (one row). Empty fields fall back to .env.
+    Keys are encrypted with a key made from ADMIN_TOKEN (see app.ai_setup)."""
+
+    __tablename__ = "ai_setup"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    provider: Mapped[str] = mapped_column(String(20), default="")
+    model: Mapped[str] = mapped_column(String(200), default="")
+    summary_model: Mapped[str] = mapped_column(String(200), default="")
+    keys_encrypted: Mapped[str] = mapped_column(Text, default="")
+    saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

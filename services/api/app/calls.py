@@ -19,9 +19,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import alerts as alert_rules
+from app import llm
 from app.access import Level
 from app.auth import current_user, member_access
-from app.config import get_settings
 from app.db import get_db
 from app.i18n import Lang, localize, request_lang
 from app.models import Alert, Call, Member, User
@@ -140,7 +140,7 @@ def start_call(body: StartIn, user: User = Depends(current_user),
                            member_called=member_called)
     s = CallSession(id=uuid.uuid4().hex, member_id=member.id, started_by=user.id,
                     engine=engine, started_at=datetime.now(UTC), ctx=ctx,
-                    live=get_settings().live_ai)
+                    live=llm.live())
     _sessions[s.id] = s
     log.info("call %s started for %s (%s)", s.id, member.id, "live" if s.live else "script")
     opening = (Line(f"नमस्ते {name_hi}, मैं सन्निधि। आपने फ़ोन किया, बहुत अच्छा लगा। "
@@ -267,7 +267,7 @@ async def finish_call(call_id: str, duration_s: int = Form(0), channel: str = Fo
     # Claude's reading of the whole conversation, where available. It heard the questions
     # that were really asked, so its numbers replace the script's guesses; but it can only
     # add a risk the rules caught, never clear one.
-    notes = live.call_notes(s.ctx.member_name, s.turns) if get_settings().live_ai else None
+    notes = live.call_notes(s.ctx.member_name, s.turns) if llm.live() else None
     if notes:
         summary, summary_hi = notes.summary_en or summary, notes.summary_hi or summary_hi
         mood = notes.mood if notes.mood is not None and 1 <= notes.mood <= 10 else None

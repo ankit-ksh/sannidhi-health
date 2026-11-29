@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from app import llm
+from app import ai_setup, llm
 from app.voice.live import NextLine
 
 
@@ -19,8 +19,10 @@ def _settings(**over):
 
 @pytest.fixture
 def use(monkeypatch):
+    """The AI setup as if .env said `over` (and nothing was saved from the admin page)."""
     def set_(**over):
-        monkeypatch.setattr(llm, "get_settings", lambda: _settings(**over))
+        monkeypatch.setattr(ai_setup, "get_settings", lambda: _settings(**over))
+        monkeypatch.setattr(ai_setup, "current", ai_setup._env)
     return set_
 
 

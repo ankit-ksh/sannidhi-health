@@ -20,14 +20,9 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     gemini_api_key: str = ""
     openrouter_api_key: str = ""
-
-    @property
-    def live_ai(self) -> bool:
-        """True when a language model is configured; otherwise demo mode."""
-        keys = {"anthropic": self.anthropic_api_key, "openai": self.openai_api_key,
-                "gemini": self.gemini_api_key, "openrouter": self.openrouter_api_key}
-        wanted = self.llm_provider.strip().lower()
-        return bool(keys.get(wanted)) if wanted else any(keys.values())
+    # Turns on the admin page for the AI setup (keys, provider, models). Empty = off.
+    # At least 16 characters; it also encrypts keys saved from that page.
+    admin_token: str = ""
 
 
 @lru_cache

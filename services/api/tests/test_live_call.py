@@ -20,7 +20,7 @@ def claude(monkeypatch):
     with SessionLocal() as db:
         last_call = db.scalar(select(func.max(Call.id))) or 0
         last_alert = db.scalar(select(func.max(Alert.id))) or 0
-    monkeypatch.setattr(calls, "get_settings", lambda: SimpleNamespace(live_ai=True))
+    monkeypatch.setattr(calls.llm, "live", lambda: True)
 
     def next_line(ctx, turns):
         state.asked.append((ctx, list(turns)))

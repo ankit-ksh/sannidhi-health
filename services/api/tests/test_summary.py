@@ -75,7 +75,6 @@ def test_template_text_and_buckets():
 def test_written_summary_is_saved_and_can_be_redone(client, monkeypatch):
     """The model writes a period's summary once; opening it again reuses the saved text,
     and redo writes it again."""
-    from types import SimpleNamespace
 
     from app.db import SessionLocal
     from app.models import SavedSummary
@@ -86,7 +85,7 @@ def test_written_summary_is_saved_and_can_be_redone(client, monkeypatch):
         asked.append(prompt)
         return f"Summary number {len(asked)}."
 
-    monkeypatch.setattr(summary, "get_settings", lambda: SimpleNamespace(live_ai=True))
+    monkeypatch.setattr(summary.llm, "live", lambda: True)
     monkeypatch.setattr(summary.llm, "ask_text", fake)
     end = date.today()
     params = {"start": str(end - timedelta(days=20)), "end": str(end)}

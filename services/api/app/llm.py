@@ -4,6 +4,7 @@ Providers: Anthropic (its own SDK) and three that speak the OpenAI chat format: 
 Google Gemini (its OpenAI-compatible endpoint) and OpenRouter. Pick one with LLM_PROVIDER,
 or leave it empty to use the first one with a key. LLM_MODEL picks the model for calls
 (fast), LLM_SUMMARY_MODEL the one for longer summaries; each provider has defaults.
+The admin page can override any of these (app.ai_setup); .env is the base.
 
 Every function returns None on any failure, so callers fall back to the rule-based path.
 """
@@ -16,7 +17,7 @@ from dataclasses import dataclass
 import httpx
 from pydantic import BaseModel, ValidationError
 
-from app.config import get_settings
+from app import ai_setup
 
 log = logging.getLogger("sannidhi.llm")
 
@@ -42,25 +43,28 @@ PROVIDERS: dict[str, Provider] = {
 
 
 def _key(name: str) -> str:
-    s = get_settings()
-    return {"anthropic": s.anthropic_api_key, "openai": s.openai_api_key,
-            "gemini": s.gemini_api_key, "openrouter": s.openrouter_api_key}[name]
+    return ai_setup.current().keys.get(name, "")
 
 
 def active() -> Provider | None:
     """The provider in use, or None for demo mode (no key)."""
-    wanted = get_settings().llm_provider.strip().lower()
+    wanted = ai_setup.current().provider
     if wanted:
         p = PROVIDERS.get(wanted)
         return p if p and _key(p.name) else None
     return next((p for p in PROVIDERS.values() if _key(p.name)), None)
 
 
+def live() -> bool:
+    """A model is set up (live mode); otherwise the app runs in demo mode."""
+    return active() is not None
+
+
 def model_for(p: Provider, smart: bool) -> str:
-    s = get_settings()
-    if smart and s.llm_summary_model:
-        return s.llm_summary_model
-    return s.llm_model or (p.smart if smart else p.fast)
+    c = ai_setup.current()
+    if smart and c.summary_model:
+        return c.summary_model
+    return c.model or (p.smart if smart else p.fast)
 
 
 def describe() -> dict[str, str | None]:
@@ -96,12 +100,38 @@ def ask_text(system: str, prompt: str, *, timeout: float, smart: bool = False) -
     if not p:
         return None
     try:
-        if p.base_url is None:
-            return _anthropic_text(p, system, prompt, timeout, smart)
-        return _chat(p, system, prompt, timeout, smart, json_mode=False)
+        return _text(p, system, prompt, timeout, smart)
     except Exception as e:  # noqa: BLE001
         log.warning("%s text request failed: %s", p.name, e)
         return None
+
+
+def _text(p: Provider, system: str, prompt: str, timeout: float, smart: bool) -> str | None:
+    if p.base_url is None:
+        return _anthropic_text(p, system, prompt, timeout, smart)
+    return _chat(p, system, prompt, timeout, smart, json_mode=False)
+
+
+def check(p: Provider) -> str | None:
+    """One tiny request to `p`: None when it answered, else what went wrong."""
+    try:
+        reply = _text(p, "Reply with the single word OK.", "Are you there?", 20.0, False)
+    except httpx.HTTPStatusError as e:
+        return _http_error(e)
+    except Exception as e:  # noqa: BLE001 - shown to the admin as is
+        return f"{type(e).__name__}: {e}"[:300]
+    return None if reply else "The model answered with nothing."
+
+
+def _http_error(e: httpx.HTTPStatusError) -> str:
+    """The provider's own message (e.g. "invalid API key"), never the request headers."""
+    try:
+        body = e.response.json()
+        err = body.get("error", body)
+        message = err.get("message") if isinstance(err, dict) else str(err)
+    except ValueError:
+        message = e.response.text
+    return f"{e.response.status_code}: {message}"[:300]
 
 
 # ---------- Anthropic ----------
