@@ -420,16 +420,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // A table on the page, like a spreadsheet's: no frame, text in line with the headings.
   table: {
-    backgroundColor: color.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: color.border,
-    overflow: 'hidden',
+    marginHorizontal: -space.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: color.border,
   },
   headRow: {
     flexDirection: 'row',
-    paddingHorizontal: space.md,
+    paddingHorizontal: space.sm,
     borderBottomWidth: 1,
     borderBottomColor: color.border,
   },
@@ -446,7 +445,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: touch,
-    paddingHorizontal: space.md,
+    paddingHorizontal: space.sm,
     borderTopWidth: 1,
     borderTopColor: color.border,
   },
@@ -459,7 +458,7 @@ const styles = StyleSheet.create({
   },
   compactInner: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   chevronCell: { width: 26, alignItems: 'flex-end' },
-  headRowWithChevron: { paddingRight: space.md + 26 },
+  headRowWithChevron: { paddingRight: space.sm + 26 },
   cell: {
     minWidth: 0,
     paddingHorizontal: space.sm,
@@ -470,7 +469,14 @@ const styles = StyleSheet.create({
   empty: { padding: space.xl, alignItems: 'center' },
   emptyText: { fontSize: font.body, color: color.textMuted },
   tableFoot: { paddingHorizontal: space.md, paddingVertical: space.xs },
-  split: { flex: 1, flexDirection: 'row', gap: space.lg, minHeight: 0 },
-  splitList: { width: 360, minHeight: 0 },
-  splitDetail: { flex: 1, minWidth: 0, minHeight: 0 },
+  // List and reading pane, divided by a line like a mail app.
+  split: { flex: 1, flexDirection: 'row', minHeight: 0 },
+  splitList: {
+    width: 360,
+    minHeight: 0,
+    paddingRight: space.lg,
+    borderRightWidth: 1,
+    borderRightColor: color.border,
+  },
+  splitDetail: { flex: 1, minWidth: 0, minHeight: 0, paddingLeft: space.lg },
 });

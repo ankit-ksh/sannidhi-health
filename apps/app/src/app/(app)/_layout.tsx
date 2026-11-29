@@ -52,7 +52,7 @@ export default function SignedInLayout() {
         <Stack
           screenOptions={{
             headerShown: false,
-            contentStyle: { backgroundColor: color.bg },
+            contentStyle: { backgroundColor: color.surface },
             animation: 'fade',
             animationDuration: 150,
           }}

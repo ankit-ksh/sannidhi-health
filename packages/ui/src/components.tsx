@@ -664,12 +664,11 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
 }
 
 const styles = StyleSheet.create({
+  // A list on the page: rows run edge to edge of the content, text in line with headings.
   linkList: {
-    backgroundColor: color.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: color.border,
-    overflow: 'hidden',
+    marginHorizontal: -space.lg,
+    borderTopWidth: 1,
+    borderTopColor: color.border,
   },
   linkRow: {
     flexDirection: 'row',
@@ -691,7 +690,7 @@ const styles = StyleSheet.create({
   },
   linkTitle: { fontSize: font.body, fontWeight: '700', color: color.text },
   linkHint: { fontSize: font.small, color: color.textMuted },
-  crumbBar: { backgroundColor: color.bg },
+  crumbBar: { backgroundColor: color.surface },
   crumbRule: { borderBottomWidth: 1, borderBottomColor: color.border, paddingBottom: space.sm },
   crumbInner: {
     width: '100%',
@@ -705,7 +704,7 @@ const styles = StyleSheet.create({
   crumbLink: { paddingHorizontal: space.xs, paddingVertical: 2, borderRadius: radius.sm },
   crumbLinkText: { fontSize: font.small, fontWeight: '700', color: color.primary },
   crumbCurrent: { fontSize: font.small, color: color.textMuted, maxWidth: 320 },
-  screen: { flex: 1, backgroundColor: color.bg },
+  screen: { flex: 1, backgroundColor: color.surface },
   scroll: { flexGrow: 1 },
   phoneBar: {
     flexDirection: 'row',
@@ -782,13 +781,12 @@ const styles = StyleSheet.create({
   body: { fontSize: font.body, color: color.text, lineHeight: 26 },
   muted: { color: color.textMuted },
   small: { fontSize: font.small, color: color.textMuted, lineHeight: 21 },
+  // Not a card: a block of content on the page, closed by a hairline rule.
   card: {
-    backgroundColor: color.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: color.border,
-    padding: space.lg,
+    paddingBottom: space.lg,
     gap: space.md,
+    borderBottomWidth: 1,
+    borderBottomColor: color.border,
   },
   formActionsWide: {
     flexDirection: 'row',

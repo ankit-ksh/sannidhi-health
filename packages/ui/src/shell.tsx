@@ -244,7 +244,7 @@ function SidebarItem({ item, collapsed }: { item: NavItem; collapsed: boolean })
       style={({ pressed, hovered }: HoverState) => [
         styles.navItem,
         collapsed && styles.navItemCollapsed,
-        (hovered || pressed) && !item.active && { backgroundColor: color.bg },
+        (hovered || pressed) && !item.active && { backgroundColor: HOVER },
         item.active && styles.navItemActive,
       ]}>
       <View>
@@ -318,32 +318,27 @@ function TabItem({ item }: { item: NavItem }) {
   );
 }
 
+/** Hover on the tinted sidebar (the page's own hover colour would not show there). */
+export const HOVER = 'rgba(31,29,26,0.06)';
+
 // Clicking the sidebar's empty space toggles it; it looks and points like plain space.
 const PLAIN_CURSOR = (Platform.OS === 'web' ? { cursor: 'default' } : {}) as ViewStyle;
 
 const styles = StyleSheet.create({
-  wideRoot: { flex: 1, flexDirection: 'row', backgroundColor: color.bg },
-  narrowRoot: { flex: 1, backgroundColor: color.bg },
+  wideRoot: { flex: 1, flexDirection: 'row', backgroundColor: color.surface },
+  narrowRoot: { flex: 1, backgroundColor: color.surface },
   main: { flex: 1 },
   column: { flex: 1 },
-  // Floats at the left: inset from every edge, rounded, nearly as tall as the page.
+  // Docked at the left, full height, set apart by its tint and a line (no float).
   sidebar: {
     width: layout.sidebar,
-    margin: space.lg,
-    marginRight: 0,
-    backgroundColor: color.surface,
-    borderWidth: 1,
-    borderColor: color.border,
-    borderRadius: radius.lg,
+    backgroundColor: color.bg,
+    borderRightWidth: 1,
+    borderRightColor: color.border,
     paddingVertical: space.lg,
     paddingHorizontal: space.md,
     gap: space.lg,
     overflow: 'hidden',
-    shadowColor: '#1F1D1A',
-    shadowOpacity: 0.08,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 3,
   },
   sidebarCollapsed: {
     width: layout.rail,
@@ -431,7 +426,7 @@ const styles = StyleSheet.create({
   },
   // The phone app: green safe area and app bar, page content on the light background.
   appRoot: { flex: 1, backgroundColor: color.primary },
-  body: { flex: 1, backgroundColor: color.bg },
+  body: { flex: 1, backgroundColor: color.surface },
   tools: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   barItem: {
     width: 44,

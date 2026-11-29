@@ -50,13 +50,14 @@ export function MemberCard({ m }: { m: MemberSummary }) {
 }
 
 const styles = StyleSheet.create({
+  // A row on the page (not a card): full content width, a rule below.
   card: {
-    backgroundColor: color.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: color.border,
-    padding: space.lg,
+    marginHorizontal: -space.lg,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.lg,
     gap: space.md,
+    borderBottomWidth: 1,
+    borderBottomColor: color.border,
   },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   name: { flex: 1, minWidth: 0, fontSize: font.large, fontWeight: '700', color: color.text },

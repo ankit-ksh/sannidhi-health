@@ -1,7 +1,7 @@
 import { router, usePathname } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { type AccountSlot, color, font, Icon, radius, space } from '@sannidhi/ui';
+import { type AccountSlot, color, font, HOVER, Icon, radius, space } from '@sannidhi/ui';
 import { useT } from '@/i18n';
 import type { User } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -43,7 +43,7 @@ export function Account({ collapsed, wide }: AccountSlot) {
         styles.row,
         (collapsed || !wide) && styles.rowCompact,
         (pressed || hovered || active) && {
-          backgroundColor: wide ? color.bg : 'rgba(255,255,255,0.16)',
+          backgroundColor: wide ? HOVER : 'rgba(255,255,255,0.16)',
         },
       ]}>
       <Avatar user={user} size={collapsed || !wide ? 34 : 40} />

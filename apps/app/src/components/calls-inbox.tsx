@@ -340,10 +340,9 @@ const styles = StyleSheet.create({
   listBox: {
     flex: 1,
     minHeight: 0,
-    backgroundColor: color.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: color.border,
+    // Flat: on the page itself, a rule above instead of a card's frame.
+    borderTopWidth: 1,
+    borderTopColor: color.border,
     overflow: 'hidden',
   },
   listFoot: {
@@ -369,10 +368,9 @@ const styles = StyleSheet.create({
   detailBox: {
     flex: 1,
     minHeight: 0,
-    backgroundColor: color.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: color.border,
+    // Flat: on the page itself, a rule above instead of a card's frame.
+    borderTopWidth: 1,
+    borderTopColor: color.border,
     overflow: 'hidden',
   },
   center: { alignItems: 'center', justifyContent: 'center', padding: space.xl },

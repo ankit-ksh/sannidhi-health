@@ -36,15 +36,15 @@ export function StatusSummary({ counts }: { counts: Record<Status, number> }) {
 }
 
 const styles = StyleSheet.create({
+  // Three numbers across the page, between two rules.
   panel: {
     flexDirection: 'row',
-    backgroundColor: color.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
     borderColor: color.border,
     paddingVertical: space.lg,
   },
-  cell: { flex: 1, minWidth: 0, paddingHorizontal: space.md, gap: space.xs },
+  cell: { flex: 1, minWidth: 0, paddingHorizontal: space.lg, gap: space.xs },
   divider: { borderLeftWidth: 1, borderLeftColor: color.border },
   count: { fontSize: font.hero, fontWeight: '700', color: color.text },
   zero: { color: color.textMuted, fontWeight: '400' },
