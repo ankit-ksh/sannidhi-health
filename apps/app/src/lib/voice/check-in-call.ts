@@ -7,6 +7,7 @@ import {
   type CallTurn,
 } from '@/lib/api';
 
+import { saveMic, savedMic } from './mics';
 import { AnswerRecorder } from './recorder';
 import {
   type AudioClip,
@@ -141,7 +142,7 @@ export class CheckInCall {
     if (AnswerRecorder.supported()) {
       const mic = new AnswerRecorder();
       try {
-        await mic.open();
+        await mic.open(savedMic());
         this.mic = mic;
         mic.handlers = {
           onSpeechStart: this.onSpeechStart,
@@ -194,6 +195,14 @@ export class CheckInCall {
   };
 
   toggleSpeaker = () => this.set({ speaker: !this.state.speaker });
+
+  /** Use another microphone from now on (and on the next call). */
+  setMic = async (id: string) => {
+    saveMic(id);
+    await this.mic?.switchTo(id).catch(() => {
+      /* that mic could not be opened: keep the one in use */
+    });
+  };
 
   end = async () => {
     if (!this.active || !this.id) return;

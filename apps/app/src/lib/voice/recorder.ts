@@ -1,3 +1,4 @@
+import { openMic } from './mics';
 import { downsample, encodeWav } from './wav';
 
 /**
@@ -60,6 +61,8 @@ export interface MicHandlers {
 export class AnswerRecorder {
   private ctx: AudioContext | null = null;
   private stream: MediaStream | null = null;
+  private source: MediaStreamAudioSourceNode | null = null;
+  private tap: AudioWorkletNode | null = null;
   private rate = 48000;
   readonly segments: Blob[] = [];
   handlers: MicHandlers = {};
@@ -88,24 +91,31 @@ export class AnswerRecorder {
     );
   }
 
-  async open() {
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-        channelCount: 1,
-      },
-    });
+  /** Open the chosen mic ('' = the system default). */
+  async open(micId = '') {
+    this.stream = await openMic(micId);
     this.ctx = new AudioContext();
     this.rate = this.ctx.sampleRate;
     const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
     await this.ctx.audioWorklet.addModule(url);
     URL.revokeObjectURL(url);
-    const source = this.ctx.createMediaStreamSource(this.stream);
-    const tap = new AudioWorkletNode(this.ctx, 'sannidhi-tap');
-    tap.port.onmessage = (e: MessageEvent<Float32Array>) => this.feed(e.data);
-    source.connect(tap);
+    this.tap = new AudioWorkletNode(this.ctx, 'sannidhi-tap');
+    this.tap.port.onmessage = (e: MessageEvent<Float32Array>) => this.feed(e.data);
+    this.source = this.ctx.createMediaStreamSource(this.stream);
+    this.source.connect(this.tap);
+  }
+
+  /** Change microphones mid-call, without dropping the call. */
+  async switchTo(micId: string) {
+    if (!this.ctx || !this.tap) return;
+    const stream = await openMic(micId);
+    this.source?.disconnect();
+    this.stream?.getTracks().forEach((t) => t.stop());
+    this.stream = stream;
+    this.source = this.ctx.createMediaStreamSource(stream);
+    this.source.connect(this.tap);
+    this.noise = 0.006; // a new mic, a new room level to learn
+    this.reset();
   }
 
   /** What to listen for now. Leaving a mode drops any half-heard answer, except that
@@ -222,5 +232,7 @@ export class AnswerRecorder {
     void this.ctx?.close();
     this.ctx = null;
     this.stream = null;
+    this.source = null;
+    this.tap = null;
   }
 }

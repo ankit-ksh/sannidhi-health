@@ -538,6 +538,9 @@ export const en = {
     micBlocked:
       'The microphone is blocked. Allow it in the browser (the icon in the address bar) and start again, or type your answers.',
     noRecogniser: 'This browser cannot turn speech into text, so please type your answers.',
+    micLabel: 'Microphone',
+    micChoose: 'Choose a microphone',
+    micLevel: 'Microphone level',
     talkOver: 'You can speak at any time, even while Sannidhi is talking.',
   },
 

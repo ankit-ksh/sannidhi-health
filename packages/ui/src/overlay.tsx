@@ -218,6 +218,83 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
   );
 }
 
+export interface SelectOption {
+  value: string;
+  label: string;
+}
+
+const SELECT_WIDTH = 320;
+
+/**
+ * A dropdown that picks one option (e.g. the microphone): a button showing the choice,
+ * opening a list with the chosen one ticked.
+ */
+export function SelectMenu({
+  label,
+  icon,
+  value,
+  options,
+  onChange,
+  disabled,
+}: {
+  /** Read out, and shown before the choice ("Microphone"). */
+  label: string;
+  icon?: IconName;
+  value: string;
+  options: SelectOption[];
+  onChange: (value: string) => void;
+  disabled?: boolean;
+}) {
+  const { ref, at, open, close } = useAnchor(SELECT_WIDTH);
+  const current = options.find((o) => o.value === value) ?? options[0];
+  return (
+    <>
+      <Pressable
+        ref={ref}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${current?.label ?? ''}`}
+        accessibilityState={{ expanded: !!at, disabled }}
+        disabled={disabled}
+        onPress={() => open(options.length * touch + space.sm * 2)}
+        style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
+          styles.selectButton,
+          (hovered || pressed || at) && { borderColor: color.textMuted },
+          disabled && { opacity: 0.5 },
+        ]}>
+        {icon ? <Icon name={icon} size={18} color={color.textMuted} /> : null}
+        <Text numberOfLines={1} style={styles.selectText}>
+          {current?.label ?? label}
+        </Text>
+        <Icon name="chevron-down" size={16} color={color.textMuted} />
+      </Pressable>
+      <Popover at={at} width={SELECT_WIDTH} label={label} onClose={close} role="menu">
+        {options.map((o) => {
+          const on = o.value === current?.value;
+          return (
+            <Pressable
+              key={o.value}
+              accessibilityRole="menuitem"
+              accessibilityState={{ selected: on }}
+              onPress={() => {
+                close();
+                if (!on) onChange(o.value);
+              }}
+              style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
+                styles.menuItem,
+                (hovered || pressed) && { backgroundColor: color.bg },
+              ]}>
+              <Icon name="checkmark" size={18} color={on ? color.primary : 'transparent'} />
+              <Text numberOfLines={1} style={[styles.menuText, { flex: 1 }]}>
+                {o.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </Popover>
+    </>
+  );
+}
+
 export interface FilterOption {
   value: string;
   label: string;
@@ -367,6 +444,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
   },
   menuText: { fontSize: font.body, color: color.text },
+  selectButton: {
+    minHeight: 44,
+    maxWidth: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: color.border,
+    backgroundColor: color.surface,
+  },
+  selectText: { flexShrink: 1, fontSize: font.body, color: color.text },
   filterButton: {
     minHeight: 48,
     flexDirection: 'row',

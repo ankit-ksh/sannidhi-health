@@ -19,6 +19,7 @@ import {
 } from '@sannidhi/ui';
 import { CallControl, useClock } from '@/components/call-controls';
 import { CallOrb } from '@/components/call-orb';
+import { MicPicker } from '@/components/mic-picker';
 import { useCheckInCall } from '@/hooks/use-check-in-call';
 import { useT } from '@/i18n';
 import { useFormat } from '@/lib/format';
@@ -97,6 +98,7 @@ export default function CallScreen() {
           ) : null}
           <Body>{t.call.intro}</Body>
           <Small>{call.voice ? `${t.call.micHint} ${t.call.talkOver}` : t.call.typeHint}</Small>
+          <MicPicker preview />
         </Card>
       ) : null}
 
@@ -139,46 +141,51 @@ export default function CallScreen() {
   );
 
   const controls = (
-    <View style={styles.controls}>
-      {live ? (
-        <>
-          <CallControl
-            icon={call.muted ? 'mic-off' : 'mic'}
-            label={call.muted ? t.call.unmute : t.call.mute}
-            on={call.muted}
-            onPress={call.toggleMute}
-            disabled={!call.voice}
-          />
-          <CallControl
-            icon={call.speaker ? 'volume-high' : 'volume-low'}
-            label={t.call.speaker}
-            hint={call.speaker ? t.call.speakerOn : t.call.speakerOff}
-            on={call.speaker}
-            onPress={call.toggleSpeaker}
-          />
+    <View style={styles.controlsWrap}>
+      <View style={styles.controls}>
+        {live ? (
+          <>
+            <CallControl
+              icon={call.muted ? 'mic-off' : 'mic'}
+              label={call.muted ? t.call.unmute : t.call.mute}
+              on={call.muted}
+              onPress={call.toggleMute}
+              disabled={!call.voice}
+            />
+            <CallControl
+              icon={call.speaker ? 'volume-high' : 'volume-low'}
+              label={t.call.speaker}
+              hint={call.speaker ? t.call.speakerOn : t.call.speakerOff}
+              on={call.speaker}
+              onPress={call.toggleSpeaker}
+            />
+            <CallControl
+              icon="call"
+              label={t.call.end}
+              tone="end"
+              onPress={call.end}
+              busy={call.phase === 'finishing'}
+            />
+          </>
+        ) : call.phase === 'idle' ? (
           <CallControl
             icon="call"
-            label={t.call.end}
-            tone="end"
-            onPress={call.end}
-            busy={call.phase === 'finishing'}
+            label={t.call.start}
+            tone="start"
+            onPress={call.start}
+            disabled={!id}
           />
-        </>
-      ) : call.phase === 'idle' ? (
-        <CallControl
-          icon="call"
-          label={t.call.start}
-          tone="start"
-          onPress={call.start}
-          disabled={!id}
-        />
-      ) : (
-        <Button
-          label={t.call.back}
-          variant="secondary"
-          onPress={() => (router.canGoBack() ? router.back() : router.navigate(home))}
-        />
-      )}
+        ) : (
+          <Button
+            label={t.call.back}
+            variant="secondary"
+            onPress={() => (router.canGoBack() ? router.back() : router.navigate(home))}
+          />
+        )}
+      </View>
+      {live && call.voice ? (
+        <MicPicker level={call.muted ? 0 : call.level} onChange={call.setMic} />
+      ) : null}
     </View>
   );
 
@@ -341,11 +348,11 @@ const styles = StyleSheet.create({
   mine: { alignSelf: 'flex-end', backgroundColor: color.primarySoft },
   bubbleText: { fontSize: font.large, color: color.text, lineHeight: 30 },
   typed: { flexDirection: 'row', gap: space.sm, width: '100%' },
+  controlsWrap: { alignItems: 'center', gap: space.md, paddingBottom: space.lg },
   controls: {
     flexDirection: 'row',
     justifyContent: 'center',
     gap: space.xxl,
     paddingTop: space.sm,
-    paddingBottom: space.lg,
   },
 });
