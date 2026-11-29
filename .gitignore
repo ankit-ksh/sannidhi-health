@@ -30,3 +30,26 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# signing keys and store credentials (EAS, Android, iOS)
+*.pem
+*.key
+*.p8
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+credentials.json
+google-services.json
+GoogleService-Info.plist
+
+# native folders made by `expo prebuild` (the app is managed: they are rebuilt)
+apps/app/android/
+apps/app/ios/
+
+# logs and test output
+*.log
+coverage/
+htmlcov/
+.coverage
+
