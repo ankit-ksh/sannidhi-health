@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import ai_setup, llm
+from app import ai_setup, llm, tts
 from app.db import SessionLocal
 from app.models import AiSetup
 
@@ -108,14 +108,60 @@ def test_bad_input_is_refused(client, env):
                       json={"keys": {"nope": "x"}}).status_code == 422
 
 
-def test_check_reports_the_providers_answer(client, env, monkeypatch):
+def test_each_key_is_tested_on_its_own(client, env, monkeypatch):
     env(admin_token=TOKEN)
-    out = client.post("/api/admin/ai/test", headers=admin()).json()
-    assert out["ok"] is False and "demo mode" in out["error"]
+    out = client.post("/api/admin/ai/test", headers=admin(), json={"key": "openai"}).json()
+    assert out["ok"] is False and "Paste one first" in out["error"]
+    seen = []
+    monkeypatch.setattr(llm, "check", lambda p, model=None: seen.append(
+        (p.name, model, ai_setup.key(p.name))))
+    # A typed key is tried without saving it; the model is that provider's default.
+    out = client.post("/api/admin/ai/test", headers=admin(),
+                      json={"key": "gemini", "value": "g-typed-1"}).json()
+    assert out == {**out, "ok": True, "provider": "gemini", "error": None}
+    assert seen == [("gemini", "gemini-flash-latest", "g-typed-1")]
+    assert ai_setup.key("gemini") == ""  # not kept after the test
     client.put("/api/admin/ai", headers=admin(), json={"keys": {"openai": "sk-x-4444"}})
-    monkeypatch.setattr(llm, "check", lambda p: None)
-    out = client.post("/api/admin/ai/test", headers=admin()).json()
-    assert out == {**out, "ok": True, "provider": "openai", "error": None}
-    monkeypatch.setattr(llm, "check", lambda p: "401: Invalid API key")
-    out = client.post("/api/admin/ai/test", headers=admin()).json()
+    monkeypatch.setattr(llm, "check", lambda p, model=None: "401: Invalid API key")
+    out = client.post("/api/admin/ai/test", headers=admin(), json={"key": "openai"}).json()
     assert out["ok"] is False and out["error"] == "401: Invalid API key"
+    # The Sarvam key makes one spoken word.
+    monkeypatch.setattr(tts, "check", lambda ch: None if ch.provider.name == "sarvam" else "x")
+    out = client.post("/api/admin/ai/test", headers=admin(),
+                      json={"key": "sarvam", "value": "sv-1"}).json()
+    assert out["ok"] is True and out["model"] == "bulbul:v3"
+    assert client.post("/api/admin/ai/test", headers=admin(),
+                       json={"key": "nope"}).status_code == 422
+
+
+def test_voice_choice(client, env, monkeypatch):
+    env(admin_token=TOKEN)
+    out = client.get("/api/admin/ai", headers=admin()).json()
+    assert out["active_voice_provider"] is None  # the device's own voice
+    assert {p["name"] for p in out["voice_providers"]} == {"openai", "gemini", "sarvam"}
+    # Chosen without a key: still the device's voice.
+    out = client.put("/api/admin/ai", headers=admin(),
+                     json={"voice_provider": "sarvam", "voice": "ritu"}).json()
+    assert out["voice_provider"] == "sarvam" and out["active_voice_provider"] is None
+    out = client.put("/api/admin/ai", headers=admin(), json={"keys": {"sarvam": "sv-2"}}).json()
+    assert out["active_voice_provider"] == "sarvam" and out["active_voice"] == "ritu"
+    assert client.get("/api/health").json()["voice"] == "ritu"
+    # An unknown character falls back to the provider's default.
+    out = client.put("/api/admin/ai", headers=admin(), json={"voice": "nobody"}).json()
+    assert out["active_voice"] == "priya"
+    assert client.put("/api/admin/ai", headers=admin(),
+                      json={"voice_provider": "nope"}).status_code == 422
+
+
+def test_voice_preview(client, env, monkeypatch):
+    env(admin_token=TOKEN)
+    body = {"provider": "openai", "voice": "cedar"}
+    assert client.post("/api/admin/ai/voice/preview", headers=admin(),
+                       json=body).status_code == 409  # no key yet
+    heard = []
+    monkeypatch.setattr(tts, "synthesize", lambda ch, text, slow: heard.append(
+        (ch.voice, ai_setup.key("openai"))) or tts.Audio(b"ID3fake", "audio/mpeg"))
+    res = client.post("/api/admin/ai/voice/preview", headers=admin(),
+                      json={**body, "keys": {"openai": "sk-typed"}})
+    assert res.status_code == 200 and res.content == b"ID3fake"
+    assert res.headers["content-type"] == "audio/mpeg" and heard == [("cedar", "sk-typed")]

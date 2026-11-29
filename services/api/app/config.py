@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     gemini_api_key: str = ""
     openrouter_api_key: str = ""
+    # Sannidhi's voice in calls (see app.tts): openai | gemini | sarvam; empty = the
+    # device's own voice. VOICE_NAME is the character; empty = the provider's default.
+    voice_provider: str = ""
+    voice_name: str = ""
+    voice_model: str = ""
+    sarvam_api_key: str = ""
     # Turns on the admin page for the AI setup (keys, provider, models). Empty = off.
     # At least 16 characters; it also encrypts keys saved from that page.
     admin_token: str = ""

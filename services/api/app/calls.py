@@ -1,6 +1,8 @@
 """Check-in calls: start, take turns, finish (analyse, score, alert).
 
-The browser does speech recognition and the voice; the conversation runs here. With an
+The browser does speech recognition; the conversation runs here. Sannidhi's voice is
+the device's own unless one is chosen on the admin page (app.tts): then each line can be
+fetched as audio from /api/calls/{id}/voice/{n}. With an
 Anthropic key, Claude writes each line (app.voice.live) and reads the call afterwards;
 the scripted engine runs alongside every call, answers anything safety-related itself,
 and takes over if Claude is unavailable. Sessions live in memory: fine for one API process.
@@ -13,13 +15,13 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import alerts as alert_rules
-from app import llm
+from app import llm, tts
 from app.access import Level
 from app.auth import current_user, member_access
 from app.db import get_db
@@ -51,7 +53,11 @@ class CallSession:
     # Claude writes the lines while this is true; the first failure hands over to the script.
     live: bool = False
     done: bool = False
+    slow: bool = False  # the member is hard of hearing: a slower voice
     turns: list[dict] = field(default_factory=list)
+    # Sannidhi's lines in order, and the audio made for them so far.
+    said: list[str] = field(default_factory=list)
+    audio: dict[int, tts.Audio] = field(default_factory=dict)
     created: float = field(default_factory=time.monotonic)
 
 
@@ -60,6 +66,8 @@ _sessions: dict[str, CallSession] = {}
 
 class LineOut(BaseModel):
     text: str
+    # This line as audio at /api/calls/{call_id}/voice/{voice}; None = the device's voice.
+    voice: int | None = None
 
 
 class TurnOut(BaseModel):
@@ -113,7 +121,8 @@ def _session(call_id: str, user: User) -> CallSession:
 
 def _say(s: CallSession, line: Line) -> LineOut:
     s.turns.append({"who": "sannidhi", "text": line.text})
-    return LineOut(text=line.text)
+    s.said.append(line.text)
+    return LineOut(text=line.text, voice=len(s.said) - 1 if tts.choice() else None)
 
 
 @router.post("/start", response_model=StartOut)
@@ -140,7 +149,7 @@ def start_call(body: StartIn, user: User = Depends(current_user),
                            member_called=member_called)
     s = CallSession(id=uuid.uuid4().hex, member_id=member.id, started_by=user.id,
                     engine=engine, started_at=datetime.now(UTC), ctx=ctx,
-                    live=llm.live())
+                    live=llm.live(), slow="hard_of_hearing" in member.needs)
     _sessions[s.id] = s
     log.info("call %s started for %s (%s)", s.id, member.id, "live" if s.live else "script")
     opening = (Line(f"नमस्ते {name_hi}, मैं सन्निधि। आपने फ़ोन किया, बहुत अच्छा लगा। "
@@ -165,6 +174,21 @@ def take_turn(call_id: str, body: TurnIn, user: User = Depends(current_user)):
     else:
         raise HTTPException(422, "Send what the member said, or event=silence")
     return TurnOut(reply=_say(s, line), done=s.done, step=s.engine.step)
+
+
+@router.get("/{call_id}/voice/{n}")
+def line_voice(call_id: str, n: int, user: User = Depends(current_user)) -> Response:
+    """Sannidhi's nth line of this call, spoken in the chosen voice. 404 when there is no
+    voice (none chosen, or the provider failed): the app then uses the device's own."""
+    s = _session(call_id, user)
+    if not 0 <= n < len(s.said):
+        raise HTTPException(404, "No such line")
+    audio = s.audio.get(n) or tts.speak(s.said[n], slow=s.slow)
+    if not audio:
+        raise HTTPException(404, "No voice for this line; use the device's own")
+    s.audio[n] = audio
+    return Response(audio.data, media_type=audio.mime,
+                    headers={"Cache-Control": "private, max-age=3600"})
 
 
 def _next(s: CallSession, text: str) -> tuple[Line, bool]:

@@ -225,4 +225,7 @@ class AiSetup(Base):
     model: Mapped[str] = mapped_column(String(200), default="")
     summary_model: Mapped[str] = mapped_column(String(200), default="")
     keys_encrypted: Mapped[str] = mapped_column(Text, default="")
+    voice_provider: Mapped[str] = mapped_column(String(20), default="")
+    voice: Mapped[str] = mapped_column(String(100), default="")
+    voice_model: Mapped[str] = mapped_column(String(200), default="")
     saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

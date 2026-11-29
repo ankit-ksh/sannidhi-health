@@ -43,7 +43,7 @@ PROVIDERS: dict[str, Provider] = {
 
 
 def _key(name: str) -> str:
-    return ai_setup.current().keys.get(name, "")
+    return ai_setup.key(name)
 
 
 def active() -> Provider | None:
@@ -60,7 +60,9 @@ def live() -> bool:
     return active() is not None
 
 
-def model_for(p: Provider, smart: bool) -> str:
+def model_for(p: Provider, smart: bool, model: str | None = None) -> str:
+    if model:
+        return model
     c = ai_setup.current()
     if smart and c.summary_model:
         return c.summary_model
@@ -106,16 +108,18 @@ def ask_text(system: str, prompt: str, *, timeout: float, smart: bool = False) -
         return None
 
 
-def _text(p: Provider, system: str, prompt: str, timeout: float, smart: bool) -> str | None:
+def _text(p: Provider, system: str, prompt: str, timeout: float, smart: bool,
+          model: str | None = None) -> str | None:
     if p.base_url is None:
-        return _anthropic_text(p, system, prompt, timeout, smart)
-    return _chat(p, system, prompt, timeout, smart, json_mode=False)
+        return _anthropic_text(p, system, prompt, timeout, smart, model)
+    return _chat(p, system, prompt, timeout, smart, json_mode=False, model=model)
 
 
-def check(p: Provider) -> str | None:
+def check(p: Provider, model: str | None = None) -> str | None:
     """One tiny request to `p`: None when it answered, else what went wrong."""
     try:
-        reply = _text(p, "Reply with the single word OK.", "Are you there?", 20.0, False)
+        reply = _text(p, "Reply with the single word OK.", "Are you there?", 20.0, False,
+                      model)
     except httpx.HTTPStatusError as e:
         return _http_error(e)
     except Exception as e:  # noqa: BLE001 - shown to the admin as is
@@ -158,9 +162,9 @@ def _anthropic_json[T: BaseModel](p: Provider, system: str, prompt: str, schema:
 
 
 def _anthropic_text(p: Provider, system: str, prompt: str, timeout: float,
-                    smart: bool) -> str | None:
+                    smart: bool, model: str | None = None) -> str | None:
     response = _anthropic(timeout).messages.create(
-        model=model_for(p, smart),
+        model=model_for(p, smart, model),
         max_tokens=4000,
         output_config={"effort": "low"},
         system=system,
@@ -179,9 +183,9 @@ def _json_rule(schema: type[BaseModel]) -> str:
 
 
 def _chat(p: Provider, system: str, prompt: str, timeout: float, smart: bool,
-          json_mode: bool) -> str | None:
+          json_mode: bool, model: str | None = None) -> str | None:
     body: dict = {
-        "model": model_for(p, smart),
+        "model": model_for(p, smart, model),
         "messages": [{"role": "system", "content": system},
                      {"role": "user", "content": prompt}],
     }

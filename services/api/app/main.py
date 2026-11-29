@@ -14,7 +14,7 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app import alerts as alert_rules
-from app import llm, summary
+from app import llm, summary, tts
 from app.access import Level, Permissions, Role, permissions
 from app.ai_setup import router as admin_ai_router
 from app.auth import access_level, current_user, member_access
@@ -156,7 +156,8 @@ def _visible_members(db: Session, user: User) -> list[tuple[Member, Level]]:
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"ok": True, "mode": "live" if llm.live() else "demo", **llm.describe()}
+    return {"ok": True, "mode": "live" if llm.live() else "demo", **llm.describe(),
+            **tts.describe()}
 
 
 @app.get("/api/demo/users", response_model=list[UserOut])
