@@ -5,6 +5,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -14,8 +15,9 @@ import { Button, color, Dialog, font, space } from '@sannidhi/ui';
 import { useT } from '@/i18n';
 import type { Contact, TalkCall } from '@/lib/api';
 import { useDeclineCall, useIncomingCalls, usePhoneCall } from '@/lib/queries';
-import { callerTune, canTalkInApp, ring } from '@/lib/rtc/peer';
-import { TalkSession, type TalkState } from '@/lib/rtc/talk';
+import { canTalkInApp } from '@/lib/rtc/peer';
+import { type TalkPhase, TalkSession, type TalkState } from '@/lib/rtc/talk';
+import { callerTune, cue, ring } from '@/lib/sound';
 
 interface Talk {
   /** The call in progress, if any (it lives here, so it survives moving between pages). */
@@ -66,6 +68,17 @@ export function TalkProvider({ children }: { children: ReactNode }) {
   // While your call rings on their side, you hear a soft caller tune instead of silence.
   const waiting = state?.phase === 'dialing' || state?.phase === 'ringing';
   useEffect(() => (waiting ? callerTune() : undefined), [waiting]);
+
+  // A short phrase when the call connects, and another when it is over.
+  const phase = state?.phase;
+  const ended = state?.ended;
+  const was = useRef<TalkPhase | undefined>(undefined);
+  useEffect(() => {
+    const before = was.current;
+    was.current = phase;
+    if (phase === 'live' && before !== 'live') cue('connected');
+    if (phase === 'ended' && before && before !== 'ended' && ended !== 'failed') cue('ended');
+  }, [phase, ended]);
 
   const refresh = () => void qc.invalidateQueries({ queryKey: ['call-log'] });
 

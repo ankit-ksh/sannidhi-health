@@ -22,6 +22,7 @@ import { useCheckInCall } from '@/hooks/use-check-in-call';
 import { useT } from '@/i18n';
 import { useFormat } from '@/lib/format';
 import { useMember } from '@/lib/queries';
+import { cue } from '@/lib/sound';
 import { homeFor, useSession } from '@/lib/session';
 
 /**
@@ -41,6 +42,17 @@ export default function CallScreen() {
   const muted = call.muted && call.phase === 'listening';
   const home = user ? homeFor(user.role) : '/';
   const clock = useClock(live ? call.connectedAt : null);
+
+  // A short phrase when Sannidhi comes on the line, and another once the check-in is saved.
+  const wasLive = useRef(false);
+  const saved = call.phase === 'ended' && !!call.result;
+  useEffect(() => {
+    if (live && !wasLive.current) cue('connected');
+    wasLive.current = live;
+  }, [live]);
+  useEffect(() => {
+    if (saved) cue('saved');
+  }, [saved]);
   const [width, setWidth] = useState(0);
 
   const crumbs =

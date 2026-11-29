@@ -2,6 +2,7 @@ import { Redirect, router, Stack, usePathname } from 'expo-router';
 
 import { AppShell, color, type NavItem, useIsWide } from '@sannidhi/ui';
 import { Account } from '@/components/account';
+import { SoundCues } from '@/components/sound-cues';
 import { TalkProvider } from '@/components/talk';
 import { useT } from '@/i18n';
 import { navFor } from '@/lib/nav';
@@ -37,20 +38,21 @@ export default function SignedInLayout() {
 
   return (
     <TalkProvider>
-    <AppShell
-      nav={nav}
-      onHome={() => router.navigate(homeFor(user.role))}
-      account={(slot) => <Account {...slot} />}>
-      {/* Pages swap in place with a short fade: the app frame never moves. */}
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: color.bg },
-          animation: 'fade',
-          animationDuration: 150,
-        }}
-      />
-    </AppShell>
+      <SoundCues />
+      <AppShell
+        nav={nav}
+        onHome={() => router.navigate(homeFor(user.role))}
+        account={(slot) => <Account {...slot} />}>
+        {/* Pages swap in place with a short fade: the app frame never moves. */}
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: color.bg },
+            animation: 'fade',
+            animationDuration: 150,
+          }}
+        />
+      </AppShell>
     </TalkProvider>
   );
 }

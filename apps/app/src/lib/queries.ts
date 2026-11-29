@@ -311,6 +311,7 @@ export function useAlertCount() {
     queryKey: keys.alertCount,
     queryFn: () => api<{ new: number }>('/api/alerts/count'),
     enabled: useSignedIn(),
+    refetchInterval: 30_000, // keeps the badge (and the alert sound) current
   });
 }
 

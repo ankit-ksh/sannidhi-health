@@ -28,11 +28,3 @@ export class Peer {
 
   close() {}
 }
-
-export function ring(): () => void {
-  return () => {};
-}
-
-export function callerTune(): () => void {
-  return () => {};
-}

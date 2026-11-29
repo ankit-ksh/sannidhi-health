@@ -184,6 +184,11 @@ export const en = {
     languageHint: 'The whole app uses one language at a time.',
     account: 'Account',
     profileHint: 'Your name and role. Switch to another person.',
+    sounds: 'Sounds',
+    soundsHint:
+      'Soft classical tunes for calls, and a short note when a message or alert arrives.',
+    soundsOn: 'On',
+    soundsOff: 'Off',
   },
 
   home: {

@@ -33,13 +33,16 @@ import {
   useOpenDirect,
   useSendMessage,
 } from '@/lib/queries';
+import { cue } from '@/lib/sound';
 import { useListState } from '@/lib/use-list';
 
 /** What a chat is called: a member's care group, or the other person in a private chat. */
 export function useChatTitle() {
   const t = useT();
   return (c: ChatItem) =>
-    c.kind === 'group' ? t.chat.group(c.member_name) : t.chat.direct(c.other_name ?? '', c.member_name);
+    c.kind === 'group'
+      ? t.chat.group(c.member_name)
+      : t.chat.direct(c.other_name ?? '', c.member_name);
 }
 
 /**
@@ -75,7 +78,13 @@ export function ChatInbox({ openId }: { openId?: number }) {
         ) : items.length ? (
           <ScrollView>
             {items.map((c, i) => (
-              <ChatRow key={c.id} c={c} first={i === 0} on={c.id === open} onPress={() => setPicked(c.id)} />
+              <ChatRow
+                key={c.id}
+                c={c}
+                first={i === 0}
+                on={c.id === open}
+                onPress={() => setPicked(c.id)}
+              />
             ))}
           </ScrollView>
         ) : (
@@ -83,7 +92,13 @@ export function ChatInbox({ openId }: { openId?: number }) {
         )}
         {chats.data && chats.data.total > list.size ? (
           <View style={styles.foot}>
-            <Pager page={list.page} size={list.size} total={chats.data.total} onPage={list.setPage} busy={chats.isFetching} />
+            <Pager
+              page={list.page}
+              size={list.size}
+              total={chats.data.total}
+              onPage={list.setPage}
+              busy={chats.isFetching}
+            />
           </View>
         ) : null}
       </View>
@@ -116,7 +131,17 @@ export function ChatInbox({ openId }: { openId?: number }) {
   );
 }
 
-function ChatRow({ c, first, on, onPress }: { c: ChatItem; first: boolean; on: boolean; onPress: () => void }) {
+function ChatRow({
+  c,
+  first,
+  on,
+  onPress,
+}: {
+  c: ChatItem;
+  first: boolean;
+  on: boolean;
+  onPress: () => void;
+}) {
   const title = useChatTitle()(c);
   const { relativeDay } = useFormat();
   return (
@@ -178,7 +203,15 @@ function ChatThreadView({ id, onBack }: { id: number; onBack: () => void }) {
   const submit = () => {
     const body = text.trim();
     if (!body) return;
-    send.mutate({ text: body }, { onSuccess: () => setText('') });
+    send.mutate(
+      { text: body },
+      {
+        onSuccess: () => {
+          setText('');
+          cue('sent');
+        },
+      },
+    );
   };
 
   return (
@@ -217,13 +250,21 @@ function ChatThreadView({ id, onBack }: { id: number; onBack: () => void }) {
             </View>
           ) : null}
           {data.has_more ? (
-            <Pressable accessibilityRole="button" onPress={() => setSize((s) => s + PAGE)} style={styles.earlier}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setSize((s) => s + PAGE)}
+              style={styles.earlier}>
               <Text style={styles.earlierText}>{t.chat.earlier}</Text>
             </Pressable>
           ) : null}
           {data.items.length ? (
             data.items.map((m, i) => (
-              <Bubble key={m.id} m={m} memberId={data.chat.member_id} newAuthor={i === 0 || data.items[i - 1].author_id !== m.author_id} />
+              <Bubble
+                key={m.id}
+                m={m}
+                memberId={data.chat.member_id}
+                newAuthor={i === 0 || data.items[i - 1].author_id !== m.author_id}
+              />
             ))
           ) : (
             <Small style={{ textAlign: 'center' }}>{t.chat.none}</Small>
@@ -254,8 +295,16 @@ function ChatThreadView({ id, onBack }: { id: number; onBack: () => void }) {
           accessibilityLabel={t.chat.sendA11y}
           disabled={!text.trim() || send.isPending}
           onPress={submit}
-          style={({ pressed }) => [styles.send, (!text.trim() || send.isPending) && { opacity: 0.4 }, pressed && { opacity: 0.85 }]}>
-          {send.isPending ? <Dots size="sm" tint={color.primaryText} /> : <Icon name="send" size={20} color={color.primaryText} />}
+          style={({ pressed }) => [
+            styles.send,
+            (!text.trim() || send.isPending) && { opacity: 0.4 },
+            pressed && { opacity: 0.85 },
+          ]}>
+          {send.isPending ? (
+            <Dots size="sm" tint={color.primaryText} />
+          ) : (
+            <Icon name="send" size={20} color={color.primaryText} />
+          )}
         </Pressable>
       </View>
       {send.error ? (
@@ -267,14 +316,31 @@ function ChatThreadView({ id, onBack }: { id: number; onBack: () => void }) {
   );
 }
 
-function Bubble({ m, memberId, newAuthor }: { m: ChatMessage; memberId: string; newAuthor: boolean }) {
+function Bubble({
+  m,
+  memberId,
+  newAuthor,
+}: {
+  m: ChatMessage;
+  memberId: string;
+  newAuthor: boolean;
+}) {
   const t = useT();
   const { relativeDay } = useFormat();
   const sannidhi = m.author_id == null;
   return (
-    <View style={[styles.bubbleRow, m.mine && { alignItems: 'flex-end' }, !newAuthor && { marginTop: -space.sm }]}>
+    <View
+      style={[
+        styles.bubbleRow,
+        m.mine && { alignItems: 'flex-end' },
+        !newAuthor && { marginTop: -space.sm },
+      ]}>
       {newAuthor && !m.mine ? <Text style={styles.author}>{m.author}</Text> : null}
-      <View style={[styles.bubble, m.mine ? styles.bubbleMine : sannidhi ? styles.bubbleSannidhi : styles.bubbleTheirs]}>
+      <View
+        style={[
+          styles.bubble,
+          m.mine ? styles.bubbleMine : sannidhi ? styles.bubbleSannidhi : styles.bubbleTheirs,
+        ]}>
         {m.call ? (
           <View style={styles.callCard}>
             <View style={styles.callTop}>
@@ -286,7 +352,9 @@ function Bubble({ m, memberId, newAuthor }: { m: ChatMessage; memberId: string; 
             </View>
             <Text style={styles.callText}>{m.call.summary ?? t.chat.hiddenCall}</Text>
             {m.call.summary ? (
-              <Pressable accessibilityRole="link" onPress={() => router.push(`/member/${memberId}/calls` as never)}>
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => router.push(`/member/${memberId}/calls` as never)}>
                 <Text style={styles.link}>{t.chat.openCall}</Text>
               </Pressable>
             ) : null}
@@ -323,7 +391,12 @@ function NewChat({ onClose, onOpened }: { onClose: () => void; onOpened: (id: nu
             disabled={!about || !target}
             loading={openDirect.isPending}
             onPress={() =>
-              about && target && openDirect.mutate({ member_id: about, user_id: target }, { onSuccess: (c) => onOpened(c.id) })
+              about &&
+              target &&
+              openDirect.mutate(
+                { member_id: about, user_id: target },
+                { onSuccess: (c) => onOpened(c.id) },
+              )
             }
           />
         </>
@@ -376,7 +449,12 @@ const styles = StyleSheet.create({
   },
   center: { alignItems: 'center', justifyContent: 'center', padding: space.xl },
   empty: { padding: space.xl, textAlign: 'center', color: color.textMuted, fontSize: font.body },
-  foot: { borderTopWidth: 1, borderTopColor: color.border, paddingHorizontal: space.md, paddingVertical: space.xs },
+  foot: {
+    borderTopWidth: 1,
+    borderTopColor: color.border,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -419,7 +497,13 @@ const styles = StyleSheet.create({
     borderBottomColor: color.border,
     gap: 2,
   },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', marginBottom: space.xs },
+  back: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    alignSelf: 'flex-start',
+    marginBottom: space.xs,
+  },
   backText: { fontSize: font.small, fontWeight: '700', color: color.primary },
   headTitle: { fontSize: font.large, fontWeight: '700', color: color.text },
   headPeople: { fontSize: font.small, color: color.textMuted },
@@ -436,7 +520,13 @@ const styles = StyleSheet.create({
   earlierText: { fontSize: font.small, fontWeight: '700', color: color.primary },
   bubbleRow: { alignItems: 'flex-start', gap: 2 },
   author: { fontSize: 12, fontWeight: '700', color: color.textMuted, marginLeft: space.sm },
-  bubble: { maxWidth: '82%', paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.lg, gap: 4 },
+  bubble: {
+    maxWidth: '82%',
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.lg,
+    gap: 4,
+  },
   bubbleMine: { backgroundColor: color.primarySoft, borderBottomRightRadius: 4 },
   bubbleTheirs: { backgroundColor: color.bg, borderBottomLeftRadius: 4 },
   bubbleSannidhi: { backgroundColor: '#FFF6E5', borderBottomLeftRadius: 4 },

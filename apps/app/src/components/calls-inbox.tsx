@@ -21,6 +21,7 @@ import { useT } from '@/i18n';
 import type { CallItem } from '@/lib/api';
 import { useFormat } from '@/lib/format';
 import { useChats, useMemberCalls, useSendMessage } from '@/lib/queries';
+import { cue } from '@/lib/sound';
 import { useListState } from '@/lib/use-list';
 
 /**
@@ -40,7 +41,11 @@ export function CallsInbox({ memberId }: { memberId: string }) {
   const listPane = (
     <View style={styles.pane}>
       <ListToolbar>
-        <SearchField value={list.search} onChange={list.setSearch} placeholder={t.tables.searchCalls} />
+        <SearchField
+          value={list.search}
+          onChange={list.setSearch}
+          placeholder={t.tables.searchCalls}
+        />
         <FilterMenu
           groups={[
             {
@@ -107,10 +112,7 @@ export function CallsInbox({ memberId }: { memberId: string }) {
       list={listPane}
       detail={
         open ? (
-          <CallDetail
-            call={open}
-            onBack={picked ? () => setPicked(null) : undefined}
-          />
+          <CallDetail call={open} onBack={picked ? () => setPicked(null) : undefined} />
         ) : (
           <View style={[styles.detailBox, styles.center]}>
             <Small>{t.tables.pickCall}</Small>
@@ -224,7 +226,7 @@ function ShareCall({ call, memberId }: { call: CallItem; memberId: string }) {
     <Pressable
       accessibilityRole="button"
       disabled={send.isPending}
-      onPress={() => send.mutate({ call_id: call.id })}
+      onPress={() => send.mutate({ call_id: call.id }, { onSuccess: () => cue('sent') })}
       style={styles.shareRow}>
       <Icon name="share-outline" size={16} color={color.primary} />
       <Text style={styles.shareText}>{t.chat.share}</Text>
@@ -306,9 +308,12 @@ function CallDetail({ call, onBack }: { call: CallItem; onBack?: () => void }) {
                 const newSpeaker = i === 0 || call.transcript![i - 1].who !== line.who;
                 return (
                   <View key={i} style={[styles.bubbleRow, mine && { justifyContent: 'flex-end' }]}>
-                    <View style={[styles.bubble, mine ? styles.bubbleMember : styles.bubbleSannidhi]}>
+                    <View
+                      style={[styles.bubble, mine ? styles.bubbleMember : styles.bubbleSannidhi]}>
                       {newSpeaker ? (
-                        <Text style={styles.bubbleWho}>{mine ? call.member_name : t.calls.sannidhi}</Text>
+                        <Text style={styles.bubbleWho}>
+                          {mine ? call.member_name : t.calls.sannidhi}
+                        </Text>
                       ) : null}
                       <Text style={styles.bubbleText}>{line.text}</Text>
                     </View>
@@ -341,7 +346,12 @@ const styles = StyleSheet.create({
     borderColor: color.border,
     overflow: 'hidden',
   },
-  listFoot: { borderTopWidth: 1, borderTopColor: color.border, paddingHorizontal: space.md, paddingVertical: space.xs },
+  listFoot: {
+    borderTopWidth: 1,
+    borderTopColor: color.border,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+  },
   empty: { padding: space.xl, textAlign: 'center', color: color.textMuted, fontSize: font.body },
   item: {
     paddingHorizontal: space.lg,
@@ -389,10 +399,22 @@ const styles = StyleSheet.create({
   factValue: { fontSize: font.large, fontWeight: '700', color: color.text },
   factLabel: { fontSize: font.small, color: color.textMuted },
   block: { gap: space.sm },
-  blockTitle: { fontSize: font.small, fontWeight: '700', color: color.textMuted, textTransform: 'uppercase', letterSpacing: 0.5 },
+  blockTitle: {
+    fontSize: font.small,
+    fontWeight: '700',
+    color: color.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
   body: { fontSize: font.body, color: color.text, lineHeight: 27 },
   bubbleRow: { flexDirection: 'row' },
-  bubble: { maxWidth: '80%', paddingHorizontal: space.lg, paddingVertical: space.sm, borderRadius: radius.lg, gap: 2 },
+  bubble: {
+    maxWidth: '80%',
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+    borderRadius: radius.lg,
+    gap: 2,
+  },
   bubbleSannidhi: { backgroundColor: color.bg, borderTopLeftRadius: 4 },
   bubbleMember: { backgroundColor: color.primarySoft, borderTopRightRadius: 4 },
   bubbleWho: { fontSize: 13, fontWeight: '700', color: color.textMuted },
