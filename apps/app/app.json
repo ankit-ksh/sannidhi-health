@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Sannidhi",
+    "name": "Sannidhi Health",
     "slug": "sannidhi",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -24,7 +24,7 @@
     "web": {
       "output": "single",
       "favicon": "./assets/images/favicon.png",
-      "name": "Sannidhi"
+      "name": "Sannidhi Health"
     },
     "plugins": [
       "expo-router",

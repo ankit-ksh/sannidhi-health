@@ -3,7 +3,7 @@
  * so a screen can never mix languages or miss a translation.
  */
 export const en = {
-  appName: 'Sannidhi',
+  appName: 'Sannidhi Health',
   tagline: 'AI voice check-ins that notice when someone is slipping, before it becomes a crisis.',
 
   landing: {

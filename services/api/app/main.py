@@ -1,4 +1,4 @@
-"""Sannidhi API.
+"""Sannidhi Health API.
 
 Sign-in and access checks live in app.auth; live calls in app.calls.
 """
@@ -44,7 +44,7 @@ from app.talk import router as talk_router
 IST = ZoneInfo("Asia/Kolkata")
 settings = get_settings()
 
-app = FastAPI(title="Sannidhi API", version="0.1.0")
+app = FastAPI(title="Sannidhi Health API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in settings.cors_origins.split(",")],

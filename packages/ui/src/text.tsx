@@ -34,7 +34,7 @@ export interface UiText {
 }
 
 const english: UiText = {
-  appName: 'Sannidhi',
+  appName: 'Sannidhi Health',
   loading: 'Loading…',
   error: 'Something went wrong.',
   tryAgain: 'Try again',

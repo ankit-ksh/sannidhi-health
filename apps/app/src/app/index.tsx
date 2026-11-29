@@ -63,7 +63,10 @@ function Marketing() {
           <Brand />
           <View style={styles.headerActions}>
             <LanguageMenu />
-            <Button label={user ? l.continueApp : l.openApp} onPress={openApp} />
+            {/* Phones: the hero's own button is right below; the header keeps the name. */}
+            {width >= 600 ? (
+              <Button label={user ? l.continueApp : l.openApp} onPress={openApp} />
+            ) : null}
           </View>
         </View>
       </View>

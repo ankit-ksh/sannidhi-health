@@ -1,4 +1,4 @@
-# Sannidhi
+# Sannidhi Health
 
 **AI voice check-ins that notice when someone is slipping, before it becomes a crisis.**
 

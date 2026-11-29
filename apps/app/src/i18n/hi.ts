@@ -2,7 +2,7 @@ import type { Dict } from './en';
 
 /** हिंदी, देवनागरी में। Never romanised Hindi; product names (Wispr Flow) stay as they are. */
 export const hi: Dict = {
-  appName: 'सन्निधि',
+  appName: 'सन्निधि स्वास्थ्य',
   tagline: 'AI आवाज़ से हालचाल, जो समय रहते पहचान ले कि किसी को सहारे की ज़रूरत है।',
 
   landing: {
