@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Body, color, Icon, radius, Small, space, StatusBadge } from '@sannidhi/ui';
+import { Body, color, Icon, Small, space, StatusBadge } from '@sannidhi/ui';
 import { NewMark } from '@/components/alerts-table';
 import { QueryView } from '@/components/query-view';
 import { useT } from '@/i18n';

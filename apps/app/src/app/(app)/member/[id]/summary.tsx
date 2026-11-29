@@ -13,7 +13,6 @@ import {
   font,
   Icon,
   type IconName,
-  radius,
   Section,
   Segmented,
   Small,

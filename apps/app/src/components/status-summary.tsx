@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { color, font, Icon, radius, space, status, type Status } from '@sannidhi/ui';
+import { color, font, Icon, space, status, type Status } from '@sannidhi/ui';
 import { useT } from '@/i18n';
 
 const ORDER: Status[] = ['red', 'amber', 'green'];

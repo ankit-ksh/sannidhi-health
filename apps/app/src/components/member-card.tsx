@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { color, font, radius, Small, space, StatusBadge } from '@sannidhi/ui';
+import { color, font, Small, space, StatusBadge } from '@sannidhi/ui';
 import { useT } from '@/i18n';
 import type { MemberSummary } from '@/lib/api';
 import { useFormat } from '@/lib/format';
