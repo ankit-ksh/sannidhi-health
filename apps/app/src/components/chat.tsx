@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
   Button,
   color,
+  Composer,
   Dialog,
   Dots,
   ErrorState,
@@ -21,7 +22,6 @@ import {
   space,
   SplitView,
   StatusBadge,
-  touch,
   useIsWide,
 } from '@sannidhi/ui';
 import { useT } from '@/i18n';
@@ -285,39 +285,15 @@ function ChatThreadView({ id }: { id: number }) {
       )}
 
       <View style={styles.composer}>
-        <TextInput
+        <Composer
           accessibilityLabel={t.chat.placeholder}
           value={text}
           onChangeText={setText}
+          onSend={submit}
           placeholder={t.chat.placeholder}
-          placeholderTextColor={color.textMuted}
-          multiline
-          style={styles.input}
-          onKeyPress={(e) => {
-            // Web: Enter sends, Shift+Enter makes a new line.
-            const ev = e.nativeEvent as { key: string; shiftKey?: boolean };
-            if (ev.key === 'Enter' && !ev.shiftKey) {
-              (e as unknown as { preventDefault?: () => void }).preventDefault?.();
-              submit();
-            }
-          }}
+          sendLabel={t.chat.sendA11y}
+          busy={send.isPending}
         />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t.chat.sendA11y}
-          disabled={!text.trim() || send.isPending}
-          onPress={submit}
-          style={({ pressed }) => [
-            styles.send,
-            (!text.trim() || send.isPending) && { opacity: 0.4 },
-            pressed && { opacity: 0.85 },
-          ]}>
-          {send.isPending ? (
-            <Dots size="sm" tint={color.primaryText} />
-          ) : (
-            <Icon name="send" size={20} color={color.primaryText} />
-          )}
-        </Pressable>
       </View>
       {send.error ? (
         <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
@@ -548,33 +524,11 @@ const styles = StyleSheet.create({
   callText: { fontSize: font.small, lineHeight: 21, color: color.text },
   link: { fontSize: font.small, fontWeight: '700', color: color.primary },
   composer: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: space.sm,
-    padding: space.md,
+    paddingHorizontal: space.md,
+    paddingTop: space.sm,
+    paddingBottom: space.md,
     borderTopWidth: 1,
     borderTopColor: color.border,
-  },
-  input: {
-    flex: 1,
-    minHeight: touch,
-    maxHeight: 140,
-    paddingHorizontal: space.md,
-    paddingVertical: 14,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: color.border,
-    backgroundColor: color.surface,
-    fontSize: font.body,
-    color: color.text,
-  },
-  send: {
-    width: touch,
-    height: touch,
-    borderRadius: touch / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: color.primary,
   },
   field: { gap: space.xs },
 });

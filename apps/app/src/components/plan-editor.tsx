@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   Chip,
+  Composer,
   color,
   ErrorText,
   FieldLabel,
@@ -187,26 +188,17 @@ export function PlanEditor({
           />
         </View>
       ))}
-      <View style={styles.add}>
-        <View style={{ flex: 1, minWidth: 220 }}>
-          <TextField
-            accessibilityLabel={t.plan.ownA11y}
-            value={question}
-            onChangeText={setQuestion}
-            placeholder={t.plan.ownPlaceholder}
-            maxLength={200}
-            onSubmitEditing={addQuestion}
-            returnKeyType="done"
-          />
-        </View>
-        <Button
-          label={t.plan.ownAdd}
-          icon="add"
-          variant="secondary"
-          disabled={!question.trim()}
-          onPress={addQuestion}
-        />
-      </View>
+      <Composer
+        accessibilityLabel={t.plan.ownA11y}
+        value={question}
+        onChangeText={setQuestion}
+        onSend={addQuestion}
+        placeholder={t.plan.ownPlaceholder}
+        sendLabel={t.plan.ownAdd}
+        sendIcon="add"
+        maxLength={200}
+        singleLine
+      />
 
       {callers?.length ? (
         <>
@@ -274,5 +266,4 @@ const styles = StyleSheet.create({
     borderColor: color.border,
   },
   questionText: { flex: 1, fontSize: font.body, color: color.text, paddingVertical: space.sm },
-  add: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
 });

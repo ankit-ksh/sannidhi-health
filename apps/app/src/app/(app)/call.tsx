@@ -15,7 +15,7 @@ import {
   Small,
   space,
   StatusBadge,
-  TextField,
+  Composer,
 } from '@sannidhi/ui';
 import { CallControl, useClock } from '@/components/call-controls';
 import { CallOrb } from '@/components/call-orb';
@@ -294,16 +294,16 @@ function TypedAnswer({ onSend }: { onSend: (text: string) => void }) {
   };
   return (
     <View style={styles.typed}>
-      <TextField
+      <Composer
         value={text}
         onChangeText={setText}
-        onSubmitEditing={send}
+        onSend={send}
         placeholder={t.call.answerPlaceholder}
         accessibilityLabel={t.call.answerA11y}
+        sendLabel={t.call.send}
         autoFocus
-        style={{ flex: 1 }}
+        singleLine
       />
-      <Button label={t.call.send} onPress={send} />
     </View>
   );
 }
