@@ -4,11 +4,11 @@
  */
 export * from './tokens';
 export * from './components';
-export * from './confirm';
 export * from './controls';
 export * from './icon';
 export * from './loader';
 export * from './logo';
+export * from './overlay';
 export * from './shell';
 export * from './table';
 export * from './text';

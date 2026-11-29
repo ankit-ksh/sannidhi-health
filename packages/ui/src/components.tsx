@@ -318,13 +318,14 @@ export function Button({
 }: {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   disabled?: boolean;
   loading?: boolean;
   accessibilityHint?: string;
   style?: StyleProp<ViewStyle>;
 }) {
   const isDisabled = disabled || loading;
+  const filled = variant === 'primary' || variant === 'danger';
   return (
     <Pressable
       accessibilityRole="button"
@@ -338,17 +339,18 @@ export function Button({
         variant === 'primary' && styles.buttonPrimary,
         variant === 'secondary' && styles.buttonSecondary,
         variant === 'ghost' && styles.buttonGhost,
+        variant === 'danger' && styles.buttonDanger,
         pressed && { opacity: 0.85 },
         isDisabled && { opacity: 0.5 },
         style,
       ]}>
       {loading ? (
-        <Dots size="sm" tint={variant === 'primary' ? color.primaryText : color.primary} />
+        <Dots size="sm" tint={filled ? color.primaryText : color.primary} />
       ) : (
         <Text
           style={[
             styles.buttonText,
-            variant === 'primary' ? { color: color.primaryText } : { color: color.primary },
+            filled ? { color: color.primaryText } : { color: color.primary },
           ]}>
           {label}
         </Text>
@@ -602,6 +604,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonPrimary: { backgroundColor: color.primary },
+  buttonDanger: { backgroundColor: color.danger },
   buttonSecondary: {
     backgroundColor: color.surface,
     borderWidth: 2,
