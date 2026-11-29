@@ -10,3 +10,4 @@ export * from './logo';
 export * from './shell';
 export * from './table';
 export * from './text';
+export * from './web-styles';

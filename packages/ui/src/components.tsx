@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type StyleProp,
   type TextInputProps,
@@ -376,6 +377,15 @@ export function StatusBadge({ value, size = 'md' }: { value: Status | null; size
 }
 
 /**
+ * The buttons under a form. Wide screens: normal-sized buttons at the bottom right, the
+ * main action last (rightmost). Phones: one full-width button per row, easy to tap.
+ */
+export function FormActions({ children }: { children: ReactNode }) {
+  const wide = useWindowDimensions().width >= layout.wide;
+  return <View style={wide ? styles.formActionsWide : styles.formActionsNarrow}>{children}</View>;
+}
+
+/**
  * A choice. Several can be on (days, topics): filled when on. `single` is one-of-many
  * (language): a radio dot, so the two kinds never look alike.
  */
@@ -576,6 +586,14 @@ const styles = StyleSheet.create({
     padding: space.lg,
     gap: space.md,
   },
+  formActionsWide: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: space.sm,
+  },
+  formActionsNarrow: { alignItems: 'stretch', gap: space.sm },
   button: {
     minHeight: touch,
     borderRadius: radius.md,
