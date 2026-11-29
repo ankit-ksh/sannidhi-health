@@ -115,6 +115,16 @@ export function useMemberCalls(id: string, params: ListParams = {}) {
   });
 }
 
+/** Who is in a member's Care Circle: lead caretakers first, searchable, paged. */
+export function useCirclePeople(id: string, params: ListParams = {}) {
+  return useQuery({
+    queryKey: [...keys.member(id), 'circle', params] as const,
+    queryFn: () => api<Page<CirclePerson>>(`/api/members/${id}/circle${query(params)}`),
+    enabled: useSignedIn(),
+    placeholderData: keepPreviousData,
+  });
+}
+
 /** A member's calls between two days (no start = since the first call), summarised. */
 export function useRangeSummary(id: string, range: { start?: string; end?: string }) {
   return useQuery({
@@ -193,7 +203,14 @@ export function useCircle(memberId: string) {
       onSuccess: done,
     }),
     change: useMutation({
-      mutationFn: ({ userId, ...p }: { userId: string; access_level: AccessLevel }) =>
+      mutationFn: ({
+        userId,
+        ...p
+      }: {
+        userId: string;
+        access_level?: AccessLevel;
+        relation?: string;
+      }) =>
         api<CirclePerson[]>(`${base}/${userId}`, { method: 'PATCH', body: JSON.stringify(p) }),
       onSuccess: done,
     }),

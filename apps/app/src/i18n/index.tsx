@@ -75,6 +75,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       error: t.common.error,
       tryAgain: t.common.tryAgain,
       cancel: t.common.cancel,
+      close: t.common.close,
       home: t.common.home,
       expand: t.nav.expand,
       collapse: t.nav.collapse,
