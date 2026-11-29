@@ -1,11 +1,11 @@
 import { createElement } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { color, font, radius, space, touch } from './tokens';
 
 type HoverState = { pressed: boolean; hovered?: boolean };
 
-/** One of a few choices, side by side (scrolls sideways when narrow). */
+/** One of a few choices, side by side (wraps onto a second line when narrow). */
 export function Segmented<T extends string>({
   label,
   options,
@@ -18,12 +18,7 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      accessibilityRole="radiogroup"
-      accessibilityLabel={label}
-      contentContainerStyle={styles.row}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.row}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -41,7 +36,7 @@ export function Segmented<T extends string>({
           </Pressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -104,7 +99,7 @@ const webInput = {
 };
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs },
   option: {
     minHeight: 40,
     justifyContent: 'center',

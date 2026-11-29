@@ -59,7 +59,10 @@ export function Page({
         // Pinned above the scrolling content, so "where am I" never scrolls away.
         <View style={styles.crumbBar}>
           <View style={styles.crumbInner}>
-            <Breadcrumbs items={crumbs} />
+            {/* The rule spans the content column only, never into the sidebar's gutter. */}
+            <View style={styles.crumbRule}>
+              <Breadcrumbs items={crumbs} />
+            </View>
           </View>
         </View>
       ) : null}
@@ -511,14 +514,14 @@ const styles = StyleSheet.create({
   },
   linkTitle: { fontSize: font.body, fontWeight: '700', color: color.text },
   linkHint: { fontSize: font.small, color: color.textMuted },
-  crumbBar: { borderBottomWidth: 1, borderBottomColor: color.border, backgroundColor: color.bg },
+  crumbBar: { backgroundColor: color.bg },
+  crumbRule: { borderBottomWidth: 1, borderBottomColor: color.border, paddingBottom: space.sm },
   crumbInner: {
     width: '100%',
     maxWidth: layout.content,
     alignSelf: 'center',
     paddingHorizontal: space.lg,
     paddingTop: space.lg,
-    paddingBottom: space.sm,
   },
   crumbs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: space.xs },
   crumb: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginRight: space.xs },

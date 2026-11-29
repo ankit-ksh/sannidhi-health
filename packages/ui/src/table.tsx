@@ -10,7 +10,6 @@ import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -91,12 +90,7 @@ export function FilterChips({
   const text = useUiText();
   const all: FilterOption = { value: '', label: text.all };
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      accessibilityRole="radiogroup"
-      accessibilityLabel={label}
-      contentContainerStyle={styles.filters}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.filters}>
       {showLabel ? <Text style={styles.filterLabel}>{label}</Text> : null}
       {[all, ...options].map((o) => {
         const selected = (value ?? '') === o.value;
@@ -115,7 +109,7 @@ export function FilterChips({
           </Pressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -444,7 +438,7 @@ const styles = StyleSheet.create({
     // @ts-expect-error web only: no browser focus ring inside our own border
     outlineStyle: 'none',
   },
-  filters: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs },
   filterLabel: { fontSize: font.small, color: color.textMuted, marginRight: space.xs },
   filter: {
     minHeight: 36,
