@@ -13,7 +13,17 @@ from sqlalchemy.orm import Session
 
 from app import alerts as alert_rules
 from app.i18n import localize
-from app.models import Alert, Call, CarePlan, CircleLink, Member, User
+from app.models import (
+    Alert,
+    Call,
+    CarePlan,
+    CircleLink,
+    Conversation,
+    ConversationPerson,
+    Member,
+    Message,
+    User,
+)
 
 IST = ZoneInfo("Asia/Kolkata")
 WEEKDAY = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}
@@ -188,8 +198,59 @@ def seed(db: Session) -> bool:
                 family_message=alert_rules.family_message(m["preferred_name"], verdict.status),
                 created_at=latest.started_at + timedelta(minutes=6),
             ))
+    _seed_chats(db, now)
     db.commit()
     return True
+
+
+# (chat, minutes ago, author or None for Sannidhi, text, share the latest call?)
+CHATS = {
+    "ravi": [
+        (2900, "dr-meera", "Hello everyone. This group is for anything about Ravi's care. "
+                           "I read it during clinic hours.", False),
+        (2880, "sunita", "Thank you doctor. He sounded tired on the phone yesterday.", False),
+        (380, "dr-meera", "Sharing Thursday's check-in. Mood is lower than his usual and he "
+                          "missed medicines for two days.", True),
+        (360, "sunita", "I will go over this evening and make sure he takes them.", False),
+        (330, "arjun", "I can drop by on Saturday morning too.", False),
+    ],
+    "kamla": [
+        (4300, "priya", "Amma enjoyed the call today, she said the voice was very polite.",
+         False),
+        (4200, "dr-meera", "Good to hear. Her sleep has been steady this month.", False),
+        (1500, "kamla", "मैं ठीक हूँ बेटा। आज मंदिर गई थी।", False),
+        (1490, "priya", "बहुत अच्छा अम्मा! शाम को फ़ोन करूँगी।", False),
+    ],
+}
+
+
+def _seed_chats(db: Session, now: datetime) -> None:
+    """A few real-looking conversations so the chat is not empty in the demo."""
+    for member_id, lines in CHATS.items():
+        group = Conversation(member_id=member_id, kind="group",
+                             created_at=now - timedelta(days=5))
+        db.add(group)
+        db.flush()
+        latest = db.scalar(select(Call).where(Call.member_id == member_id)
+                           .order_by(Call.started_at.desc()).limit(1))
+        for minutes, author, text, share in lines:
+            db.add(Message(conversation_id=group.id, author_id=author, text=text,
+                           call_id=latest.id if share and latest else None,
+                           created_at=now - timedelta(minutes=minutes)))
+    # A private word between Ravi's mother and his doctor.
+    direct = Conversation(member_id="ravi", kind="direct", created_at=now - timedelta(days=1))
+    db.add(direct)
+    db.flush()
+    db.add_all([ConversationPerson(conversation_id=direct.id, user_id="sunita"),
+                ConversationPerson(conversation_id=direct.id, user_id="dr-meera")])
+    db.add_all([
+        Message(conversation_id=direct.id, author_id="sunita",
+                text="Doctor, should I tell him I saw the summary? I don't want him to feel "
+                     "watched.", created_at=now - timedelta(minutes=300)),
+        Message(conversation_id=direct.id, author_id="dr-meera",
+                text="Gently, yes. Ask how he is sleeping rather than about the medicines "
+                     "first.", created_at=now - timedelta(minutes=280)),
+    ])
 
 
 if __name__ == "__main__":

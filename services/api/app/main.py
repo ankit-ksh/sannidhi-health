@@ -18,6 +18,7 @@ from app import summary
 from app.access import Level, Permissions, Role, permissions
 from app.auth import access_level, current_user, member_access
 from app.calls import router as calls_router
+from app.chat import router as chat_router
 from app.config import get_settings
 from app.db import get_db
 from app.i18n import Lang, current_lang, localize, parse_lang, request_lang
@@ -50,6 +51,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(calls_router)
+app.include_router(chat_router)
 
 
 @app.middleware("http")
