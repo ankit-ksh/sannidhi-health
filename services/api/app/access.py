@@ -35,6 +35,7 @@ class Permissions:
     see_transcripts: bool = False
     see_speech_markers: bool = False
     edit_plan: bool = False
+    manage_circle: bool = False  # add or remove caretakers, change the lead caretaker
 
 
 PERMISSIONS: dict[Level, Permissions] = {
@@ -47,11 +48,12 @@ PERMISSIONS: dict[Level, Permissions] = {
     Level.PRIMARY: Permissions(
         see_status=True, see_alerts=True, add_observation=True,
         see_summaries=True, see_scores=True, see_transcripts=True, edit_plan=True,
+        manage_circle=True,
     ),
     Level.FULL: Permissions(
         see_status=True, see_alerts=True, see_alert_reason=True, add_observation=True,
         see_summaries=True, see_scores=True, see_transcripts=True,
-        see_speech_markers=True, edit_plan=True,
+        see_speech_markers=True, edit_plan=True, manage_circle=True,
     ),
     Level.SELF: Permissions(see_status=False, see_summaries=True),
 }

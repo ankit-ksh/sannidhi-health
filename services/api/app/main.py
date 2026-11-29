@@ -4,6 +4,7 @@ Sign-in and access checks live in app.auth; live calls in app.calls.
 """
 
 from datetime import UTC, date, datetime, time, timedelta
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -226,11 +227,7 @@ def get_member(member_id: str, user: User = Depends(current_user),
         language=member.language,
         needs=member.needs if level in (Level.FULL, Level.PRIMARY) else [],
         care_lead=UserOut.model_validate(lead, from_attributes=True),
-        circle=[
-            CircleOut(user_id=link.user_id, name=link.user.name, relation=link.relation,
-                      access_level=link.access_level)
-            for link in member.circle
-        ] if level in (Level.FULL, Level.PRIMARY, Level.SELF) else [],
+        circle=_circle_out(member) if level in (Level.FULL, Level.PRIMARY, Level.SELF) else [],
         plan=PlanOut.model_validate(plan, from_attributes=True)
         if plan and (perms.edit_plan or level == Level.SELF) else None,
         permissions=perms.__dict__,
@@ -394,6 +391,109 @@ def save_plan(member_id: str, body: PlanIn, user: User = Depends(current_user),
     db.add(plan)
     db.commit()
     return plan
+
+
+# --- the Care Circle: who looks after this member ----------------------------------------
+# The Care Lead (doctor) and the lead caretaker ("primary") manage it. There is at most one
+# lead caretaker: making someone lead moves the previous one to "updates".
+
+CIRCLE_LEVELS = ("alerts", "updates", "primary")
+
+
+class CircleIn(BaseModel):
+    name: str
+    relation: str
+    access_level: str = "alerts"
+
+
+class CirclePatch(BaseModel):
+    relation: str | None = None
+    access_level: str | None = None
+
+
+def _circle_manager(db: Session, user: User, member_id: str) -> Member:
+    member, _, perms = member_access(db, user, member_id)
+    if not perms.manage_circle:
+        raise HTTPException(403, "Only the Care Lead or the lead caretaker can change the circle")
+    return member
+
+
+def _set_level(member: Member, link: CircleLink, level: str) -> None:
+    if level not in CIRCLE_LEVELS:
+        raise HTTPException(422, "Unknown access level")
+    if level == "primary":
+        for other in member.circle:
+            if other is not link and other.access_level == "primary":
+                other.access_level = "updates"
+    link.access_level = level
+
+
+def _circle_out(member: Member) -> list[CircleOut]:
+    return [CircleOut(user_id=c.user_id, name=c.user.name, relation=c.relation,
+                      access_level=c.access_level) for c in member.circle]
+
+
+@app.post("/api/members/{member_id}/circle", response_model=list[CircleOut], status_code=201)
+def add_to_circle(member_id: str, body: CircleIn, user: User = Depends(current_user),
+                  db: Session = Depends(get_db)):
+    """Add a caretaker. They get a Care Circle account (an invite would go out here)."""
+    member = _circle_manager(db, user, member_id)
+    name, relation = body.name.strip(), body.relation.strip()
+    if not name or not relation:
+        raise HTTPException(422, "Add a name and how they are related")
+    lead = db.get(User, member.care_lead_id)
+    person = User(id=f"cc-{uuid4().hex[:10]}", name=name[:120], role="care_circle",
+                  org_id=lead.org_id if lead else user.org_id)
+    db.add(person)
+    link = CircleLink(member_id=member.id, user_id=person.id, relation=relation[:60],
+                      access_level="alerts")
+    member.circle.append(link)
+    _set_level(member, link, body.access_level)
+    db.commit()
+    db.refresh(member)
+    return _circle_out(member)
+
+
+@app.patch("/api/members/{member_id}/circle/{user_id}", response_model=list[CircleOut])
+def change_circle(member_id: str, user_id: str, body: CirclePatch,
+                  user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Change what someone may see, or make them the lead caretaker."""
+    member = _circle_manager(db, user, member_id)
+    link = next((c for c in member.circle if c.user_id == user_id), None)
+    if not link:
+        raise HTTPException(404, "Not in this circle")
+    if body.relation is not None and body.relation.strip():
+        link.relation = body.relation.strip()[:60]
+    if body.access_level is not None:
+        stepping_down = link.access_level == "primary" and body.access_level != "primary"
+        if link.user_id == user.id and stepping_down:
+            raise HTTPException(409, "Make someone else the lead caretaker first")
+        _set_level(member, link, body.access_level)
+    db.commit()
+    db.refresh(member)
+    return _circle_out(member)
+
+
+@app.delete("/api/members/{member_id}/circle/{user_id}", response_model=list[CircleOut])
+def remove_from_circle(member_id: str, user_id: str, user: User = Depends(current_user),
+                       db: Session = Depends(get_db)):
+    member = _circle_manager(db, user, member_id)
+    link = next((c for c in member.circle if c.user_id == user_id), None)
+    if not link:
+        raise HTTPException(404, "Not in this circle")
+    if link.user_id == user.id:
+        raise HTTPException(409, "Make someone else the lead caretaker first")
+    member.circle.remove(link)
+    db.delete(link)
+    db.flush()
+    # Someone added here who now looks after nobody has no reason to keep an account.
+    person = db.get(User, user_id)
+    if person and person.role == "care_circle" and not db.scalar(
+            select(func.count()).select_from(CircleLink).where(CircleLink.user_id == user_id)):
+        db.delete(person)
+    db.commit()
+    db.refresh(member)
+    return _circle_out(member)
 
 
 @app.get("/api/members/{member_id}/observations", response_model=Page[ObservationOut])
