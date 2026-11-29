@@ -20,7 +20,7 @@ export default function LeadHome() {
   const overview = useOverview();
   const urgent = useMembers({ status: 'red,amber', size: 3 });
   return (
-    <Page title={t.home.greeting(user?.name ?? '')} subtitle={t.home.today}>
+    <Page home title={t.home.greeting(user?.name ?? '')} subtitle={t.home.today}>
       <QueryView query={overview}>
         {(counts) => (
           <>

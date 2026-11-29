@@ -50,6 +50,7 @@ export const hi: Dict = {
     cancel: 'रद्द करें',
     close: 'बंद करें',
     home: 'होम',
+    back: 'वापस',
     verified: 'सत्यापित',
     newCount: (label, n) => `${label}, ${n} नए`,
   },

@@ -19,7 +19,7 @@ export default function CircleHome() {
   const list = useListState({ size: 4 });
   const members = useMembers(list.params);
   return (
-    <Page title={t.circle.greeting(user?.name.split(' ')[0] ?? '')} subtitle={t.circle.subtitle}>
+    <Page home title={t.circle.greeting(user?.name.split(' ')[0] ?? '')} subtitle={t.circle.subtitle}>
       {overview.data && overview.data.total > 1 ? <StatusSummary counts={overview.data} /> : null}
       <Columns
         main={

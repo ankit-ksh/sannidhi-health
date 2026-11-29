@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import {
   LayoutAnimation,
   Platform,
@@ -33,6 +33,23 @@ export interface NavItem {
   sidebar?: 'top' | 'bottom' | 'hidden';
   /** Show as a phone bottom tab (default true). */
   tab?: boolean;
+  /** Phones: an icon in the top bar instead of a tab (e.g. Alerts, like a chat app's bell). */
+  bar?: boolean;
+}
+
+/** What a page needs from the phone frame to draw its own top bar. */
+export interface PhoneFrame {
+  /** Tapping the brand goes home. */
+  onHome: () => void;
+  /** The frame's icons (alerts, your avatar), shown on top-level pages. */
+  tools: ReactNode;
+}
+
+const PhoneFrameContext = createContext<PhoneFrame | null>(null);
+
+/** Set on phones inside the AppShell: each page then draws a chat-app style top bar. */
+export function usePhoneFrame() {
+  return useContext(PhoneFrameContext);
 }
 
 /** True when there is room for a sidebar (tablet landscape, desktop web). */
@@ -77,6 +94,7 @@ export function AppShell({
   account,
   onHome,
   bare = false,
+  focus = false,
   children,
 }: {
   nav: NavItem[];
@@ -85,6 +103,8 @@ export function AppShell({
   /** Tapping the brand goes home. */
   onHome: () => void;
   bare?: boolean;
+  /** Phones: a screen of its own (an open chat, a call) with no tabs, like a chat app. */
+  focus?: boolean;
   children: ReactNode;
 }) {
   const wide = useIsWide();
@@ -94,6 +114,22 @@ export function AppShell({
 
   const sidebar = wide && !bare;
   const phoneFrame = !wide && !bare;
+  const tabs = nav.filter((item) => item.tab !== false && !item.bar);
+  const frame: PhoneFrame | null = phoneFrame
+    ? {
+        onHome,
+        tools: (
+          <View style={styles.tools}>
+            {nav
+              .filter((item) => item.bar)
+              .map((item) => (
+                <BarItem key={item.key} item={item} />
+              ))}
+            {account({ collapsed: true, wide: false })}
+          </View>
+        ),
+      }
+    : null;
 
   // One tree in every mode: the page (children) keeps its place, so switching to full
   // screen or resizing never remounts it (a live call keeps going).
@@ -139,22 +175,18 @@ export function AppShell({
         </View>
       ) : null}
       <View style={styles.column}>
-        {phoneFrame ? (
-          <View style={styles.topBar}>
-            <Brand onPress={onHome} inverted />
-          </View>
-        ) : null}
-        <View style={[styles.main, phoneFrame && styles.body]}>{children}</View>
-        {phoneFrame && nav.filter((item) => item.tab !== false).length > 1 ? (
-          // Phones: bottom tabs within thumb reach (Profile is a tab here).
+        {/* Phones: each page draws its own top bar (title or back), like a chat app. */}
+        <PhoneFrameContext.Provider value={frame}>
+          <View style={[styles.main, phoneFrame && styles.body]}>{children}</View>
+        </PhoneFrameContext.Provider>
+        {phoneFrame && !focus && tabs.length > 1 ? (
+          // Phones: at most four tabs within thumb reach; the rest sit in the top bar.
           <View
             style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, space.xs) }]}
             accessibilityRole="tablist">
-            {nav
-              .filter((item) => item.tab !== false)
-              .map((item) => (
-                <TabItem key={item.key} item={item} />
-              ))}
+            {tabs.map((item) => (
+              <TabItem key={item.key} item={item} />
+            ))}
           </View>
         ) : null}
       </View>
@@ -235,6 +267,30 @@ function SidebarItem({ item, collapsed }: { item: NavItem; collapsed: boolean })
           <Badge n={item.badge} inverted={item.active} />
         </>
       )}
+    </Pressable>
+  );
+}
+
+/** A round icon in the phone top bar, with a count when there is something new. */
+function BarItem({ item }: { item: NavItem }) {
+  const text = useUiText();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: item.active }}
+      accessibilityLabel={item.badge ? text.newCount(item.label, item.badge) : item.label}
+      onPress={item.onPress}
+      hitSlop={4}
+      style={({ pressed, hovered }: HoverState) => [
+        styles.barItem,
+        (pressed || hovered || item.active) && { backgroundColor: 'rgba(255,255,255,0.16)' },
+      ]}>
+      <Icon name={item.icon} size={24} color={color.primaryText} />
+      {item.badge ? (
+        <View style={styles.barBadge}>
+          <Text style={styles.barBadgeText}>{item.badge > 9 ? '9+' : item.badge}</Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -376,13 +432,29 @@ const styles = StyleSheet.create({
   // The phone app: green safe area and app bar, page content on the light background.
   appRoot: { flex: 1, backgroundColor: color.primary },
   body: { flex: 1, backgroundColor: color.bg },
-  topBar: {
-    flexDirection: 'row',
+  tools: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  barItem: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
-    paddingHorizontal: space.lg,
-    paddingVertical: space.sm,
-    backgroundColor: color.primary,
+    justifyContent: 'center',
   },
+  barBadge: {
+    position: 'absolute',
+    top: 4,
+    right: 2,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: color.danger,
+    borderWidth: 2,
+    borderColor: color.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  barBadgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800' },
   tabBar: {
     flexDirection: 'row',
     backgroundColor: color.surface,

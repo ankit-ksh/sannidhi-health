@@ -87,61 +87,85 @@ export default function MembersPage() {
   const data = members.data;
   return (
     <Page title={t.lead.title} subtitle={data ? t.tables.membersSubtitle(data.total) : undefined}>
-      <ListToolbar>
-        <SearchField
-          value={list.search}
-          onChange={list.setSearch}
-          placeholder={t.tables.searchMembers}
-        />
-        <FilterMenu
-          groups={[
-            {
-              id: 'status',
-              label: t.tables.statusFilter,
-              value: list.filters.status,
-              onChange: (v) => list.setFilter('status', v),
-              options: (['red', 'amber', 'green'] as const).map((s) => ({
-                value: s,
-                label: t.status[s],
-              })),
-            },
-          ]}
-        />
-      </ListToolbar>
-      {members.isError ? (
-        <ErrorState onRetry={() => void members.refetch()} />
-      ) : (
-        <DataTable
-          rows={data?.items ?? []}
-          total={data?.total ?? 0}
-          page={list.page}
-          size={list.size}
-          onPage={list.setPage}
-          columns={columns}
-          rowId={(m) => m.id}
-          onRowPress={open}
-          sort={list.sort}
-          onSort={(s) => list.setSort(s ?? DEFAULT_SORT)}
-          busy={members.isFetching}
-          compact={(m) => (
-            <>
-              <View style={styles.compactTop}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {m.name}
-                </Text>
-                <StatusBadge value={m.status} />
+      <View style={{ gap: space.md }}>
+        <ListToolbar>
+          <SearchField
+            value={list.search}
+            onChange={list.setSearch}
+            placeholder={t.tables.searchMembers}
+          />
+          <FilterMenu
+            groups={[
+              {
+                id: 'status',
+                label: t.tables.statusFilter,
+                value: list.filters.status,
+                onChange: (v) => list.setFilter('status', v),
+                options: (['red', 'amber', 'green'] as const).map((s) => ({
+                  value: s,
+                  label: t.status[s],
+                })),
+              },
+            ]}
+          />
+        </ListToolbar>
+        {members.isError ? (
+          <ErrorState onRetry={() => void members.refetch()} />
+        ) : (
+          <DataTable
+            rows={data?.items ?? []}
+            total={data?.total ?? 0}
+            page={list.page}
+            size={list.size}
+            onPage={list.setPage}
+            columns={columns}
+            rowId={(m) => m.id}
+            onRowPress={open}
+            sort={list.sort}
+            onSort={(s) => list.setSort(s ?? DEFAULT_SORT)}
+            busy={members.isFetching}
+            compact={(m) => (
+              // Like a contact list: their initial and name, what they live with, status and last call.
+              <View style={styles.compact}>
+                <View style={styles.avatar}>
+                  <Text style={styles.initial}>{m.name.charAt(0)}</Text>
+                </View>
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <Text style={styles.name} numberOfLines={1}>
+                    {m.name}
+                  </Text>
+                  <Small numberOfLines={1}>
+                    {[m.age, m.city, m.condition].filter(Boolean).join(' · ')}
+                  </Small>
+                  <View style={styles.compactTop}>
+                    <StatusBadge value={m.status} />
+                    {m.last_call_at ? (
+                      <Small numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>
+                        {relativeDay(m.last_call_at)}
+                      </Small>
+                    ) : null}
+                  </View>
+                </View>
               </View>
-              <Small>{[m.age, m.city, m.condition].filter(Boolean).join(' · ')}</Small>
-              {m.last_call_at ? <Small>{t.member.lastCall(relativeDay(m.last_call_at))}</Small> : null}
-            </>
-          )}
-        />
-      )}
+            )}
+          />
+        )}
+      </View>
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
+  compact: { flexDirection: 'row', alignItems: 'center', gap: space.md, flex: 1, minWidth: 0 },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.primarySoft,
+  },
+  initial: { fontSize: font.large, fontWeight: '700', color: color.primary },
   compactTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   name: { flex: 1, minWidth: 0, fontSize: font.body, fontWeight: '700', color: color.text },
   count: { fontSize: font.body, fontWeight: '700', color: color.primary },

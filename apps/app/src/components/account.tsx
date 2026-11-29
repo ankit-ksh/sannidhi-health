@@ -22,26 +22,31 @@ export function Avatar({ user, size = 40 }: { user: User; size?: number }) {
 
 /**
  * Who is signed in: one row that opens their Profile (where "Switch person" lives).
- * Avatar only in the collapsed rail and on phones.
+ * Avatar only in the collapsed rail and on phones, where it opens Settings (with the
+ * profile at its top), like a chat app.
  */
 export function Account({ collapsed, wide }: AccountSlot) {
   const t = useT();
   const { user } = useSession();
   const pathname = usePathname();
   if (!user) return null;
-  const active = pathname.startsWith('/profile');
+  const active = wide
+    ? pathname.startsWith('/profile')
+    : ['/settings', '/profile'].some((p) => pathname.startsWith(p));
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t.account.openProfile(user.name)}
-      onPress={() => router.navigate('/profile')}
+      accessibilityLabel={wide ? t.account.openProfile(user.name) : t.nav.settings}
+      onPress={() => router.navigate(wide ? '/profile' : '/settings')}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.row,
         (collapsed || !wide) && styles.rowCompact,
-        (pressed || hovered || active) && { backgroundColor: color.bg },
+        (pressed || hovered || active) && {
+          backgroundColor: wide ? color.bg : 'rgba(255,255,255,0.16)',
+        },
       ]}>
-      <Avatar user={user} size={collapsed || !wide ? 36 : 40} />
+      <Avatar user={user} size={collapsed || !wide ? 34 : 40} />
       {collapsed || !wide ? null : (
         <>
           <View style={{ flex: 1 }}>

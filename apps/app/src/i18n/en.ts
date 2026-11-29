@@ -51,6 +51,7 @@ export const en = {
     cancel: 'Cancel',
     close: 'Close',
     home: 'Home',
+    back: 'Back',
     verified: 'Verified',
     newCount: (label: string, n: number) => `${label}, ${n} new`,
   },

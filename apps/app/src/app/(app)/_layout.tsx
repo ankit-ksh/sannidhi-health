@@ -1,4 +1,4 @@
-import { Redirect, router, Stack, usePathname } from 'expo-router';
+import { Redirect, router, Stack, useGlobalSearchParams, usePathname } from 'expo-router';
 
 import { AppShell, color, type NavItem, useIsWide } from '@sannidhi/ui';
 import { Account } from '@/components/account';
@@ -17,12 +17,15 @@ export default function SignedInLayout() {
   const t = useT();
   const { user } = useSession();
   const pathname = usePathname();
+  const { chat } = useGlobalSearchParams<{ chat?: string }>();
   const alerts = useAlertCount();
   const unreadChats = useChatUnread().data?.total ?? 0;
   const wide = useIsWide();
   if (!user) return <Redirect href="/" />;
 
   const open = alerts.data?.new ?? 0;
+  // Phones: an open chat or a call fills the screen (no tabs), like a chat app.
+  const focus = ['/call', '/talk'].includes(pathname) || (pathname === '/messages' && !!chat);
   const nav: NavItem[] = navFor(user.role, t).map((link) => ({
     key: link.key,
     label: link.label,
@@ -30,6 +33,7 @@ export default function SignedInLayout() {
     badge: link.alertBadge ? open : link.chatBadge ? unreadChats : undefined,
     sidebar: link.sidebar,
     tab: link.tab,
+    bar: link.bar,
     active: [...link.match, ...(wide ? [] : (link.matchNarrow ?? []))].some((p) =>
       pathname.startsWith(p),
     ),
@@ -42,6 +46,7 @@ export default function SignedInLayout() {
       <AppShell
         nav={nav}
         onHome={() => router.navigate(homeFor(user.role))}
+        focus={focus}
         account={(slot) => <Account {...slot} />}>
         {/* Pages swap in place with a short fade: the app frame never moves. */}
         <Stack

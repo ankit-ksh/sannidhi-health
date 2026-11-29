@@ -158,9 +158,11 @@ export function CallLog() {
           busy={log.isFetching}
           emptyText={t.talk.noCalls}
           compact={(i) => (
+            // A phone's call log: avatar, the name, and one line with the arrow and when.
             <View style={styles.compact}>
-              <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                <Who item={i} />
+              <Avatar item={i} large />
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Name item={i} />
                 <What item={i} when={relativeDay(i.at)} />
               </View>
               {action(i)}
@@ -175,23 +177,11 @@ export function CallLog() {
 
 /** Who the call was with: an initial (or Sannidhi's mark), the name and how they relate. */
 function Who({ item }: { item: CallLogItem }) {
-  const missed = item.outcome === 'missed' || item.outcome === 'declined';
-  const sannidhi = item.kind === 'sannidhi';
   return (
     <View style={styles.who}>
-      <View style={[styles.avatar, sannidhi && styles.avatarSannidhi]}>
-        {sannidhi ? (
-          <Icon name="chatbubble-ellipses" size={16} color={color.primaryText} />
-        ) : (
-          <Text style={styles.initial}>{item.other_name.charAt(0)}</Text>
-        )}
-      </View>
+      <Avatar item={item} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text
-          style={[styles.name, missed && item.direction === 'incoming' && { color: color.danger }]}
-          numberOfLines={1}>
-          {item.other_name}
-        </Text>
+        <Name item={item} />
         {item.other_relation ? (
           <Text style={styles.relation} numberOfLines={1}>
             {item.other_relation}
@@ -202,13 +192,41 @@ function Who({ item }: { item: CallLogItem }) {
   );
 }
 
+function Avatar({ item, large }: { item: CallLogItem; large?: boolean }) {
+  const sannidhi = item.kind === 'sannidhi';
+  return (
+    <View style={[styles.avatar, large && styles.avatarLarge, sannidhi && styles.avatarSannidhi]}>
+      {sannidhi ? (
+        <Icon name="chatbubble-ellipses" size={large ? 22 : 16} color={color.primaryText} />
+      ) : (
+        <Text style={large ? styles.initialLarge : styles.initial}>
+          {item.other_name.charAt(0)}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/** The name, red for a call you missed. */
+function Name({ item }: { item: CallLogItem }) {
+  const missed = item.outcome === 'missed' || item.outcome === 'declined';
+  return (
+    <Text
+      style={[styles.name, missed && item.direction === 'incoming' && { color: color.danger }]}
+      numberOfLines={1}>
+      {item.other_name}
+    </Text>
+  );
+}
+
 /** Which way and how it went: an arrow (red when missed) and a word, e.g. "No answer". */
 function What({ item, when }: { item: CallLogItem; when?: string }) {
   const t = useT();
   const missed = item.outcome === 'missed' || item.outcome === 'declined';
   const incoming = item.direction === 'incoming';
+  // The phone row already shows the way by its arrow: name the outcome only when it matters.
   const text = [
-    t.talk.outcome[item.outcome](incoming),
+    when && item.outcome === 'answered' ? null : t.talk.outcome[item.outcome](incoming),
     item.channel === 'phone' ? t.talk.onPhone : null,
     when,
     when && item.duration_s ? t.talk.duration(item.duration_s) : null,

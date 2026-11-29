@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Body, Button, Card, color, font, Icon, Page, Section, Small, space } from '@sannidhi/ui';
+import { Body, color, font, Icon, LinkList, LinkRow, Page, Small, space } from '@sannidhi/ui';
 import { Avatar } from '@/components/account';
 import { useT } from '@/i18n';
+import { goBack } from '@/lib/nav';
 import { useSession } from '@/lib/session';
 
-/** Who you are signed in as. Demo sign-in: switch person here. */
+/** Who you are signed in as, like a chat app's profile: you in the middle, actions below. */
 export default function ProfilePage() {
   const t = useT();
   const { user, signOut } = useSession();
@@ -18,32 +19,44 @@ export default function ProfilePage() {
   };
 
   return (
-    <Page title={t.profile.title} subtitle={t.profile.subtitle}>
-      <Card style={styles.card}>
-        <Avatar user={user} size={72} />
-        <View style={{ flex: 1, gap: space.xs }}>
-          <Text style={styles.name}>{user.name}</Text>
-          <View style={styles.role}>
-            {user.verified ? (
-              <Icon name="checkmark-circle" size={18} color={color.primary} label={t.common.verified} />
-            ) : null}
-            <Body muted>{t.role[user.role]}</Body>
-          </View>
-          {user.title ? <Small>{user.title}</Small> : null}
+    <Page title={t.profile.title} subtitle={t.profile.subtitle} back={() => goBack('/settings')}>
+      <View style={styles.head}>
+        <Avatar user={user} size={104} />
+        <Text style={styles.name}>{user.name}</Text>
+        <View style={styles.role}>
+          {user.verified ? (
+            <Icon
+              name="checkmark-circle"
+              size={18}
+              color={color.primary}
+              label={t.common.verified}
+            />
+          ) : null}
+          <Body muted>{t.role[user.role]}</Body>
         </View>
-      </Card>
+        {user.title ? <Small>{user.title}</Small> : null}
+      </View>
 
-      <Section title={t.profile.switchPerson} hint={t.profile.switchHint}>
-        <View style={{ alignItems: 'flex-start' }}>
-          <Button label={t.profile.switchPerson} variant="secondary" onPress={switchPerson} />
-        </View>
-      </Section>
+      <LinkList>
+        <LinkRow
+          icon="swap-horizontal-outline"
+          title={t.profile.switchPerson}
+          hint={t.profile.switchHint}
+          onPress={switchPerson}
+        />
+      </LinkList>
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
-  name: { fontSize: font.title, fontWeight: '800', color: color.text },
+  head: { alignItems: 'center', gap: space.xs, paddingVertical: space.md },
+  name: {
+    fontSize: font.title,
+    fontWeight: '800',
+    color: color.text,
+    textAlign: 'center',
+    marginTop: space.sm,
+  },
   role: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
 });

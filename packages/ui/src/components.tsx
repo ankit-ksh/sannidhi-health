@@ -19,6 +19,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from './icon';
 import { Dots } from './loader';
+import { Logo } from './logo';
+import { usePhoneFrame } from './shell';
 import { useUiText } from './text';
 import { color, font, layout, radius, space, status, touch, type Status } from './tokens';
 
@@ -43,6 +45,9 @@ export function Page({
   subtitle,
   actions,
   crumbs,
+  home,
+  back,
+  fab,
   children,
   scroll = true,
 }: {
@@ -51,9 +56,56 @@ export function Page({
   actions?: ReactNode;
   /** Where this page sits, e.g. Members › Ravi Sharma. Shown above the title. */
   crumbs?: Crumb[];
+  /** A home tab: phones show the brand in the top bar and keep the greeting below it. */
+  home?: boolean;
+  /** Phones: a back arrow for a page opened from the top bar (Alerts, Settings). */
+  back?: () => void;
+  /** The page's main "new" action: a floating round button on phones, a button otherwise. */
+  fab?: FabAction;
   children: ReactNode;
   scroll?: boolean;
 }) {
+  const phone = usePhoneFrame();
+  if (phone) {
+    // Chat-app style: the title (or back and where you are) in the green bar; the
+    // frame's icons only on top-level pages; no breadcrumbs, and tab pages lose the
+    // explanatory subtitle (it is clutter on a small screen).
+    const up = crumbs && crumbs.length > 1 ? crumbs[crumbs.length - 2]?.onPress : back;
+    const barTitle = crumbs?.length ? crumbs[crumbs.length - 1]?.label : title;
+    const deep = !!up;
+    // A record's details (e.g. "34 · Pune") stay; a tab's explanation goes.
+    const detail = crumbs && crumbs.length > 1 ? subtitle : undefined;
+    const header = home ? (
+      title ? (
+        <View style={styles.phoneHeader}>
+          <Text accessibilityRole="header" style={styles.phoneGreeting}>
+            {title}
+          </Text>
+          {subtitle ? <Body muted>{subtitle}</Body> : null}
+          {actions ? <Row>{actions}</Row> : null}
+        </View>
+      ) : null
+    ) : detail || actions ? (
+      <View style={styles.phoneHeader}>
+        {detail ? <Body muted>{detail}</Body> : null}
+        {actions ? <Row>{actions}</Row> : null}
+      </View>
+    ) : null;
+    return (
+      <View style={styles.screen}>
+        <PhoneBar
+          title={home ? undefined : barTitle}
+          onBack={up}
+          onHome={phone.onHome}
+          tools={deep ? null : phone.tools}
+        />
+        <Content scroll={scroll} header={header}>
+          {children}
+        </Content>
+        {fab ? <Fab {...fab} /> : null}
+      </View>
+    );
+  }
   return (
     <View style={styles.screen}>
       {crumbs?.length ? (
@@ -69,7 +121,24 @@ export function Page({
       ) : null}
       <Content
         scroll={scroll}
-        header={title ? <PageHeader title={title} subtitle={subtitle} actions={actions} /> : null}>
+        header={
+          title ? (
+            <PageHeader
+              title={title}
+              subtitle={subtitle}
+              actions={
+                fab ? (
+                  <>
+                    {actions}
+                    <Button label={fab.label} icon={fab.icon} onPress={fab.onPress} />
+                  </>
+                ) : (
+                  actions
+                )
+              }
+            />
+          ) : null
+        }>
         {children}
       </Content>
     </View>
@@ -110,6 +179,72 @@ function Content({
   return scroll ? <ScrollView contentContainerStyle={styles.scroll}>{body}</ScrollView> : body;
 }
 
+export interface FabAction {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+}
+
+/** A chat app's floating "new" button, bottom right, above the tabs. */
+export function Fab({ icon, label, onPress }: FabAction) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }: { pressed: boolean }) => [styles.fab, pressed && { opacity: 0.85 }]}>
+      <Icon name={icon} size={26} color={color.primaryText} />
+    </Pressable>
+  );
+}
+
+/** The green phone top bar: back or the brand, the page's name, and the frame's icons. */
+function PhoneBar({
+  title,
+  onBack,
+  onHome,
+  tools,
+}: {
+  title?: string;
+  onBack?: () => void;
+  onHome: () => void;
+  tools: ReactNode;
+}) {
+  const text = useUiText();
+  return (
+    <View style={styles.phoneBar}>
+      {onBack ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={text.back}
+          onPress={onBack}
+          hitSlop={8}
+          style={({ pressed }: { pressed: boolean }) => [
+            styles.phoneBack,
+            pressed && { backgroundColor: 'rgba(255,255,255,0.16)' },
+          ]}>
+          <Icon name="arrow-back" size={24} color={color.primaryText} />
+        </Pressable>
+      ) : null}
+      {title ? (
+        <Text accessibilityRole="header" numberOfLines={1} style={styles.phoneTitle}>
+          {title}
+        </Text>
+      ) : (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`${text.appName}, ${text.home}`}
+          onPress={onHome}
+          style={styles.phoneBrand}>
+          <Logo size={36} onPrimary />
+          <Text style={styles.phoneTitle}>{text.appName}</Text>
+        </Pressable>
+      )}
+      {tools}
+    </View>
+  );
+}
+
 export function PageHeader({
   title,
   subtitle,
@@ -136,30 +271,41 @@ export function PageHeader({
  */
 export function LinkRow({
   icon,
+  leading,
   title,
   hint,
   onPress,
   emphasis,
+  right,
 }: {
-  icon: IconName;
+  icon?: IconName;
+  /** In place of the icon, e.g. a person's avatar. */
+  leading?: ReactNode;
   title: string;
   hint?: string;
-  onPress: () => void;
+  /** Without it the row is a plain setting row (e.g. with a switch on the right). */
+  onPress?: () => void;
   /** Draw attention (e.g. new alerts). */
   emphasis?: boolean;
+  /** In place of the chevron, e.g. a switch. */
+  right?: ReactNode;
 }) {
   return (
     <Pressable
-      accessibilityRole="link"
+      accessibilityRole={onPress ? 'link' : undefined}
       accessibilityHint={hint}
+      disabled={!onPress}
       onPress={onPress}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.linkRow,
-        (pressed || hovered) && { backgroundColor: color.bg },
+        onPress && (pressed || hovered) && { backgroundColor: color.bg },
       ]}>
-      <View style={styles.linkIcon}>
-        <Icon name={icon} size={22} color={color.primary} />
-      </View>
+      {leading ??
+        (icon ? (
+          <View style={styles.linkIcon}>
+            <Icon name={icon} size={22} color={color.primary} />
+          </View>
+        ) : null)}
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.linkTitle}>{title}</Text>
         {hint ? (
@@ -168,7 +314,8 @@ export function LinkRow({
           </Text>
         ) : null}
       </View>
-      <Icon name="chevron-forward" size={20} color={color.textMuted} />
+      {right ??
+        (onPress ? <Icon name="chevron-forward" size={20} color={color.textMuted} /> : null)}
     </Pressable>
   );
 }
@@ -299,8 +446,20 @@ export function Body({
   return <Text style={[styles.body, muted && styles.muted, style]}>{children}</Text>;
 }
 
-export function Small({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
-  return <Text style={[styles.small, style]}>{children}</Text>;
+export function Small({
+  children,
+  style,
+  numberOfLines,
+}: {
+  children: ReactNode;
+  style?: StyleProp<TextStyle>;
+  numberOfLines?: number;
+}) {
+  return (
+    <Text style={[styles.small, style]} numberOfLines={numberOfLines}>
+      {children}
+    </Text>
+  );
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -355,11 +514,11 @@ export function Button({
             <Icon name={icon} size={20} color={filled ? color.primaryText : color.primary} />
           ) : null}
           <Text
-          style={[
-            styles.buttonText,
-            filled ? { color: color.primaryText } : { color: color.primary },
-          ]}>
-          {label}
+            style={[
+              styles.buttonText,
+              filled ? { color: color.primaryText } : { color: color.primary },
+            ]}>
+            {label}
           </Text>
         </>
       )}
@@ -374,10 +533,7 @@ export function StatusBadge({ value, size = 'md' }: { value: Status | null; size
   const s = status[value];
   const label = text.status[value];
   return (
-    <View
-      accessible
-      accessibilityLabel={text.statusA11y(label)}
-      style={styles.badge}>
+    <View accessible accessibilityLabel={text.statusA11y(label)} style={styles.badge}>
       <Icon name={s.icon} size={size === 'lg' ? 20 : 17} color={s.fg} />
       <Text style={[styles.badgeText, { color: s.fg }, size === 'lg' && { fontSize: font.large }]}>
         {label}
@@ -440,16 +596,17 @@ export function FieldLabel({ children }: { children: ReactNode }) {
 }
 
 /** The one text input style: large type, clear border, multiline grows from `minHeight`. */
-export function TextField({
-  minHeight,
-  style,
-  ...props
-}: TextInputProps & { minHeight?: number }) {
+export function TextField({ minHeight, style, ...props }: TextInputProps & { minHeight?: number }) {
   return (
     <TextInput
       placeholderTextColor={color.textMuted}
       {...props}
-      style={[styles.input, props.multiline && styles.inputMulti, minHeight ? { minHeight } : null, style]}
+      style={[
+        styles.input,
+        props.multiline && styles.inputMulti,
+        minHeight ? { minHeight } : null,
+        style,
+      ]}
     />
   );
 }
@@ -550,6 +707,43 @@ const styles = StyleSheet.create({
   crumbCurrent: { fontSize: font.small, color: color.textMuted, maxWidth: 320 },
   screen: { flex: 1, backgroundColor: color.bg },
   scroll: { flexGrow: 1 },
+  phoneBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: 60,
+    paddingLeft: space.lg,
+    paddingRight: space.sm,
+    backgroundColor: color.primary,
+  },
+  phoneBack: {
+    width: 40,
+    height: 40,
+    marginLeft: -space.sm,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  phoneBrand: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
+  phoneTitle: { flex: 1, fontSize: font.large, fontWeight: '800', color: color.primaryText },
+  phoneHeader: { gap: space.md },
+  phoneGreeting: { fontSize: font.title, fontWeight: '800', color: color.text },
+  fab: {
+    position: 'absolute',
+    right: space.lg,
+    bottom: space.lg,
+    width: 60,
+    height: 60,
+    borderRadius: radius.lg,
+    backgroundColor: color.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#1F1D1A',
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
   pageHeader: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -648,7 +842,13 @@ const styles = StyleSheet.create({
   radioOn: { borderColor: color.primary },
   radioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.primary },
   chipText: { fontSize: font.small, fontWeight: '600', color: color.text },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xl },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.md,
+    padding: space.xl,
+  },
   label: { fontSize: font.small, fontWeight: '700', color: color.text, marginTop: space.sm },
   input: {
     minHeight: touch,

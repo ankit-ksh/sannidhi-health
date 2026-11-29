@@ -17,7 +17,7 @@ export default function MemberHome() {
   const family = useChats({ size: 20 }).data?.items.find((c) => c.kind === 'group');
 
   return (
-    <Page>
+    <Page home>
       <QueryView query={members}>
         {() => (
           <QueryView query={detail}>

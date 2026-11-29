@@ -1,8 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
-
-import { Button, Page, space } from '@sannidhi/ui';
+import { Button, Page } from '@sannidhi/ui';
 import { CallLog, NewCall } from '@/components/call-log';
 import { useT } from '@/i18n';
 import { useMyRecord } from '@/lib/queries';
@@ -21,17 +19,8 @@ export default function CallsPage() {
     <Page
       title={t.calls.title}
       subtitle={t.talk.subtitle}
-      actions={
-        <View style={{ flexDirection: 'row', gap: space.sm }}>
-          {member ? <CallSannidhi /> : null}
-          <Button
-            label={t.talk.newCall}
-            icon="call-outline"
-            variant={member ? 'secondary' : 'primary'}
-            onPress={() => setPicking(true)}
-          />
-        </View>
-      }>
+      actions={member ? <CallSannidhi /> : undefined}
+      fab={{ icon: 'call-outline', label: t.talk.newCall, onPress: () => setPicking(true) }}>
       <CallLog />
       {picking ? <NewCall onClose={() => setPicking(false)} /> : null}
     </Page>

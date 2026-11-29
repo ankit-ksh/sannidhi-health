@@ -14,6 +14,7 @@ export interface UiText {
   cancel: string;
   close: string;
   home: string;
+  back: string;
   expand: string;
   collapse: string;
   status: Record<Status, string>;
@@ -40,6 +41,7 @@ const english: UiText = {
   cancel: 'Cancel',
   close: 'Close',
   home: 'Home',
+  back: 'Back',
   expand: 'Expand sidebar',
   collapse: 'Collapse sidebar',
   status: { green: 'Doing okay', amber: 'Needs attention', red: 'Urgent' },

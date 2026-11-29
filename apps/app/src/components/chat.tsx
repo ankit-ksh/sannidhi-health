@@ -8,6 +8,7 @@ import {
   Dialog,
   Dots,
   ErrorState,
+  Fab,
   ErrorText,
   FieldLabel,
   font,
@@ -57,8 +58,11 @@ export function ChatInbox({ openId }: { openId?: number }) {
   const [newOpen, setNewOpen] = useState(false);
   const items = chats.data?.items ?? [];
   const wide = useIsWide();
-  // Wide screens show a chat straight away, like any chat app: the newest one.
-  const open = picked ?? (wide ? (items[0]?.id ?? null) : null);
+  // Wide screens show a chat straight away, like any chat app: the newest one. Phones open
+  // a chat as its own screen (`?chat=`), so the top bar shows it and Back returns here.
+  const open = wide ? (picked ?? items[0]?.id ?? null) : (openId ?? null);
+  const pick = (id: number) =>
+    wide ? setPicked(id) : router.push({ pathname: '/messages', params: { chat: String(id) } });
 
   const listPane = (
     <View style={styles.pane}>
@@ -66,7 +70,9 @@ export function ChatInbox({ openId }: { openId?: number }) {
         <View style={{ flex: 1 }}>
           <SearchField value={list.search} onChange={list.setSearch} placeholder={t.chat.search} />
         </View>
-        <Button label={t.chat.newChat} variant="secondary" onPress={() => setNewOpen(true)} />
+        {wide ? (
+          <Button label={t.chat.newChat} variant="secondary" onPress={() => setNewOpen(true)} />
+        ) : null}
       </View>
       <View style={styles.box}>
         {chats.isError ? (
@@ -83,7 +89,7 @@ export function ChatInbox({ openId }: { openId?: number }) {
                 c={c}
                 first={i === 0}
                 on={c.id === open}
-                onPress={() => setPicked(c.id)}
+                onPress={() => pick(c.id)}
               />
             ))}
           </ScrollView>
@@ -102,12 +108,16 @@ export function ChatInbox({ openId }: { openId?: number }) {
           </View>
         ) : null}
       </View>
+      {/* Phones: a floating "new message" button, like a chat app. */}
+      {wide ? null : (
+        <Fab icon="create-outline" label={t.chat.newChat} onPress={() => setNewOpen(true)} />
+      )}
       {newOpen ? (
         <NewChat
           onClose={() => setNewOpen(false)}
           onOpened={(id) => {
             setNewOpen(false);
-            setPicked(id);
+            pick(id);
           }}
         />
       ) : null}
@@ -120,7 +130,7 @@ export function ChatInbox({ openId }: { openId?: number }) {
       list={listPane}
       detail={
         open != null ? (
-          <ChatThreadView key={open} id={open} onBack={() => setPicked(null)} />
+          <ChatThreadView key={open} id={open} />
         ) : (
           <View style={[styles.box, styles.center]}>
             <Small>{t.chat.pick}</Small>
@@ -183,9 +193,19 @@ function ChatRow({
 const PAGE = 30;
 
 /** One conversation: messages oldest to newest, the composer at the bottom. */
-function ChatThreadView({ id, onBack }: { id: number; onBack: () => void }) {
+/** A chat's name and who is in it, for the phone top bar (same query as the thread). */
+export function useChatHeading(id: number | undefined) {
   const t = useT();
-  const wide = useIsWide(); // wide screens show the list beside the chat: no way back needed
+  const title = useChatTitle();
+  const data = useChatThread(id ?? null, PAGE).data;
+  return data
+    ? { title: title(data.chat), people: t.chat.people(data.people.join(', ')) }
+    : undefined;
+}
+
+function ChatThreadView({ id }: { id: number }) {
+  const t = useT();
+  const wide = useIsWide(); // phones show the chat's name in the top bar instead
   const [size, setSize] = useState(PAGE);
   const thread = useChatThread(id, size);
   const send = useSendMessage(id);
@@ -216,24 +236,16 @@ function ChatThreadView({ id, onBack }: { id: number; onBack: () => void }) {
 
   return (
     <View style={styles.box}>
-      <View style={styles.head}>
-        {wide ? null : (
-          <Pressable accessibilityRole="link" onPress={onBack} hitSlop={8} style={styles.back}>
-            <Icon name="chevron-back" size={18} color={color.primary} />
-            <Text style={styles.backText}>{t.chat.back}</Text>
-          </Pressable>
-        )}
-        {data ? (
-          <>
-            <Text style={styles.headTitle} numberOfLines={1}>
-              {title(data.chat)}
-            </Text>
-            <Text style={styles.headPeople} numberOfLines={1}>
-              {t.chat.people(data.people.join(', '))}
-            </Text>
-          </>
-        ) : null}
-      </View>
+      {wide && data ? (
+        <View style={styles.head}>
+          <Text style={styles.headTitle} numberOfLines={1}>
+            {title(data.chat)}
+          </Text>
+          <Text style={styles.headPeople} numberOfLines={1}>
+            {t.chat.people(data.people.join(', '))}
+          </Text>
+        </View>
+      ) : null}
 
       {thread.isError ? (
         <ErrorState onRetry={() => void thread.refetch()} />
@@ -497,14 +509,6 @@ const styles = StyleSheet.create({
     borderBottomColor: color.border,
     gap: 2,
   },
-  back: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    alignSelf: 'flex-start',
-    marginBottom: space.xs,
-  },
-  backText: { fontSize: font.small, fontWeight: '700', color: color.primary },
   headTitle: { fontSize: font.large, fontWeight: '700', color: color.text },
   headPeople: { fontSize: font.small, color: color.textMuted },
   messages: { padding: space.lg, gap: space.md },
