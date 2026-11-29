@@ -106,7 +106,8 @@ export default function CallScreen() {
         <Card style={styles.card}>
           <StatusBadge value={call.result.status} size="lg" />
           <Body>{call.result.summary}</Body>
-          <Small>{t.call.thanks}</Small>
+          {/* The member talks to Sannidhi; who else sees the call is not said here. */}
+          <Small>{user?.role === 'member' ? t.call.thanksMember : t.call.thanks}</Small>
         </Card>
       ) : null}
 

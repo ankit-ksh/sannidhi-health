@@ -83,7 +83,7 @@ class ScriptedCall:
         if self.step == "open":
             return Line("क्या आप मुझे सुन पा रहे हैं? दो मिनट बात करें?")
         if self.step == "open_space":
-            return Line("और कुछ बताना चाहेंगे? मैं सुन रही हूँ।")
+            return Line("और कुछ है जो आप मुझसे बाँटना चाहें? मैं सुन रही हूँ।")
         if self.step == "close":
             return self._close()
         return QUESTIONS[self.step]
@@ -125,10 +125,11 @@ class ScriptedCall:
     # ---------- conversation ----------
 
     def opening(self) -> Line:
-        hello_hi = f"नमस्ते {self.name}, मैं सन्निधि, {self.lead} की तरफ़ से।"
+        # Sannidhi calls as herself, to see how they are: never "on behalf of" anyone.
+        hello_hi = f"नमस्ते {self.name}, मैं सन्निधि। आपका हाल-चाल पूछने के लिए फ़ोन किया।"
         if "hard_of_hearing" in self.needs:
             return Line(f"{hello_hi} मेरी आवाज़ ठीक से आ रही है?")
-        return Line(f"{hello_hi} क्या दो मिनट बात कर सकते हैं?")
+        return Line(f"{hello_hi} दो मिनट बात कर सकते हैं?")
 
     def silence(self) -> Line:
         """No speech for ~8 seconds."""
@@ -170,7 +171,7 @@ class ScriptedCall:
         if u.wants_stop(text):
             f.stop_requested = True
             self.done = True
-            return Line("ठीक है, मैं आगे से फ़ोन नहीं करूँगी। डॉक्टर को बता दूँगी। अपना ख्याल रखिए।")
+            return Line("ठीक है, मैं आगे से फ़ोन नहीं करूँगी। अपना ख्याल रखिए।")
 
         if u.cant_hear(text):
             return Line("मैं धीरे और ज़ोर से बोलती हूँ। फ़ोन की आवाज़ थोड़ी बढ़ा लीजिए। "

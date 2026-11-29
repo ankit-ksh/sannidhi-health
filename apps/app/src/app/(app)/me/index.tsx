@@ -53,7 +53,7 @@ export default function MemberHome() {
                 {m.next_call ? (
                   <Card style={styles.info}>
                     <Body>{t.me.nextCall(relativeDay(m.next_call))}</Body>
-                    <Body muted>{t.me.onBehalf(m.care_lead.name)}</Body>
+                    <Body muted>{t.me.callsYou}</Body>
                   </Card>
                 ) : null}
 
