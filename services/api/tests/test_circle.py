@@ -25,23 +25,26 @@ def test_doctor_adds_changes_and_removes_a_caretaker(client):
     assert res.status_code == 200 and res.json() == []
 
 
-def test_one_lead_caretaker_and_handing_over(client):
-    # Priya (Kamla's lead caretaker) adds her brother and hands the lead role to him.
+def test_several_lead_caretakers_and_stepping_down(client):
+    # Priya (Kamla's lead caretaker) adds her brother and makes him a lead too.
     priya = as_user("priya")
     res = client.post("/api/members/kamla/circle", headers=priya,
                       json={"name": "Karthik Iyer", "relation": "Son"})
     karthik = next(c["user_id"] for c in res.json() if c["name"] == "Karthik Iyer")
-    # She can't step down or leave before someone else leads.
+    # While she is the only lead she can't step down or leave.
     assert client.patch("/api/members/kamla/circle/priya", headers=priya,
                         json={"access_level": "updates"}).status_code == 409
     assert client.delete("/api/members/kamla/circle/priya", headers=priya).status_code == 409
 
     client.patch(f"/api/members/kamla/circle/{karthik}", headers=priya,
-                 json={"access_level": "primary"})
+                 json={"access_level": "primary", "relation": "Elder son"})
     now = circle(client)
-    assert now[karthik]["access_level"] == "primary"
-    assert now["priya"]["access_level"] == "updates"  # previous lead keeps updates
-    # Priya is no longer lead, so she can't manage the circle any more.
+    assert now[karthik]["access_level"] == "primary" and now[karthik]["relation"] == "Elder son"
+    assert now["priya"]["access_level"] == "primary"  # two leads now
+
+    # With another lead in place she may step down; then she can't manage any more.
+    assert client.patch("/api/members/kamla/circle/priya", headers=priya,
+                        json={"access_level": "updates"}).status_code == 200
     assert client.delete(f"/api/members/kamla/circle/{karthik}",
                          headers=priya).status_code == 403
 
@@ -61,3 +64,14 @@ def test_others_cannot_manage_the_circle(client):
                        json={"name": " ", "relation": "Friend"}).status_code == 422
     assert client.patch("/api/members/ravi/circle/arjun", headers=LEAD,
                         json={"access_level": "owner"}).status_code == 422
+
+
+def test_circle_list_is_searchable_and_paged(client):
+    res = client.get("/api/members/ravi/circle", headers=LEAD, params={"size": 1}).json()
+    assert res["total"] == 2 and len(res["items"]) == 1
+    found = client.get("/api/members/ravi/circle", headers=LEAD, params={"q": "friend"}).json()
+    assert [c["user_id"] for c in found["items"]] == ["arjun"]
+    lead_first = client.get("/api/members/kamla/circle", headers=LEAD).json()["items"]
+    assert lead_first[0]["access_level"] == "primary"
+    assert client.get("/api/members/ravi/circle",
+                      headers=as_user("sunita")).status_code == 403
