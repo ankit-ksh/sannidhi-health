@@ -33,6 +33,10 @@ class Point(BaseModel):
     mood: float | None = None
     status: str | None = None  # the most serious status in the bucket
     meds_missed: int = 0  # calls in the bucket where medicines were missed
+    meds_known: int = 0  # calls in the bucket that asked about medicines
+    sleep: float | None = None  # average hours
+    speech_rate: float | None = None  # syllables a second, from the raw audio
+    pause_ratio: float | None = None  # share of the answer spent silent, 0..1
 
 
 class Stats(BaseModel):
@@ -73,6 +77,7 @@ class Seen:
     scores: bool
     summaries: bool
     transcripts: bool
+    speech: bool = False  # pace and pauses measured from the voice
 
 
 def local_day(call: Call) -> date:
@@ -118,12 +123,19 @@ def points(calls: list[Call], bucket: str, seen: Seen) -> list[Point]:
     for start in sorted(groups):
         group = groups[start]
         worst = max((c.status for c in group), key=lambda s: RANK.get(s, 0))
-        out.append(Point(
-            start=start, calls=len(group),
-            mood=_avg([c.mood for c in group if c.mood is not None]) if seen.scores else None,
-            status=worst if seen.status else None,
-            meds_missed=sum(c.meds_taken is False for c in group) if seen.scores else 0,
-        ))
+
+        def avg(field: str, digits: int = 1, group: list[Call] = group) -> float | None:
+            values = [getattr(c, field) for c in group if getattr(c, field) is not None]
+            return round(mean(values), digits) if values else None
+
+        p = Point(start=start, calls=len(group), status=worst if seen.status else None)
+        if seen.scores:
+            p.mood, p.sleep = avg("mood"), avg("sleep_hours")
+            p.meds_missed = sum(c.meds_taken is False for c in group)
+            p.meds_known = sum(c.meds_taken is not None for c in group)
+        if seen.speech:
+            p.speech_rate, p.pause_ratio = avg("speech_rate"), avg("pause_ratio", 2)
+        out.append(p)
     return out
 
 

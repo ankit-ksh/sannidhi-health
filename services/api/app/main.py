@@ -293,7 +293,8 @@ def _range_summary(db: Session, user: User, member_id: str, start: date | None,
         stmt = stmt.where(Call.started_at >= datetime.combine(start, time(), IST))
     calls = list(db.scalars(stmt.order_by(Call.started_at, Call.id)))
     seen = summary.Seen(status=perms.see_status, scores=perms.see_scores,
-                        summaries=perms.see_summaries, transcripts=perms.see_transcripts)
+                        summaries=perms.see_summaries, transcripts=perms.see_transcripts,
+                        speech=perms.see_speech_markers)
     return summary.summarise(db, localize(member.name, lang), calls, start, end, seen, lang,
                              localize(member.preferred_name or member.name, lang), redo=redo)
 

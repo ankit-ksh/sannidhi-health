@@ -19,7 +19,7 @@ import {
   space,
 } from '@sannidhi/ui';
 import { MemberSection } from '@/components/member-frame';
-import { MoodChart } from '@/components/timeline';
+import { AllMeasures, MeasureChart, type MeasureKey, measuresIn } from '@/components/timeline';
 import { useT } from '@/i18n';
 import { istDay, useFormat } from '@/lib/format';
 import { useRangeSummary, useRedoSummary } from '@/lib/queries';
@@ -54,6 +54,7 @@ export default function MemberSummary() {
   const [preset, setPreset] = useState<Preset>('month');
   const [from, setFrom] = useState(istDay(29));
   const [to, setTo] = useState(today);
+  const [chart, setChart] = useState<MeasureKey | 'all'>('all');
 
   const customOk = DAY_RE.test(from) && DAY_RE.test(to) && from <= to;
   const range =
@@ -67,6 +68,9 @@ export default function MemberSummary() {
   const summary = useRangeSummary(id, range);
   const redo = useRedoSummary(id, range);
   const data = summary.data;
+  const measures = data ? measuresIn(data) : [];
+  // A measure this period has no numbers for falls back to the overview.
+  const shown = chart !== 'all' && !measures.includes(chart) ? 'all' : chart;
 
   const subtitle = range.start
     ? t.summary.range(f.fullDate(range.start), f.fullDate(range.end))
@@ -150,10 +154,31 @@ export default function MemberSummary() {
 
               <Columns
                 main={
-                  data.points.some((p) => p.mood != null) ? (
+                  measures.length ? (
                     <Section title={t.summary.chart}>
-                      <Card>
-                        <MoodChart summary={data} />
+                      <Card style={{ gap: space.lg }}>
+                        {measures.length > 1 ? (
+                          <Segmented
+                            label={t.summary.show}
+                            value={shown}
+                            onChange={setChart}
+                            options={[
+                              { value: 'all' as const, label: t.summary.all },
+                              ...measures.map((k) => ({
+                                value: k,
+                                label: t.timeline.measures[k],
+                              })),
+                            ]}
+                          />
+                        ) : null}
+                        {shown === 'all' && measures.length > 1 ? (
+                          <AllMeasures summary={data} measures={measures} onPick={setChart} />
+                        ) : (
+                          <MeasureChart
+                            summary={data}
+                            measure={shown === 'all' ? measures[0] : shown}
+                          />
+                        )}
                       </Card>
                     </Section>
                   ) : null

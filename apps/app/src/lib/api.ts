@@ -119,13 +119,17 @@ export interface MemberDetail extends MemberSummary {
   permissions: Record<string, boolean>;
 }
 
-/** One bar of the mood chart: a day, week or month. */
+/** One bar of the summary charts: a day, week or month. */
 export interface SummaryPoint {
   start: string; // YYYY-MM-DD, first day of the bucket
   calls: number;
   mood: number | null;
   status: StatusValue | null;
   meds_missed: number;
+  meds_known: number;
+  sleep: number | null; // hours
+  speech_rate: number | null; // syllables a second, from the voice
+  pause_ratio: number | null; // 0..1
 }
 
 export interface RangeSummary {

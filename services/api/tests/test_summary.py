@@ -116,3 +116,14 @@ def test_written_summary_is_saved_and_can_be_redone(client, monkeypatch):
 def test_redo_without_a_model_keeps_the_plain_summary(client):
     res = client.post("/api/members/ravi/summary/redo", headers=LEAD).json()
     assert res["source"] == "template" and res["can_redo"] is False
+
+
+def test_points_carry_every_measure_for_the_chart(client):
+    res = client.get("/api/members/ravi/summary", headers=LEAD).json()
+    with_calls = [p for p in res["points"] if p["calls"]]
+    assert all(p["sleep"] is not None and p["meds_known"] for p in with_calls)
+    assert all(p["speech_rate"] and 0 <= p["pause_ratio"] <= 1 for p in with_calls)
+    # Family with alerts-only access sees none of them.
+    fam = client.get("/api/members/ravi/summary", headers=as_user("sunita")).json()
+    assert all(p["sleep"] is None and p["speech_rate"] is None and not p["meds_known"]
+               for p in fam["points"])
