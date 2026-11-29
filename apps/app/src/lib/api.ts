@@ -33,7 +33,10 @@ export function setApiLanguage(lang: string) {
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -309,4 +312,43 @@ export interface CallLogItem {
 export interface Reach {
   reach_by: 'app' | 'phone';
   phone: string;
+}
+
+// ---------- admin: the AI setup (services/api/app/ai_setup.py) ----------
+
+export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'openrouter';
+
+export interface AiKeyState {
+  set: boolean;
+  hint: string | null;
+  source: 'admin' | 'env' | null;
+}
+
+export interface AiSetup {
+  provider: AiProvider | '';
+  model: string;
+  summary_model: string;
+  keys: Record<AiProvider, AiKeyState>;
+  live: boolean;
+  active_provider: AiProvider | null;
+  active_model: string | null;
+  active_summary_model: string | null;
+  providers: { name: AiProvider; fast: string; smart: string }[];
+  saved_at: string | null;
+}
+
+export interface AiSetupIn {
+  provider?: AiProvider | '';
+  model?: string;
+  summary_model?: string;
+  /** A new key replaces the saved one; '' removes it; left out keeps it. */
+  keys?: Partial<Record<AiProvider, string>>;
+}
+
+export interface AiTest {
+  ok: boolean;
+  provider: AiProvider | null;
+  model: string | null;
+  ms: number | null;
+  error: string | null;
 }

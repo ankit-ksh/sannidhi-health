@@ -23,6 +23,7 @@ export default function RootLayout() {
               screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }}>
               <Stack.Screen name="index" />
               <Stack.Screen name="start" />
+              <Stack.Screen name="admin" />
               <Stack.Screen name="(app)" />
             </Stack>
           </SessionProvider>

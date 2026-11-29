@@ -2,6 +2,9 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import {
   api,
+  type AiSetup,
+  type AiSetupIn,
+  type AiTest,
   type AlertItem,
   type CallItem,
   type CallLogItem,
@@ -30,6 +33,7 @@ import { useSession } from './session';
  * to refresh after a change. Screens call these hooks and never build URLs or keys.
  */
 export const keys = {
+  adminAi: ['admin-ai'] as const,
   demoUsers: ['demo-users'] as const,
   me: (id: string) => ['me', id] as const,
   members: ['members'] as const,
@@ -398,5 +402,43 @@ export function useSavePlan(memberId: string) {
         qc.invalidateQueries({ queryKey: keys.member(memberId) }),
         qc.invalidateQueries({ queryKey: keys.members }),
       ]),
+  });
+}
+
+// ---------- admin: the AI setup ----------
+// The admin token is held in memory by the admin page and sent with each request; it is
+// never stored on the device.
+
+const adminHeaders = (token: string) => ({ 'X-Admin-Token': token });
+
+export function useAdminAi(token: string | null) {
+  return useQuery({
+    queryKey: keys.adminAi,
+    queryFn: () => api<AiSetup>('/api/admin/ai', { headers: adminHeaders(token ?? '') }),
+    enabled: !!token,
+    retry: false,
+    staleTime: 0,
+  });
+}
+
+export function useSaveAdminAi(token: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: AiSetupIn) =>
+      api<AiSetup>('/api/admin/ai', {
+        method: 'PUT',
+        headers: adminHeaders(token),
+        body: JSON.stringify(body),
+      }),
+    onSuccess: (data) => {
+      qc.setQueryData(keys.adminAi, data);
+    },
+  });
+}
+
+export function useTestAdminAi(token: string) {
+  return useMutation({
+    mutationFn: () =>
+      api<AiTest>('/api/admin/ai/test', { method: 'POST', headers: adminHeaders(token) }),
   });
 }
