@@ -87,3 +87,23 @@ def test_choosing_how_to_be_reached(client):
     call = client.post("/api/talk/calls", headers=as_user("sunita"), json={"to": "arjun"}).json()
     assert call["channel"] == "phone"
     client.put("/api/talk/me", headers=as_user("arjun"), json={"reach_by": "app"})
+
+
+def test_log_search_and_filters(client):
+    """Search by who; filter by direction, result and kind."""
+    ravi = as_user("ravi")
+    call = _call(client, "ravi", "sunita").json()
+    client.post(f"/api/talk/calls/{call['id']}/end", headers=ravi)  # unanswered: missed
+
+    def log(**params):
+        return client.get("/api/talk/log", headers=ravi, params={"size": 100, **params}).json()
+
+    found = log(q="suni")["items"]
+    assert found and all(i["other_name"].startswith("Sunita") for i in found)
+    assert all(i["kind"] == "sannidhi" for i in log(kind="sannidhi")["items"])
+    assert all(i["direction"] == "outgoing" for i in log(direction="outgoing")["items"])
+    missed = log(result="missed")["items"]
+    assert any(i["id"] == call["id"] for i in missed)
+    assert all(i["outcome"] in ("missed", "declined") for i in missed)
+    assert all(i["outcome"] == "answered" for i in log(result="answered")["items"])
+    assert log(q="nobody-by-this-name")["total"] == 0

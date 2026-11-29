@@ -262,11 +262,32 @@ def _person_item(c: PersonCall, me: User, names: dict[str, Contact]) -> LogItem:
                    channel=c.channel, outcome=outcome, duration_s=duration)
 
 
+def _keep(i: LogItem, q: str | None, direction: str | None, result: str | None,
+          kind: str | None) -> bool:
+    if direction and i.direction != direction:
+        return False
+    if kind and i.kind != kind:
+        return False
+    if result == "answered" and i.outcome != "answered":
+        return False
+    if result == "missed" and i.outcome not in ("missed", "declined"):
+        return False
+    if result == "phone" and i.channel != "phone":
+        return False
+    if q:
+        text = f"{i.other_name} {i.other_relation} {i.summary or ''}".casefold()
+        return q.strip().casefold() in text
+    return True
+
+
 @router.get("/log", response_model=Page[LogItem])
-def call_log(p: PageParams = Depends(page_params), user: User = Depends(current_user),
-             db: Session = Depends(get_db), lang: Lang = Depends(request_lang)):
+def call_log(q: str | None = None, direction: str | None = None, result: str | None = None,
+             kind: str | None = None, p: PageParams = Depends(page_params),
+             user: User = Depends(current_user), db: Session = Depends(get_db),
+             lang: Lang = Depends(request_lang)):
     """Only the calls you were on, newest first: calls with other people, and for a
-    member also their calls with Sannidhi."""
+    member also their calls with Sannidhi. Search by who (or what was said); filter by
+    direction, result (answered / missed / phone) and kind (person / sannidhi)."""
     _expire(db)
     names = _contacts(db, user)
     items = [_person_item(c, user, names) for c in db.scalars(select(PersonCall).where(
@@ -281,6 +302,7 @@ def call_log(p: PageParams = Depends(page_params), user: User = Depends(current_
                 other_id=None, other_name="Sannidhi", channel=c.channel, outcome="answered",
                 duration_s=c.duration_s, check_in_status=c.status,
                 summary=(c.summary_hi or c.summary) if lang == "hi" else c.summary))
+    items = [i for i in items if _keep(i, q, direction, result, kind)]
     items.sort(key=lambda i: _aware(i.at), reverse=True)
     start = (p.page - 1) * p.size
     return Page(items=items[start:start + p.size], total=len(items), page=p.page, size=p.size)

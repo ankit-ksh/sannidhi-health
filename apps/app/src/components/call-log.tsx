@@ -2,161 +2,256 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
+  CellText,
   color,
+  DataTable,
   Dialog,
-  Dots,
   ErrorState,
+  FilterMenu,
   font,
   Icon,
-  Pager,
+  type IconName,
+  ListToolbar,
   radius,
+  SearchField,
   Small,
   space,
   StatusBadge,
+  type TableColumn,
 } from '@sannidhi/ui';
 import { useTalk } from '@/components/talk';
 import { useT } from '@/i18n';
 import type { CallLogItem, Contact } from '@/lib/api';
 import { useFormat } from '@/lib/format';
 import { useCallLog, useContacts } from '@/lib/queries';
+import { useSession } from '@/lib/session';
 import { useListState } from '@/lib/use-list';
 
 /**
- * A phone's call log: only the calls you were on, newest first. Each row says who, which
- * way (↗ you called, ↙ they called, red when missed), when and how long, with a button
- * to call back. A member's calls with Sannidhi open their summary.
+ * Your call log as a table: only the calls you were on, newest first. Search by who (or
+ * what was said); filter by direction and result, and for members by Sannidhi or people.
+ * Each row says who, which way (↗ you called, ↙ they called, red when missed), when and
+ * how long, with a button to call back. A member's calls with Sannidhi open their summary.
  */
 export function CallLog() {
   const t = useT();
-  const list = useListState({ size: 10 });
+  const { user } = useSession();
+  const member = user?.role === 'member';
+  const { relativeDay } = useFormat();
+  const list = useListState({
+    size: 10,
+    filters: { direction: null, result: null, kind: null },
+  });
   const log = useCallLog(list.params);
   const contacts = useContacts().data ?? [];
   const { call } = useTalk();
   const [opened, setOpened] = useState<CallLogItem | null>(null);
-  const items = log.data?.items ?? [];
 
+  const canCall = (item: CallLogItem) =>
+    !!item.other_id && contacts.some((c) => c.user_id === item.other_id);
   const callBack = (item: CallLogItem) => {
     const who = contacts.find((c) => c.user_id === item.other_id);
     if (who) call(who);
   };
+  // The row's action: call them back, or (a member's Sannidhi check-in) read how it went.
+  const action = (item: CallLogItem) =>
+    item.kind === 'sannidhi' ? (
+      <RowButton
+        icon="document-text-outline"
+        label={t.talk.openSummary}
+        onPress={() => setOpened(item)}
+      />
+    ) : canCall(item) ? (
+      <RowButton
+        icon="call-outline"
+        label={t.talk.callName(item.other_name)}
+        onPress={() => callBack(item)}
+      />
+    ) : null;
 
+  const columns: TableColumn<CallLogItem>[] = [
+    { id: 'who', header: t.talk.who, flex: 2.2, cell: (i) => <Who item={i} /> },
+    { id: 'what', header: t.talk.what, flex: 1.6, cell: (i) => <What item={i} /> },
+    {
+      id: 'when',
+      header: t.tables.when,
+      flex: 1.3,
+      cell: (i) => <CellText muted>{relativeDay(i.at)}</CellText>,
+    },
+    {
+      id: 'length',
+      header: t.talk.length,
+      flex: 0.8,
+      cell: (i) => <CellText muted>{i.duration_s ? t.talk.duration(i.duration_s) : '–'}</CellText>,
+    },
+    // Only members have Sannidhi check-ins in their log, so only they get this column.
+    ...(member
+      ? [
+          {
+            id: 'status',
+            header: t.tables.status,
+            flex: 1.2,
+            cell: (i: CallLogItem) =>
+              i.check_in_status ? <StatusBadge value={i.check_in_status} /> : null,
+          },
+        ]
+      : []),
+    { id: 'back', header: '', flex: 0.5, align: 'right', cell: action },
+  ];
+
+  const data = log.data;
   return (
-    <View style={styles.box}>
+    <View style={{ gap: space.md }}>
+      <ListToolbar>
+        <SearchField value={list.search} onChange={list.setSearch} placeholder={t.talk.searchLog} />
+        <FilterMenu
+          groups={[
+            {
+              id: 'direction',
+              label: t.calls.directionFilter,
+              value: list.filters.direction,
+              onChange: (v) => list.setFilter('direction', v),
+              options: [
+                { value: 'incoming', label: t.calls.incoming },
+                { value: 'outgoing', label: t.calls.outgoing },
+              ],
+            },
+            {
+              id: 'result',
+              label: t.talk.resultFilter,
+              value: list.filters.result,
+              onChange: (v) => list.setFilter('result', v),
+              options: [
+                { value: 'answered', label: t.talk.result.answered },
+                { value: 'missed', label: t.talk.result.missed },
+                { value: 'phone', label: t.talk.result.phone },
+              ],
+            },
+            ...(member
+              ? [
+                  {
+                    id: 'kind',
+                    label: t.talk.kindFilter,
+                    value: list.filters.kind,
+                    onChange: (v: string | null) => list.setFilter('kind', v),
+                    options: [
+                      { value: 'sannidhi', label: t.calls.sannidhi },
+                      { value: 'person', label: t.talk.people },
+                    ],
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </ListToolbar>
       {log.isError ? (
         <ErrorState onRetry={() => void log.refetch()} />
-      ) : !log.data ? (
-        <View style={styles.center}>
-          <Dots />
-        </View>
-      ) : items.length ? (
-        <ScrollView style={{ flex: 1 }}>
-          {items.map((item, i) => (
-            <LogRow
-              key={`${item.kind}-${item.id}`}
-              item={item}
-              first={i === 0}
-              canCall={!!item.other_id && contacts.some((c) => c.user_id === item.other_id)}
-              onCall={() => callBack(item)}
-              onOpen={item.kind === 'sannidhi' ? () => setOpened(item) : undefined}
-            />
-          ))}
-        </ScrollView>
       ) : (
-        <Text style={styles.empty}>{t.talk.noCalls}</Text>
+        <DataTable
+          rows={data?.items ?? []}
+          total={data?.total ?? 0}
+          page={list.page}
+          size={list.size}
+          onPage={list.setPage}
+          columns={columns}
+          rowId={(i) => `${i.kind}-${i.id}`}
+          busy={log.isFetching}
+          emptyText={t.talk.noCalls}
+          compact={(i) => (
+            <View style={styles.compact}>
+              <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                <Who item={i} />
+                <What item={i} when={relativeDay(i.at)} />
+              </View>
+              {action(i)}
+            </View>
+          )}
+        />
       )}
-      {log.data && log.data.total > list.size ? (
-        <View style={styles.foot}>
-          <Pager page={list.page} size={list.size} total={log.data.total} onPage={list.setPage} busy={log.isFetching} />
-        </View>
-      ) : null}
       {opened ? <SannidhiCall item={opened} onClose={() => setOpened(null)} /> : null}
     </View>
   );
 }
 
-function LogRow({
-  item,
-  first,
-  canCall,
-  onCall,
-  onOpen,
-}: {
-  item: CallLogItem;
-  first: boolean;
-  canCall: boolean;
-  onCall: () => void;
-  onOpen?: () => void;
-}) {
-  const t = useT();
-  const { relativeDay } = useFormat();
+/** Who the call was with: an initial (or Sannidhi's mark), the name and how they relate. */
+function Who({ item }: { item: CallLogItem }) {
   const missed = item.outcome === 'missed' || item.outcome === 'declined';
-  const incoming = item.direction === 'incoming';
-  const what = [
-    t.talk.outcome[item.outcome](incoming),
-    relativeDay(item.at),
-    item.duration_s ? t.talk.duration(item.duration_s) : null,
-    item.channel === 'phone' ? t.talk.onPhone : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
-  const body = (
-    <>
-      <View style={[styles.avatar, item.kind === 'sannidhi' && styles.avatarSannidhi]}>
-        {item.kind === 'sannidhi' ? (
-          <Icon name="chatbubble-ellipses" size={20} color={color.primaryText} />
+  const sannidhi = item.kind === 'sannidhi';
+  return (
+    <View style={styles.who}>
+      <View style={[styles.avatar, sannidhi && styles.avatarSannidhi]}>
+        {sannidhi ? (
+          <Icon name="chatbubble-ellipses" size={16} color={color.primaryText} />
         ) : (
           <Text style={styles.initial}>{item.other_name.charAt(0)}</Text>
         )}
       </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text style={[styles.name, missed && incoming && { color: color.danger }]} numberOfLines={1}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text
+          style={[styles.name, missed && item.direction === 'incoming' && { color: color.danger }]}
+          numberOfLines={1}>
           {item.other_name}
-          {item.other_relation ? <Text style={styles.relation}>{`  ${item.other_relation}`}</Text> : null}
         </Text>
-        <View style={styles.what}>
-          <View style={styles.arrow}>
-            <Icon
-              name={incoming ? 'arrow-back' : 'arrow-forward'}
-              size={14}
-              color={missed ? color.danger : incoming ? color.primary : color.textMuted}
-            />
-          </View>
-          <Text style={styles.whatText} numberOfLines={1}>
-            {what}
+        {item.other_relation ? (
+          <Text style={styles.relation} numberOfLines={1}>
+            {item.other_relation}
           </Text>
-        </View>
+        ) : null}
       </View>
-      {item.check_in_status ? <StatusBadge value={item.check_in_status} /> : null}
-    </>
-  );
-
-  return (
-    <View style={[styles.row, first && { borderTopWidth: 0 }]}>
-      {onOpen ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={onOpen}
-          style={({ hovered }: { hovered?: boolean }) => [styles.rowMain, hovered && { opacity: 0.85 }]}>
-          {body}
-        </Pressable>
-      ) : (
-        <View style={styles.rowMain}>{body}</View>
-      )}
-      {canCall ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t.talk.callName(item.other_name)}
-          onPress={onCall}
-          hitSlop={6}
-          style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
-            styles.callBtn,
-            (hovered || pressed) && { backgroundColor: color.primarySoft },
-          ]}>
-          <Icon name="call-outline" size={20} color={color.primary} />
-        </Pressable>
-      ) : null}
     </View>
+  );
+}
+
+/** Which way and how it went: an arrow (red when missed) and a word, e.g. "No answer". */
+function What({ item, when }: { item: CallLogItem; when?: string }) {
+  const t = useT();
+  const missed = item.outcome === 'missed' || item.outcome === 'declined';
+  const incoming = item.direction === 'incoming';
+  const text = [
+    t.talk.outcome[item.outcome](incoming),
+    item.channel === 'phone' ? t.talk.onPhone : null,
+    when,
+    when && item.duration_s ? t.talk.duration(item.duration_s) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <View style={styles.what}>
+      <View style={styles.arrow}>
+        <Icon
+          name={incoming ? 'arrow-back' : 'arrow-forward'}
+          size={14}
+          color={missed ? color.danger : incoming ? color.primary : color.textMuted}
+        />
+      </View>
+      <Text style={styles.whatText} numberOfLines={1}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+function RowButton({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
+        styles.callBtn,
+        (hovered || pressed) && { backgroundColor: color.primarySoft },
+      ]}>
+      <Icon name={icon} size={20} color={color.primary} />
+    </Pressable>
   );
 }
 
@@ -195,8 +290,8 @@ export function NewCall({ onClose }: { onClose: () => void }) {
               styles.contact,
               (hovered || pressed) && { backgroundColor: color.bg },
             ]}>
-            <View style={styles.avatar}>
-              <Text style={styles.initial}>{c.name.charAt(0)}</Text>
+            <View style={[styles.avatar, styles.avatarLarge]}>
+              <Text style={styles.initialLarge}>{c.name.charAt(0)}</Text>
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.name} numberOfLines={1}>
@@ -222,44 +317,32 @@ export function NewCall({ onClose }: { onClose: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  box: {
-    flex: 1,
-    minHeight: 0,
-    backgroundColor: color.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: color.border,
-    overflow: 'hidden',
-  },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
-  empty: { padding: space.xl, textAlign: 'center', color: color.textMuted, fontSize: font.body },
-  foot: { borderTopWidth: 1, borderTopColor: color.border, paddingHorizontal: space.md, paddingVertical: space.xs },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    borderTopWidth: 1,
-    borderTopColor: color.border,
-  },
-  rowMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.md },
+  compact: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  who: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minWidth: 0 },
   avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: color.primarySoft,
   },
+  avatarLarge: { width: 44, height: 44, borderRadius: 22 },
   avatarSannidhi: { backgroundColor: color.primary },
-  initial: { fontSize: font.large, fontWeight: '700', color: color.primary },
+  initial: { fontSize: font.small, fontWeight: '700', color: color.primary },
+  initialLarge: { fontSize: font.large, fontWeight: '700', color: color.primary },
   name: { fontSize: font.body, fontWeight: '700', color: color.text },
-  relation: { fontSize: font.small, fontWeight: '400', color: color.textMuted },
+  relation: { fontSize: font.small, color: color.textMuted },
   what: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
   arrow: { transform: [{ rotate: '-45deg' }] },
   whatText: { flex: 1, minWidth: 0, fontSize: font.small, color: color.textMuted },
-  callBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  callBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   contact: {
     flexDirection: 'row',
     alignItems: 'center',

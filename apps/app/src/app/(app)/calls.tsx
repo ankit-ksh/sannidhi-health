@@ -21,7 +21,6 @@ export default function CallsPage() {
     <Page
       title={t.calls.title}
       subtitle={t.talk.subtitle}
-      scroll={false}
       actions={
         <View style={{ flexDirection: 'row', gap: space.sm }}>
           {member ? <CallSannidhi /> : null}
