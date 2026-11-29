@@ -9,8 +9,6 @@ only to people allowed to see summaries. A worrying message from the member rais
 urgent alert, the same as on a call, and Sannidhi answers with where to get help now.
 """
 
-from datetime import datetime
-
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -32,6 +30,7 @@ from app.models import (
     User,
 )
 from app.paging import Page, PageParams, list_page, matches, page_params
+from app.schemas import UtcDateTime
 from app.voice.understand import is_risk
 
 router = APIRouter(prefix="/api/chats", tags=["chat"])
@@ -47,7 +46,7 @@ HELP_TEXT: dict[Lang, str] = {
 class LastMessage(BaseModel):
     text: str
     author: str
-    at: datetime
+    at: UtcDateTime
 
 
 class ChatOut(BaseModel):
@@ -63,7 +62,7 @@ class ChatOut(BaseModel):
 
 class SharedCall(BaseModel):
     id: int
-    at: datetime
+    at: UtcDateTime
     status: str | None = None
     summary: str | None = None  # only for people who may see summaries
 
@@ -75,7 +74,7 @@ class MessageOut(BaseModel):
     mine: bool
     text: str
     call: SharedCall | None = None
-    at: datetime
+    at: UtcDateTime
 
 
 class Thread(BaseModel):
@@ -221,7 +220,7 @@ def list_chats(q: str | None = None, p: PageParams = Depends(page_params),
     db.commit()  # groups are created the first time anyone looks
     chats = [c for c in chats if matches(q, c.member_name, c.other_name,
                                          c.last.text if c.last else None)]
-    chats.sort(key=lambda c: (c.last.at.timestamp() if c.last else 0, c.id), reverse=True)
+    chats.sort(key=lambda c: (c.last.at.timestamp() if c.last else 0.0, c.id), reverse=True)
     items, total = list_page(chats, p)
     return Page(items=items, total=total, page=p.page, size=p.size)
 
