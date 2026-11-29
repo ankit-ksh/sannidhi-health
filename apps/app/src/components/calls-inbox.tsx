@@ -20,7 +20,7 @@ import {
 import { useT } from '@/i18n';
 import type { CallItem } from '@/lib/api';
 import { useFormat } from '@/lib/format';
-import { useMemberCalls } from '@/lib/queries';
+import { useChats, useMemberCalls, useSendMessage } from '@/lib/queries';
 import { useListState } from '@/lib/use-list';
 
 /**
@@ -89,7 +89,7 @@ export function CallsInbox({ memberId, memberName }: { memberId: string; memberN
       list={listPane}
       detail={
         open ? (
-          <CallDetail call={open} memberName={memberName} onBack={picked ? () => setPicked(null) : undefined} />
+          <CallDetail call={open} memberId={memberId} memberName={memberName} onBack={picked ? () => setPicked(null) : undefined} />
         ) : (
           <View style={[styles.detailBox, styles.center]}>
             <Small>{t.tables.pickCall}</Small>
@@ -164,6 +164,31 @@ function CallBadge({ call }: { call: CallItem }) {
   );
 }
 
+/** Post this call into the member's care group (the summary shows only to those allowed). */
+function ShareCall({ call, memberId }: { call: CallItem; memberId: string }) {
+  const t = useT();
+  const group = useChats({ size: 50 }).data?.items.find(
+    (c) => c.kind === 'group' && c.member_id === memberId,
+  );
+  const send = useSendMessage(group?.id ?? null);
+  if (!group) return null;
+  return send.isSuccess ? (
+    <View style={styles.shareRow}>
+      <Icon name="checkmark-circle" size={16} color={color.primary} />
+      <Small>{t.chat.shared}</Small>
+    </View>
+  ) : (
+    <Pressable
+      accessibilityRole="button"
+      disabled={send.isPending}
+      onPress={() => send.mutate({ call_id: call.id })}
+      style={styles.shareRow}>
+      <Icon name="share-outline" size={16} color={color.primary} />
+      <Text style={styles.shareText}>{t.chat.share}</Text>
+    </Pressable>
+  );
+}
+
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.fact}>
@@ -176,10 +201,12 @@ function Fact({ label, value }: { label: string; value: string }) {
 /** One call, read like a message: what it found, then the conversation as a chat. */
 function CallDetail({
   call,
+  memberId,
   memberName,
   onBack,
 }: {
   call: CallItem;
+  memberId: string;
   memberName: string;
   onBack?: () => void;
 }) {
@@ -212,6 +239,7 @@ function CallDetail({
           </View>
           <CallBadge call={call} />
         </View>
+        {call.summary ? <ShareCall call={call} memberId={memberId} /> : null}
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.detailBody}>
@@ -259,6 +287,8 @@ function CallDetail({
 
 const styles = StyleSheet.create({
   watch: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  shareRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, alignSelf: 'flex-start' },
+  shareText: { fontSize: font.small, fontWeight: '700', color: color.primary },
   watchText: { fontSize: font.small, fontWeight: '600' },
   pane: { flex: 1, gap: space.md, minHeight: 0 },
   listBox: {

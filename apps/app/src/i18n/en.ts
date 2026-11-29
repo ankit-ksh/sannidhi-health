@@ -76,6 +76,7 @@ export const en = {
 
   nav: {
     members: 'Members',
+    messages: 'Messages',
     alerts: 'Alerts',
     people: 'Your people',
     home: 'Home',
@@ -278,6 +279,39 @@ export const en = {
     needBoth: 'Add their name and how they are related.',
     empty: 'No one in the Care Circle yet.',
     nobody: 'No one yet',
+  },
+
+  chat: {
+    title: 'Messages',
+    subtitle: 'Talk with everyone who looks after them',
+    search: 'Search messages',
+    group: (name: string) => `${name}'s care group`,
+    direct: (name: string, about: string) => `${name} · about ${about}`,
+    none: 'No messages yet. Say hello.',
+    noChats: 'No conversations yet.',
+    pick: 'Pick a conversation.',
+    back: 'All messages',
+    placeholder: 'Write a message, or speak it with Wispr Flow',
+    send: 'Send',
+    sendA11y: 'Send message',
+    earlier: 'Show earlier messages',
+    you: 'You',
+    people: (names: string) => `With ${names}`,
+    safety:
+      'Messages are not watched around the clock. In an emergency call 112, or Tele-MANAS on 14416 (free, any time).',
+    newChat: 'New message',
+    newTitle: 'Message someone privately',
+    about: 'About',
+    to: 'To',
+    start: 'Open chat',
+    noPeople: 'No one else to message yet.',
+    sharedCall: (when: string) => `Check-in call · ${when}`,
+    hiddenCall: 'A check-in call was shared. You see alerts only, so the details are hidden.',
+    openCall: 'Open call',
+    share: 'Share in care group',
+    shared: 'Shared in the care group.',
+    messageFamily: 'Message my family',
+    messageFamilyA11y: 'Open the chat with your family and doctor',
   },
 
   calls: {

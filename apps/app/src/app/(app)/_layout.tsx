@@ -5,7 +5,7 @@ import { Account } from '@/components/account';
 import { useT } from '@/i18n';
 import { FocusProvider, useFocusMode } from '@/lib/focus';
 import { navFor } from '@/lib/nav';
-import { useAlertCount } from '@/lib/queries';
+import { useAlertCount, useChatUnread } from '@/lib/queries';
 import { homeFor, useSession } from '@/lib/session';
 
 /**
@@ -26,6 +26,7 @@ function Shell() {
   const { focused } = useFocusMode();
   const pathname = usePathname();
   const alerts = useAlertCount();
+  const unreadChats = useChatUnread().data?.total ?? 0;
   const wide = useIsWide();
   if (!user) return <Redirect href="/" />;
 
@@ -34,7 +35,7 @@ function Shell() {
     key: link.key,
     label: link.label,
     icon: link.icon,
-    badge: link.alertBadge ? open : undefined,
+    badge: link.alertBadge ? open : link.chatBadge ? unreadChats : undefined,
     sidebar: link.sidebar,
     tab: link.tab,
     active: [...link.match, ...(wide ? [] : (link.matchNarrow ?? []))].some((p) =>

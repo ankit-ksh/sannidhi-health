@@ -139,6 +139,40 @@ export interface RangeSummary {
   quotes: { day: string; text: string }[];
 }
 
+export interface ChatItem {
+  id: number;
+  member_id: string;
+  member_name: string;
+  kind: 'group' | 'direct';
+  other_id: string | null;
+  other_name: string | null;
+  last: { text: string; author: string; at: string } | null;
+  unread: number;
+}
+
+export interface ChatMessage {
+  id: number;
+  author_id: string | null; // null: Sannidhi
+  author: string;
+  mine: boolean;
+  text: string;
+  call: { id: number; at: string; status: StatusValue | null; summary: string | null } | null;
+  at: string;
+}
+
+export interface ChatThread {
+  chat: ChatItem;
+  people: string[];
+  items: ChatMessage[];
+  has_more: boolean;
+}
+
+export interface ChatPerson {
+  id: string;
+  name: string;
+  role: Role;
+}
+
 export type AccessLevel = 'alerts' | 'updates' | 'primary';
 
 export interface CirclePerson {

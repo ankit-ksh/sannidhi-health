@@ -5,7 +5,7 @@ import { Body, Card, color, font, Icon, Page, radius, space } from '@sannidhi/ui
 import { QueryView } from '@/components/query-view';
 import { useT } from '@/i18n';
 import { useFormat } from '@/lib/format';
-import { useMyRecord } from '@/lib/queries';
+import { useChats, useMyRecord } from '@/lib/queries';
 
 /**
  * Member home: one big action. Large text, nothing to read or type.
@@ -14,6 +14,7 @@ export default function MemberHome() {
   const t = useT();
   const { relativeDay } = useFormat();
   const { members, detail } = useMyRecord();
+  const family = useChats({ size: 20 }).data?.items.find((c) => c.kind === 'group');
 
   return (
     <Page>
@@ -32,6 +33,22 @@ export default function MemberHome() {
                   <Icon name="call" size={60} color={color.primaryText} />
                   <Text style={styles.talkText}>{t.me.talk}</Text>
                 </Pressable>
+
+                {family ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t.chat.messageFamilyA11y}
+                    onPress={() => router.push({ pathname: '/messages', params: { chat: family.id } })}
+                    style={({ pressed }) => [styles.family, pressed && { opacity: 0.85 }]}>
+                    <Icon name="chatbubbles" size={30} color={color.primary} />
+                    <Text style={styles.familyText}>{t.chat.messageFamily}</Text>
+                    {family.unread ? (
+                      <View style={styles.familyBadge}>
+                        <Text style={styles.familyBadgeText}>{family.unread}</Text>
+                      </View>
+                    ) : null}
+                  </Pressable>
+                ) : null}
 
                 {m.next_call ? (
                   <Card style={styles.info}>
@@ -71,5 +88,30 @@ const styles = StyleSheet.create({
   },
   talkText: { fontSize: 30, fontWeight: '800', color: color.primaryText, textAlign: 'center' },
   info: { width: '100%', maxWidth: 520, borderRadius: radius.lg },
+  family: {
+    width: '100%',
+    maxWidth: 520,
+    minHeight: 76,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.md,
+    paddingHorizontal: space.xl,
+    borderRadius: radius.lg,
+    borderWidth: 2,
+    borderColor: color.primary,
+    backgroundColor: color.surface,
+  },
+  familyText: { fontSize: 24, fontWeight: '800', color: color.primary },
+  familyBadge: {
+    minWidth: 30,
+    height: 30,
+    paddingHorizontal: 8,
+    borderRadius: 15,
+    backgroundColor: color.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  familyBadgeText: { fontSize: font.body, fontWeight: '800', color: color.primaryText },
   safety: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
 });

@@ -16,6 +16,8 @@ export interface NavLink {
   matchNarrow?: string[];
   /** Show the open-alerts count. */
   alertBadge?: boolean;
+  /** Show the unread chat count. */
+  chatBadge?: boolean;
   /** Sidebar placement on wide screens (see NavItem.sidebar). */
   sidebar?: 'top' | 'bottom' | 'hidden';
   /** Phone bottom tab (default true). */
@@ -38,6 +40,14 @@ export function navFor(role: Role, t: Dict): NavLink[] {
     href: '/alerts',
     match: ['/alerts'],
     alertBadge: true,
+  };
+  const messages: NavLink = {
+    key: 'messages',
+    label: t.nav.messages,
+    icon: 'chatbubbles-outline',
+    href: '/messages',
+    match: ['/messages'],
+    chatBadge: true,
   };
   const common: NavLink[] = [
     {
@@ -66,13 +76,14 @@ export function navFor(role: Role, t: Dict): NavLink[] {
     return [
       home('/lead', ['/lead']),
       { key: 'members', label: t.nav.members, icon: 'people-outline', href: '/members', match: ['/members', '/member', '/call'] },
+      messages,
       alerts,
       ...common,
     ];
   }
   if (role === 'care_circle') {
-    return [home('/circle', ['/circle', '/member']), alerts, ...common];
+    return [home('/circle', ['/circle', '/member']), messages, alerts, ...common];
   }
-  // Members: home with one big button.
-  return [home('/me', ['/me', '/call']), ...common];
+  // Members: home with one big button, and their family's chat.
+  return [home('/me', ['/me', '/call']), messages, ...common];
 }

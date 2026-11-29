@@ -4,6 +4,10 @@ import {
   api,
   type AlertItem,
   type CallItem,
+  type ChatItem,
+  type ChatMessage,
+  type ChatPerson,
+  type ChatThread,
   type AccessLevel,
   type CirclePerson,
   type MemberDetail,
@@ -112,6 +116,78 @@ export function useMemberCalls(id: string, params: ListParams = {}) {
     queryFn: () => api<Page<CallItem>>(`/api/members/${id}/calls${query(params)}`),
     enabled: useSignedIn(),
     placeholderData: keepPreviousData,
+  });
+}
+
+// ---------- chat ----------
+// No live connection: open chats refresh every few seconds, the list and badge a bit slower.
+
+export function useChats(params: ListParams = {}) {
+  return useQuery({
+    queryKey: ['chats', params] as const,
+    queryFn: () => api<Page<ChatItem>>(`/api/chats${query(params)}`),
+    enabled: useSignedIn(),
+    placeholderData: keepPreviousData,
+    refetchInterval: 10_000,
+  });
+}
+
+export function useChatUnread() {
+  return useQuery({
+    queryKey: ['chats', 'unread'] as const,
+    queryFn: () => api<{ total: number }>('/api/chats/unread'),
+    enabled: useSignedIn(),
+    refetchInterval: 15_000,
+  });
+}
+
+/** One chat's newest `size` messages (grow `size` to load earlier ones). */
+export function useChatThread(id: number | null, size = 30) {
+  const qc = useQueryClient();
+  return useQuery({
+    queryKey: ['chat', id, size] as const,
+    queryFn: async () => {
+      const thread = await api<ChatThread>(`/api/chats/${id}?size=${size}`);
+      void qc.invalidateQueries({ queryKey: ['chats'] }); // opening marks it read
+      return thread;
+    },
+    enabled: useSignedIn() && id != null,
+    placeholderData: keepPreviousData,
+    refetchInterval: 5_000,
+  });
+}
+
+export function useSendMessage(chatId: number | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { text?: string; call_id?: number }) =>
+      api<ChatMessage[]>(`/api/chats/${chatId}/messages`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ['chat', chatId] }),
+        qc.invalidateQueries({ queryKey: ['chats'] }),
+        qc.invalidateQueries({ queryKey: keys.alerts }),
+      ]),
+  });
+}
+
+export function useChatPeople(memberId: string | null) {
+  return useQuery({
+    queryKey: ['chats', 'people', memberId] as const,
+    queryFn: () => api<ChatPerson[]>(`/api/chats/people?member_id=${memberId}`),
+    enabled: useSignedIn() && !!memberId,
+  });
+}
+
+export function useOpenDirect() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { member_id: string; user_id: string }) =>
+      api<ChatItem>('/api/chats/direct', { method: 'POST', body: JSON.stringify(body) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['chats'] }),
   });
 }
 
