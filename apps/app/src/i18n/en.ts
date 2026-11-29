@@ -171,6 +171,8 @@ export const en = {
     chart: 'Mood',
     written: 'In short',
     byAi: 'Written by AI from the call notes. Check before acting on it.',
+    madeAt: (when: string) => `Written ${when}`,
+    redo: 'Write the summary again',
     words: 'In their words',
     none: 'No calls in this period.',
   },

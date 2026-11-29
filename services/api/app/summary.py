@@ -1,22 +1,27 @@
 """A member's calls over a chosen stretch of time: the mood chart, the numbers, and a short
 written summary.
 
-The numbers are always computed here. The written summary comes from Claude when a key is
-set (live mode) and from a plain template otherwise, so the page works with no key at all.
+The numbers are always computed here. The written summary comes from a language model when
+a key is set (live mode) and from a plain template otherwise, so the page works with no key
+at all. A model's summary is saved against the exact calls it covers: opening the same
+period again reuses it, a new call makes a fresh one, and the page can ask to redo it.
 """
 
+import hashlib
 import logging
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from statistics import mean
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app import llm
 from app.config import get_settings
 from app.i18n import Lang
-from app.models import Call
+from app.models import Call, SavedSummary
 
 log = logging.getLogger(__name__)
 IST = ZoneInfo("Asia/Kolkata")
@@ -56,6 +61,8 @@ class RangeSummary(BaseModel):
     stats: Stats
     text: str | None = None
     source: str | None = None  # ai | template
+    made_at: datetime | None = None  # when the model wrote it (saved summaries only)
+    can_redo: bool = False  # a model is set up, so the summary can be written again
     quotes: list[Quote] = []
 
 
@@ -230,19 +237,16 @@ anything the care team should look at. Use only what the notes and numbers say; 
 guess at causes or give medical advice. No headings, lists or markdown. Calm, kind, \
 factual. Refer to the person by name."""
 
-_cache: dict[tuple, str] = {}
+def calls_key(calls: list[Call]) -> str:
+    """Which calls a summary covers: the same calls give the same key, whatever the dates."""
+    return hashlib.sha256(",".join(str(c.id) for c in calls).encode()).hexdigest()
 
 
 def ai_text(name: str, start: date | None, end: date, s: Stats, calls: list[Call],
             lang: Lang) -> str | None:
     """The model's summary of the stretch, or None if it is unavailable (the caller falls back)."""
-    settings = get_settings()
-    if not settings.live_ai or not calls:
+    if not get_settings().live_ai or not calls:
         return None
-    key = (calls[0].member_id, start, end, lang, calls[-1].id, len(calls))
-    if key in _cache:
-        return _cache[key]
-
     notes = "\n".join(
         f"{local_day(c).isoformat()} [{c.status}] {c.summary}" for c in calls[-120:]
     )
@@ -252,14 +256,37 @@ def ai_text(name: str, start: date | None, end: date, s: Stats, calls: list[Call
         f"Numbers: {s.model_dump_json()}\n\nCheck-in notes (oldest first):\n{notes}\n\n"
         f"Write the summary in {language}."
     )
-    text = llm.ask_text(SYSTEM, prompt, timeout=60.0, smart=True)
-    if text:
-        _cache[key] = text
-    return text or None
+    return llm.ask_text(SYSTEM, prompt, timeout=60.0, smart=True) or None
 
 
-def summarise(name: str, calls: list[Call], start: date | None, end: date, seen: Seen,
-              lang: Lang, short_name: str = "") -> RangeSummary:
+def written(db: Session, name: str, calls: list[Call], start: date | None, end: date,
+            s: Stats, lang: Lang, *, redo: bool = False) -> SavedSummary | None:
+    """The saved summary for these calls, written (and saved) now if there is none yet or
+    `redo` asks for a new one. None when no model is available."""
+    if not calls:
+        return None
+    key = calls_key(calls)
+    saved = db.scalars(select(SavedSummary).where(
+        SavedSummary.member_id == calls[0].member_id, SavedSummary.lang == lang,
+        SavedSummary.calls_key == key,
+    )).first()
+    if saved and not redo:
+        return saved
+    text = ai_text(name, start, end, s, calls, lang)
+    if not text:
+        return saved  # keep the old one rather than nothing
+    if saved:
+        saved.text, saved.made_at = text, datetime.now(IST)
+    else:
+        saved = SavedSummary(member_id=calls[0].member_id, lang=lang, calls_key=key, text=text,
+                             made_at=datetime.now(IST))
+        db.add(saved)
+    db.commit()
+    return saved
+
+
+def summarise(db: Session, name: str, calls: list[Call], start: date | None, end: date,
+              seen: Seen, lang: Lang, short_name: str = "", *, redo: bool = False) -> RangeSummary:
     """`calls` are this member's calls in the range, oldest first. `short_name` is what
     people call them ("Kamla ji"), used in the plain summary."""
     first = start or (local_day(calls[0]) if calls else end)
@@ -268,9 +295,10 @@ def summarise(name: str, calls: list[Call], start: date | None, end: date, seen:
     out = RangeSummary(start=start, end=end, bucket=bucket, points=points(calls, bucket, seen),
                        stats=s)
     if seen.summaries:
-        text = ai_text(name, start, end, s, calls, lang)
-        if text:
-            out.text, out.source = text, "ai"
+        out.can_redo = get_settings().live_ai and bool(calls)
+        saved = written(db, name, calls, start, end, s, lang, redo=redo)
+        if saved:
+            out.text, out.source, out.made_at = saved.text, "ai", saved.made_at
         else:
             out.text, out.source = template_text(s, lang, short_name or name), "template"
     if seen.transcripts:

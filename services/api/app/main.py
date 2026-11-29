@@ -276,12 +276,8 @@ def member_trend(member_id: str, days: int = Query(30, ge=1, le=90),
     return [_call_out(c, perms, lang) for c in calls]
 
 
-@app.get("/api/members/{member_id}/summary", response_model=summary.RangeSummary)
-def member_summary(member_id: str, start: date | None = None, end: date | None = None,
-                   user: User = Depends(current_user), db: Session = Depends(get_db),
-                   lang: Lang = Depends(request_lang)):
-    """Calls between two days (India time, both included; no start = since the first call):
-    the mood chart, the numbers and a written summary."""
+def _range_summary(db: Session, user: User, member_id: str, start: date | None,
+                   end: date | None, lang: Lang, redo: bool = False) -> summary.RangeSummary:
     member, _, perms = member_access(db, user, member_id)
     end = end or datetime.now(IST).date()
     if start and start > end:
@@ -295,8 +291,25 @@ def member_summary(member_id: str, start: date | None = None, end: date | None =
     calls = list(db.scalars(stmt.order_by(Call.started_at, Call.id)))
     seen = summary.Seen(status=perms.see_status, scores=perms.see_scores,
                         summaries=perms.see_summaries, transcripts=perms.see_transcripts)
-    return summary.summarise(localize(member.name, lang), calls, start, end, seen, lang,
-                             localize(member.preferred_name or member.name, lang))
+    return summary.summarise(db, localize(member.name, lang), calls, start, end, seen, lang,
+                             localize(member.preferred_name or member.name, lang), redo=redo)
+
+
+@app.get("/api/members/{member_id}/summary", response_model=summary.RangeSummary)
+def member_summary(member_id: str, start: date | None = None, end: date | None = None,
+                   user: User = Depends(current_user), db: Session = Depends(get_db),
+                   lang: Lang = Depends(request_lang)):
+    """Calls between two days (India time, both included; no start = since the first call):
+    the mood chart, the numbers and a written summary (saved, so it is written only once)."""
+    return _range_summary(db, user, member_id, start, end, lang)
+
+
+@app.post("/api/members/{member_id}/summary/redo", response_model=summary.RangeSummary)
+def redo_member_summary(member_id: str, start: date | None = None, end: date | None = None,
+                        user: User = Depends(current_user), db: Session = Depends(get_db),
+                        lang: Lang = Depends(request_lang)):
+    """Write the summary for this period again, replacing the saved one."""
+    return _range_summary(db, user, member_id, start, end, lang, redo=True)
 
 
 @app.get("/api/calls/{call_id}", response_model=CallOut)

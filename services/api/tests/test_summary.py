@@ -70,3 +70,50 @@ def test_template_text_and_buckets():
     assert summary.bucket_for(date(2026, 1, 1), date(2026, 1, 31)) == "day"
     assert summary.bucket_for(date(2026, 1, 1), date(2026, 12, 31)) == "month"
     assert summary.bucket_start(date(2026, 11, 29), "week") == date(2026, 11, 23)
+
+
+def test_written_summary_is_saved_and_can_be_redone(client, monkeypatch):
+    """The model writes a period's summary once; opening it again reuses the saved text,
+    and redo writes it again."""
+    from types import SimpleNamespace
+
+    from app.db import SessionLocal
+    from app.models import SavedSummary
+
+    asked: list[str] = []
+
+    def fake(system, prompt, **_):
+        asked.append(prompt)
+        return f"Summary number {len(asked)}."
+
+    monkeypatch.setattr(summary, "get_settings", lambda: SimpleNamespace(live_ai=True))
+    monkeypatch.setattr(summary.llm, "ask_text", fake)
+    end = date.today()
+    params = {"start": str(end - timedelta(days=20)), "end": str(end)}
+    try:
+        first = client.get("/api/members/ravi/summary", headers=LEAD, params=params).json()
+        assert first["source"] == "ai" and first["text"] == "Summary number 1."
+        assert first["made_at"] and first["can_redo"] is True
+
+        again = client.get("/api/members/ravi/summary", headers=LEAD, params=params).json()
+        assert again["text"] == "Summary number 1." and len(asked) == 1
+
+        redone = client.post("/api/members/ravi/summary/redo", headers=LEAD,
+                             params=params).json()
+        assert redone["text"] == "Summary number 2." and len(asked) == 2
+
+        # Hindi is written (and saved) on its own.
+        hindi = client.get("/api/members/ravi/summary", params=params,
+                           headers={**LEAD, "Accept-Language": "hi"}).json()
+        assert hindi["text"] == "Summary number 3." and "Hindi" in asked[-1]
+        assert client.get("/api/members/ravi/summary", headers=LEAD,
+                          params=params).json()["text"] == "Summary number 2."
+    finally:
+        with SessionLocal() as db:
+            db.query(SavedSummary).delete()
+            db.commit()
+
+
+def test_redo_without_a_model_keeps_the_plain_summary(client):
+    res = client.post("/api/members/ravi/summary/redo", headers=LEAD).json()
+    assert res["source"] == "template" and res["can_redo"] is False

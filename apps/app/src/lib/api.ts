@@ -136,6 +136,10 @@ export interface RangeSummary {
   };
   text: string | null;
   source: 'ai' | 'template' | null;
+  /** When the model wrote it; it is saved, so opening the period again reuses it. */
+  made_at: string | null;
+  /** A model is set up, so the summary can be written again. */
+  can_redo: boolean;
   quotes: { day: string; text: string }[];
 }
 

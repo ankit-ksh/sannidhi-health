@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
   Card,
@@ -23,7 +23,7 @@ import { MemberSection } from '@/components/member-frame';
 import { MoodChart } from '@/components/timeline';
 import { useT } from '@/i18n';
 import { istDay, useFormat } from '@/lib/format';
-import { useRangeSummary } from '@/lib/queries';
+import { useRangeSummary, useRedoSummary } from '@/lib/queries';
 
 type Preset = 'week' | 'month' | 'year' | 'all' | 'custom';
 type Trend = 'up' | 'down' | 'steady';
@@ -66,6 +66,7 @@ export default function MemberSummary() {
           : { start: istDay(29), end: today }
         : { start: istDay(BACK[preset]), end: today };
   const summary = useRangeSummary(id, range);
+  const redo = useRedoSummary(id, range);
   const data = summary.data;
 
   const subtitle = range.start
@@ -163,11 +164,51 @@ export default function MemberSummary() {
                     {data.text ? (
                       <Section title={t.summary.written}>
                         <Card style={{ gap: space.sm }}>
-                          <Text style={styles.body}>{data.text}</Text>
-                          {data.source === 'ai' ? (
-                            <View style={styles.source}>
-                              <Icon name="sparkles-outline" size={14} color={color.textMuted} />
-                              <Small>{t.summary.byAi}</Small>
+                          <Text style={[styles.body, redo.isPending && { opacity: 0.5 }]}>
+                            {data.text}
+                          </Text>
+                          {data.source === 'ai' || data.can_redo ? (
+                            <View style={styles.foot}>
+                              <View style={{ flex: 1, gap: 2 }}>
+                                {data.source === 'ai' ? (
+                                  <View style={styles.source}>
+                                    <Icon
+                                      name="sparkles-outline"
+                                      size={14}
+                                      color={color.textMuted}
+                                    />
+                                    <Small>{t.summary.byAi}</Small>
+                                  </View>
+                                ) : null}
+                                {data.made_at ? (
+                                  <Small>{t.summary.madeAt(f.relativeDay(data.made_at))}</Small>
+                                ) : null}
+                              </View>
+                              {data.can_redo ? (
+                                <Pressable
+                                  accessibilityRole="button"
+                                  accessibilityLabel={t.summary.redo}
+                                  accessibilityState={{ busy: redo.isPending }}
+                                  disabled={redo.isPending}
+                                  onPress={() => redo.mutate()}
+                                  hitSlop={6}
+                                  style={({
+                                    hovered,
+                                    pressed,
+                                  }: {
+                                    hovered?: boolean;
+                                    pressed: boolean;
+                                  }) => [
+                                    styles.redo,
+                                    (hovered || pressed) && { backgroundColor: color.primarySoft },
+                                  ]}>
+                                  {redo.isPending ? (
+                                    <ActivityIndicator size="small" color={color.primary} />
+                                  ) : (
+                                    <Icon name="refresh" size={18} color={color.primary} />
+                                  )}
+                                </Pressable>
+                              ) : null}
                             </View>
                           ) : null}
                         </Card>
@@ -259,6 +300,14 @@ const styles = StyleSheet.create({
   trendText: { fontSize: font.small, color: color.textMuted },
   body: { fontSize: font.body, color: color.text, lineHeight: 28 },
   source: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  foot: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  redo: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   quote: {
     fontSize: font.body,
     fontStyle: 'italic',

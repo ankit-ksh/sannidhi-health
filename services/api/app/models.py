@@ -198,3 +198,17 @@ class PersonCall(Base):
 
     caller: Mapped[User] = relationship(foreign_keys=[caller_id])
     callee: Mapped[User] = relationship(foreign_keys=[callee_id])
+
+
+class SavedSummary(Base):
+    """A written summary of a member's calls, kept so opening the page again does not ask
+    the model again. Keyed by the exact calls it covers: a new call makes a new one."""
+
+    __tablename__ = "saved_summaries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    member_id: Mapped[str] = mapped_column(ForeignKey("members.id"), index=True)
+    lang: Mapped[str] = mapped_column(String(2))
+    calls_key: Mapped[str] = mapped_column(String(64), index=True)  # hash of the call ids
+    text: Mapped[str] = mapped_column(Text)
+    made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

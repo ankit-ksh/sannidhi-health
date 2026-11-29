@@ -93,9 +93,8 @@ export function useMembers(params: ListParams = {}) {
 export function useOverview() {
   return useQuery({
     queryKey: keys.overview,
-    queryFn: () => api<{ total: number; red: number; amber: number; green: number }>(
-      '/api/members/overview',
-    ),
+    queryFn: () =>
+      api<{ total: number; red: number; amber: number; green: number }>('/api/members/overview'),
     enabled: useSignedIn(),
   });
 }
@@ -287,6 +286,16 @@ export function useRangeSummary(id: string, range: { start?: string; end?: strin
   });
 }
 
+/** Write a period's summary again (replacing the saved one) and show the new one. */
+export function useRedoSummary(id: string, range: { start?: string; end?: string }) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      api<RangeSummary>(`/api/members/${id}/summary/redo${query(range)}`, { method: 'POST' }),
+    onSuccess: (data) => qc.setQueryData(keys.rangeSummary(id, range), data),
+  });
+}
+
 export function useAlerts(params: ListParams = {}) {
   return useQuery({
     queryKey: keys.alertPage(params),
@@ -308,8 +317,7 @@ export function useAlertCount() {
 export function useObservations(memberId: string, params: ListParams = {}) {
   return useQuery({
     queryKey: keys.observationPage(memberId, params),
-    queryFn: () =>
-      api<Page<Observation>>(`/api/members/${memberId}/observations${query(params)}`),
+    queryFn: () => api<Page<Observation>>(`/api/members/${memberId}/observations${query(params)}`),
     enabled: useSignedIn(),
     placeholderData: keepPreviousData,
   });
@@ -329,7 +337,6 @@ export function useAcknowledgeAlert() {
       ]),
   });
 }
-
 
 export function useAddObservation(memberId: string) {
   const qc = useQueryClient();
@@ -362,8 +369,7 @@ export function useCircle(memberId: string) {
         userId: string;
         access_level?: AccessLevel;
         relation?: string;
-      }) =>
-        api<CirclePerson[]>(`${base}/${userId}`, { method: 'PATCH', body: JSON.stringify(p) }),
+      }) => api<CirclePerson[]>(`${base}/${userId}`, { method: 'PATCH', body: JSON.stringify(p) }),
       onSuccess: done,
     }),
     remove: useMutation({
