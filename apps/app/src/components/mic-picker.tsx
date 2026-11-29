@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { Button, color, ErrorText, radius, SelectMenu, space } from '@sannidhi/ui';
+import { Button, color, ErrorText, type IconName, SelectMenu, space } from '@sannidhi/ui';
 import { useT } from '@/i18n';
 import {
   allowMics,
@@ -15,10 +15,20 @@ import {
   saveMic,
 } from '@/lib/voice/mics';
 
+const ICONS: Record<Mic['kind'], IconName> = {
+  bluetooth: 'bluetooth',
+  headset: 'headset-outline',
+  usb: 'mic-outline',
+  builtin: 'laptop-outline',
+  default: 'mic-outline',
+  mic: 'mic-outline',
+};
+
 /**
- * Which microphone the call uses (web), with a live level bar so you can see it hears you.
- * Before the call the bar comes from its own preview of the mic (`preview`); during the
- * call it shows the call's own level. The choice is kept on this device.
+ * Which microphone the call uses (web). The button names the mic and shows a live level
+ * meter inside it, so you can see it hears you; the list gives each mic a short name, its
+ * kind and an icon. Before the call the meter comes from its own preview of the mic
+ * (`preview`); during the call it shows the call's own level. Kept on this device.
  */
 export function MicPicker({
   preview,
@@ -49,7 +59,7 @@ export function MicPicker({
     return onMicsChange(() => void refresh());
   }, [supported, refresh]);
 
-  // The chosen mic was unplugged: show (and use) the default.
+  // Nothing chosen yet, or the chosen mic was unplugged: the system default.
   const chosen = mics.some((m) => m.id === value) ? value : (mics[0]?.id ?? '');
 
   useEffect(() => {
@@ -70,7 +80,7 @@ export function MicPicker({
 
   if (!named) {
     return (
-      <View style={styles.row}>
+      <View style={styles.wrap}>
         <Button
           label={t.call.micChoose}
           icon="mic-outline"
@@ -89,46 +99,60 @@ export function MicPicker({
     );
   }
 
-  const shown = preview ? own : (level ?? 0);
   return (
-    <View style={styles.row}>
+    <View style={styles.wrap}>
       <SelectMenu
         label={t.call.micLabel}
         icon="mic-outline"
         value={chosen}
-        options={mics.map((m) => ({ value: m.id, label: m.label }))}
+        options={mics.map((m) =>
+          m.kind === 'default'
+            ? {
+                value: m.id,
+                label: t.call.micDefault,
+                detail: m.detail ? t.call.micNow(m.detail) : undefined,
+                icon: ICONS.default,
+              }
+            : { value: m.id, label: m.label, detail: m.detail || undefined, icon: ICONS[m.kind] },
+        )}
         onChange={(id) => {
           saveMic(id);
           setValue(id);
           onChange?.(id);
         }}
+        trailing={<LevelBars level={preview ? own : (level ?? 0)} label={t.call.micLevel} />}
       />
-      <View
-        accessible
-        accessibilityLabel={t.call.micLevel}
-        accessibilityValue={{ min: 0, max: 100, now: Math.round(shown * 100) }}
-        style={styles.meter}>
-        <View style={[styles.fill, { width: `${Math.round(Math.min(1, shown) * 100)}%` }]} />
-      </View>
       {blocked ? <ErrorText>{t.call.micBlocked}</ErrorText> : null}
     </View>
   );
 }
 
+const BARS = [0.06, 0.16, 0.3, 0.48, 0.7];
+
+/** Five rising bars, lit as the voice gets louder: "the mic hears you". */
+function LevelBars({ level, label }: { level: number; label: string }) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={label}
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(level * 100) }}
+      style={styles.bars}>
+      {BARS.map((at, i) => (
+        <View
+          key={at}
+          style={[
+            styles.bar,
+            { height: 6 + i * 3 },
+            level >= at && { backgroundColor: color.primary },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: space.md,
-    maxWidth: '100%',
-  },
-  meter: {
-    width: 96,
-    height: 8,
-    borderRadius: radius.sm,
-    backgroundColor: color.border,
-    overflow: 'hidden',
-  },
-  fill: { height: '100%', backgroundColor: color.primary },
+  wrap: { gap: space.sm, maxWidth: '100%', alignItems: 'flex-start' },
+  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 18, marginLeft: 4 },
+  bar: { width: 4, borderRadius: 2, backgroundColor: color.border },
 });

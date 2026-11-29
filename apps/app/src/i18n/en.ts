@@ -540,6 +540,8 @@ export const en = {
     noRecogniser: 'This browser cannot turn speech into text, so please type your answers.',
     micLabel: 'Microphone',
     micChoose: 'Choose a microphone',
+    micDefault: 'System default',
+    micNow: (name: string) => `Now: ${name}`,
     micLevel: 'Microphone level',
     talkOver: 'You can speak at any time, even while Sannidhi is talking.',
   },

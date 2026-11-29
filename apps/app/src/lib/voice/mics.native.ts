@@ -3,6 +3,8 @@
 export interface Mic {
   id: string;
   label: string;
+  detail: string;
+  kind: 'bluetooth' | 'headset' | 'usb' | 'builtin' | 'default' | 'mic';
 }
 
 export const micsSupported = () => false;

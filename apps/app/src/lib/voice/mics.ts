@@ -5,7 +5,80 @@
 
 export interface Mic {
   id: string;
+  /** A short, readable name ("OnePlus Nord Buds 2r", "Built-in microphone"). */
   label: string;
+  /** What kind of mic it is and where it comes from ("Bluetooth headset"). */
+  detail: string;
+  kind: 'bluetooth' | 'headset' | 'usb' | 'builtin' | 'default' | 'mic';
+}
+
+// Not microphones: they record what the computer plays (Sannidhi's voice included).
+const LOOPBACK = /stereo mix|what u hear|wave out|loopback|monitor of/i;
+const GENERIC =
+  /^(headset|headphones?|microphone( array)?|external microphone|mic(rophone)? input|line in)$/i;
+const CHIP = /realtek|intel|amd|high definition audio|conexant|cirrus|synaptics|smart sound/i;
+
+/** Turn the system's name ("Headset (OnePlus Nord Buds 2r) (Bluetooth)") into a short
+ * label and a detail line. */
+export function describeMic(raw: string): Pick<Mic, 'label' | 'detail' | 'kind'> {
+  // "Microphone Array (Realtek(R) Audio)": the base, then each outer bracket group.
+  const groups: string[] = [];
+  let base = '';
+  let depth = 0;
+  let cur = '';
+  for (const ch of raw) {
+    if (ch === '(') {
+      if (depth === 0) {
+        base ||= cur.trim();
+        cur = '';
+      } else cur += ch;
+      depth++;
+    } else if (ch === ')' && depth > 0) {
+      depth--;
+      if (depth === 0) {
+        groups.push(cur.trim());
+        cur = '';
+      } else cur += ch;
+    } else cur += ch;
+  }
+  base ||= cur.trim();
+  base = base.replace(/\s*-\s*$/, '');
+
+  const bluetooth = /bluetooth|hands-free|\bbt\b/i.test(raw);
+  const usb = /\busb\b/i.test(raw);
+  const named = groups
+    .filter((g) => !/^(bluetooth|usb|hands-free.*)$/i.test(g))
+    // Windows numbers repeated devices: "2- USB Audio Device".
+    .map((g) => g.replace(/^\d+-\s*/, ''));
+  const device = named.find((g) => !CHIP.test(g));
+  const chip = named.find((g) => CHIP.test(g));
+
+  if (bluetooth) {
+    return {
+      label: GENERIC.test(base) && device ? device : base,
+      detail: /headphone|headset|buds|earphone|airpods/i.test(raw)
+        ? 'Bluetooth headset'
+        : 'Bluetooth',
+      kind: 'bluetooth',
+    };
+  }
+  if (GENERIC.test(base) && device) {
+    return { label: device, detail: usb ? `USB · ${base}` : base, kind: usb ? 'usb' : 'mic' };
+  }
+  if (
+    /array|internal|built-?in/i.test(base + ' ' + named.join(' ')) ||
+    (chip && GENERIC.test(base))
+  ) {
+    return { label: 'Built-in microphone', detail: chip ?? base, kind: 'builtin' };
+  }
+  if (/headset|headphone/i.test(base)) {
+    return { label: device ?? base, detail: 'Headset', kind: 'headset' };
+  }
+  return {
+    label: base || raw,
+    detail: [usb ? 'USB' : '', ...named].filter(Boolean).join(' · '),
+    kind: usb ? 'usb' : 'mic',
+  };
 }
 
 const KEY = 'sannidhi.micId';
@@ -13,13 +86,32 @@ const KEY = 'sannidhi.micId';
 export const micsSupported = () =>
   typeof navigator !== 'undefined' && !!navigator.mediaDevices?.enumerateDevices;
 
-/** The inputs. Names stay empty until the page may use the microphone. */
+/**
+ * The microphones, tidied: "System default" first (named after the mic it is now), then
+ * each real mic once. The browser's "Communications" alias and loopback inputs such as
+ * Stereo Mix (they record the speakers) are left out. Names stay generic until the page
+ * may use the microphone.
+ */
 export async function listMics(): Promise<Mic[]> {
   if (!micsSupported()) return [];
-  const all = await navigator.mediaDevices.enumerateDevices();
-  return all
-    .filter((d) => d.kind === 'audioinput')
-    .map((d, i) => ({ id: d.deviceId, label: d.label || `Microphone ${i + 1}` }));
+  const all = (await navigator.mediaDevices.enumerateDevices()).filter(
+    (d) => d.kind === 'audioinput' && !LOOPBACK.test(d.label),
+  );
+  const out: Mic[] = [];
+  const def = all.find((d) => d.deviceId === 'default');
+  if (def) {
+    const now = describeMic(def.label.replace(/^default\s*-\s*/i, ''));
+    out.push({ id: 'default', label: 'System default', detail: now.label, kind: 'default' });
+  }
+  all
+    .filter((d) => d.deviceId !== 'default' && d.deviceId !== 'communications')
+    .forEach((d, i) => {
+      const info = d.label
+        ? describeMic(d.label)
+        : { label: `Microphone ${i + 1}`, detail: '', kind: 'mic' as const };
+      out.push({ id: d.deviceId, ...info });
+    });
+  return out;
 }
 
 /** Names are only shown once the browser has let the page use a microphone. */
