@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Body, Button, Card, ErrorText, Pager, SearchField, Small, space, TextField } from '@sannidhi/ui';
+import { Body, Button, Card, ErrorText, FormActions, Pager, SearchField, Small, space, TextField } from '@sannidhi/ui';
 import { useT } from '@/i18n';
 import { useFormat } from '@/lib/format';
 import { useAddObservation, useObservations } from '@/lib/queries';
@@ -32,15 +32,17 @@ export function Observations({ memberId, canAdd }: { memberId: string; canAdd: b
             placeholder={t.notes.placeholder}
           />
           <ErrorText>{error ?? add.error?.message}</ErrorText>
-          <Button
-            label={t.notes.add}
-            loading={add.isPending}
-            onPress={() =>
-              text.trim()
-                ? add.mutate(text, { onSuccess: () => setText('') })
-                : setError(t.notes.empty)
-            }
-          />
+          <FormActions>
+            <Button
+              label={t.notes.add}
+              loading={add.isPending}
+              onPress={() =>
+                text.trim()
+                  ? add.mutate(text, { onSuccess: () => setText('') })
+                  : setError(t.notes.empty)
+              }
+            />
+          </FormActions>
         </Card>
       ) : null}
       {list.data && (list.data.total > paging.size || paging.search) ? (

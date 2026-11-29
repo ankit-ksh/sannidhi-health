@@ -13,6 +13,7 @@ import {
   Small,
   space,
   TextField,
+  FormActions,
 } from '@sannidhi/ui';
 import { type ParsedPlan, type Plan } from '@/lib/api';
 import { useT } from '@/i18n';
@@ -142,13 +143,15 @@ export function PlanEditor({ memberId, plan, canEdit }: { memberId: string; plan
           />
 
           <ErrorText>{error ?? save.error?.message}</ErrorText>
-          <Row style={{ marginTop: space.sm }}>
-            <Button label={t.plan.save} onPress={submit} loading={save.isPending} disabled={!dirty && !!plan} />
-            {dirty ? (
-              <Button label={t.plan.reset} variant="ghost" onPress={() => change(base)} />
-            ) : null}
-            {saved && !dirty ? <Small>{t.plan.saved}</Small> : dirty ? <Small>{t.plan.unsaved}</Small> : null}
-          </Row>
+          <View style={{ marginTop: space.sm }}>
+            <FormActions>
+              {saved && !dirty ? <Small>{t.plan.saved}</Small> : dirty ? <Small>{t.plan.unsaved}</Small> : null}
+              {dirty ? (
+                <Button label={t.plan.reset} variant="ghost" onPress={() => change(base)} />
+              ) : null}
+              <Button label={t.plan.save} onPress={submit} loading={save.isPending} disabled={!dirty && !!plan} />
+            </FormActions>
+          </View>
         </Card>
       }
       side={
@@ -163,13 +166,15 @@ export function PlanEditor({ memberId, plan, canEdit }: { memberId: string; plan
             placeholder={t.plan.dictatePlaceholder}
             minHeight={110}
           />
-          <Button
-            label={t.plan.toSettings}
-            variant="secondary"
-            disabled={!dictation.trim()}
-            loading={parse.isPending}
-            onPress={() => parse.mutate(dictation, { onSuccess: applyParsed })}
-          />
+          <FormActions>
+            <Button
+              label={t.plan.toSettings}
+              variant="secondary"
+              disabled={!dictation.trim()}
+              loading={parse.isPending}
+              onPress={() => parse.mutate(dictation, { onSuccess: applyParsed })}
+            />
+          </FormActions>
           <ErrorText>{parse.error?.message}</ErrorText>
         </Card>
       }

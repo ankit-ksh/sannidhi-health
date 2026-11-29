@@ -6,9 +6,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LanguageProvider } from '@/i18n';
 import { SessionProvider } from '@/lib/session';
-import { color } from '@sannidhi/ui';
+import { color, useWebStyles } from '@sannidhi/ui';
 
 export default function RootLayout() {
+  useWebStyles();
   const [queryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 1 } } }),
   );

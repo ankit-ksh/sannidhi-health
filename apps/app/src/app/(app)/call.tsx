@@ -15,6 +15,7 @@ import {
   space,
   StatusBadge,
   TextField,
+  FormActions,
 } from '@sannidhi/ui';
 import { CallOrb } from '@/components/call-orb';
 import { useCheckInCall } from '@/hooks/use-check-in-call';
@@ -87,7 +88,9 @@ export default function CallScreen() {
             ) : null}
             <Body>{t.call.intro}</Body>
             <Small>{call.voice ? t.call.micHint : t.call.typeHint}</Small>
-            <Button label={t.call.start} onPress={call.start} disabled={!id} />
+            <FormActions>
+              <Button label={t.call.start} onPress={call.start} disabled={!id} />
+            </FormActions>
           </Card>
         ) : null}
 
