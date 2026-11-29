@@ -291,7 +291,8 @@ def member_summary(member_id: str, start: date | None = None, end: date | None =
     calls = list(db.scalars(stmt.order_by(Call.started_at, Call.id)))
     seen = summary.Seen(status=perms.see_status, scores=perms.see_scores,
                         summaries=perms.see_summaries, transcripts=perms.see_transcripts)
-    return summary.summarise(localize(member.name, lang), calls, start, end, seen, lang)
+    return summary.summarise(localize(member.name, lang), calls, start, end, seen, lang,
+                             localize(member.preferred_name or member.name, lang))
 
 
 @app.get("/api/calls/{call_id}", response_model=CallOut)

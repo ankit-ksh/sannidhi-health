@@ -104,7 +104,7 @@ class ScriptedCall:
         if f.meds_taken is not None:
             bits_hi.append("दवाई ली" if f.meds_taken else "दवाई अभी लेनी है")
         if f.mood is not None:
-            bits_hi.append(f"मन {f.mood} पर")
+            bits_hi.append(f"मूड {f.mood} पर")
         if not bits_hi:
             return Line("")
         return Line("तो आज: " + ", ".join(bits_hi) + "।")

@@ -19,6 +19,9 @@ def test_last_week_counts_and_daily_points(client):
     assert res["stats"]["meds_taken"] < res["stats"]["meds_known"]
     assert res["stats"]["attention"] >= 1
     assert res["text"] and res["source"] == "template"
+    quote = res["quotes"][0]
+    assert quote["day"] <= str(end) and quote["text"]
+    assert sum(p["meds_missed"] for p in res["points"]) >= 1
 
 
 def test_all_time_uses_months_and_covers_every_call(client):
@@ -58,8 +61,12 @@ def test_family_with_alerts_access_sees_no_numbers_or_words(client):
 def test_template_text_and_buckets():
     s = summary.Stats(calls=4, mood=6.5, mood_change=-2.0, sleep=6.0, sleep_change=0.2,
                       meds_taken=3, meds_known=4, attention=1)
-    text = summary.template_text(s, "en")
-    assert "4 calls" in text and "down 2" in text and "3 of 4" in text
+    text = summary.template_text(s, "en", "Ravi")
+    assert text.startswith("Ravi has had a harder stretch.")
+    assert "4 calls" in text and "2 points lower in the second half" in text
+    assert "3 of 4" in text
+    s.watch = 1
+    assert "1 other call had a low mood" in summary.template_text(s, "en")
     assert summary.bucket_for(date(2026, 1, 1), date(2026, 1, 31)) == "day"
     assert summary.bucket_for(date(2026, 1, 1), date(2026, 12, 31)) == "month"
     assert summary.bucket_start(date(2026, 11, 29), "week") == date(2026, 11, 23)

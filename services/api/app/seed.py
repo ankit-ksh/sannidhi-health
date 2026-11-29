@@ -62,7 +62,7 @@ GOOD_TURNS = [
     ("sannidhi", "नमस्ते {name}, मैं सन्निधि। क्या दो मिनट बात कर सकते हैं?"),
     ("member", "हाँ, बोलिए।"),
     ("sannidhi", "कल रात नींद कैसी आई?"),
-    ("member", "ठीक थी, सात घंटे सो गया।"),
+    ("member", "ठीक थी, सात घंटे सो {slept}।"),
     ("sannidhi", "अच्छा लगा सुनकर। आज की दवाई ली?"),
     ("member", "हाँ, सुबह ले ली।"),
     ("sannidhi", "आज मन कैसा है, एक से दस में?"),
@@ -88,6 +88,7 @@ RAVI_LOW_TURNS = [
 
 
 HISTORY_DAYS = 180
+WOMEN = {"kamla", "farida"}
 
 
 def _slots(days: list[str], time: str, n_days: int = HISTORY_DAYS) -> list[datetime]:
@@ -114,7 +115,7 @@ def _make_calls(member: dict, rng: random.Random) -> list[Call]:
             turns = RAVI_LOW_TURNS
             summary = (f"Sleeping about {sleep:g} hours, missed medicines for two days, mood "
                        f"{mood}/10. Says he is tired from work pressure.")
-            summary_hi = (f"करीब {sleep:g} घंटे सो रहे हैं, दो दिन से दवाई छूटी, मन {mood}/10। "
+            summary_hi = (f"करीब {sleep:g} घंटे सो रहे हैं, दो दिन से दवाई छूटी, मूड {mood}/10। "
                           "कहते हैं काम के दबाव से थके हैं।")
             quote = "ठीक ही हूँ... बस थक गया हूँ।"
         else:
@@ -125,13 +126,14 @@ def _make_calls(member: dict, rng: random.Random) -> list[Call]:
             meds = True  # a steady baseline makes the recent change easy to see
             rate, pause = round(base_rate * rng.uniform(0.95, 1.05), 2), 0.22
             name_hi = localize(member["preferred_name"], "hi")
-            turns = [(w, t.format(name=name_hi)) for w, t in GOOD_TURNS]
+            slept = "गई" if member["id"] in WOMEN else "गया"  # Hindi verbs agree with the speaker
+            turns = [(w, t.format(name=name_hi, slept=slept)) for w, t in GOOD_TURNS]
             summary = f"Slept {sleep} hours, medicines {'taken' if meds else 'missed'}, " \
                       f"mood {mood}/10. " + ("Sounded quieter than usual." if rough
                                              else "Sounded like their usual self.")
-            summary_hi = f"{sleep} घंटे सोए, दवाई {'ली' if meds else 'छूटी'}, मन {mood}/10। " \
+            summary_hi = f"{sleep} घंटे सोए, दवाई {'ली' if meds else 'छूटी'}, मूड {mood}/10। " \
                          + ("कुछ चुप-चुप लगीं।" if rough else "रोज़ की तरह लगे।")
-            quote = "ठीक थी, सात घंटे सो गया।"
+            quote = f"ठीक थी, सात घंटे सो {slept}।"
         calls.append(Call(
             member_id=member["id"], started_at=when.astimezone(UTC),
             duration_s=rng.randint(150, 330), channel="app" if i % 3 else "phone",

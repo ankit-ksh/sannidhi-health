@@ -154,7 +154,7 @@ SUMMARY_TEXT: dict[Lang, dict[str, str]] = {
     },
     "hi": {
         "sleep": "करीब {v} घंटे सोए", "meds_yes": "दवाई ली", "meds_no": "दवाई छूटी",
-        "mood": "मन {v}/10", "anxiety": "आज घबराहट हुई", "short": "छोटी कॉल।",
+        "mood": "मूड {v}/10", "anxiety": "आज घबराहट हुई", "short": "छोटी कॉल।",
         "risk": "ऐसी बात कही जो जोखिम दिखा सकती है: आज किसी इंसान को बात करनी चाहिए।",
         "emergency": "किसी शारीरिक आपात स्थिति का ज़िक्र किया।",
         "later": "बाद में बात करने को कहा।", "stop": "कॉल बंद करने को कहा।",
@@ -164,7 +164,7 @@ SUMMARY_TEXT: dict[Lang, dict[str, str]] = {
 TOPIC_TEXT: dict[Lang, dict[str, str]] = {
     "en": {"sleep": "sleep", "medicines": "medicines", "mood": "mood", "anxiety": "anxiety",
            "memory": "memory", "appetite": "appetite", "loneliness": "loneliness"},
-    "hi": {"sleep": "नींद", "medicines": "दवाई", "mood": "मन", "anxiety": "घबराहट",
+    "hi": {"sleep": "नींद", "medicines": "दवाई", "mood": "मूड", "anxiety": "घबराहट",
            "memory": "याददाश्त", "appetite": "भूख", "loneliness": "अकेलापन"},
 }
 

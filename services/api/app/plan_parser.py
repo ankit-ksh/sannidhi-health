@@ -25,7 +25,7 @@ DAY_ORDER = list(DAYS)
 TOPICS = {
     "sleep": ["sleep", "neend", "नींद"],
     "medicines": ["medicine", "medication", "meds", "dawai", "दवा", "pill"],
-    "mood": ["mood", "mann", "मन", "feeling"],
+    "mood": ["mood", "mann", "मन", "मूड", "feeling"],
     "anxiety": ["anxiety", "anxious", "ghabrahat", "घबराहट", "worry"],
     "memory": ["memory", "dementia", "confusion", "yaad", "याद"],
     "appetite": ["appetite", "food", "khana", "खाना", "eating"],

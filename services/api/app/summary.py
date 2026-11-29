@@ -28,6 +28,7 @@ class Point(BaseModel):
     calls: int
     mood: float | None = None
     status: str | None = None  # the most serious status in the bucket
+    meds_missed: int = 0  # calls in the bucket where medicines were missed
 
 
 class Stats(BaseModel):
@@ -39,6 +40,12 @@ class Stats(BaseModel):
     meds_taken: int = 0
     meds_known: int = 0
     attention: int = 0  # calls that were amber or red
+    watch: int = 0  # calls with no alert that still had a low mood or missed medicines
+
+
+class Quote(BaseModel):
+    day: date
+    text: str
 
 
 class RangeSummary(BaseModel):
@@ -49,7 +56,7 @@ class RangeSummary(BaseModel):
     stats: Stats
     text: str | None = None
     source: str | None = None  # ai | template
-    quotes: list[str] = []
+    quotes: list[Quote] = []
 
 
 @dataclass
@@ -92,6 +99,11 @@ def _change(calls: list[Call], field: str) -> float | None:
     return round(mean(values[half:]) - mean(values[:half]), 1)
 
 
+def rough(c: Call) -> bool:
+    """A call that went badly on its own, even if it was not (yet) a pattern."""
+    return (c.mood is not None and c.mood <= 4) or c.meds_taken is False
+
+
 def points(calls: list[Call], bucket: str, seen: Seen) -> list[Point]:
     groups: dict[date, list[Call]] = {}
     for c in calls:
@@ -104,6 +116,7 @@ def points(calls: list[Call], bucket: str, seen: Seen) -> list[Point]:
             start=start, calls=len(group),
             mood=_avg([c.mood for c in group if c.mood is not None]) if seen.scores else None,
             status=worst if seen.status else None,
+            meds_missed=sum(c.meds_taken is False for c in group) if seen.scores else 0,
         ))
     return out
 
@@ -112,6 +125,7 @@ def stats(calls: list[Call], seen: Seen) -> Stats:
     s = Stats(calls=len(calls))
     if seen.status:
         s.attention = sum(c.status in ("amber", "red") for c in calls)
+        s.watch = sum(c.status == "green" and rough(c) for c in calls)
     if seen.scores:
         s.mood = _avg([c.mood for c in calls if c.mood is not None])
         s.mood_change = _change(calls, "mood")
@@ -122,13 +136,13 @@ def stats(calls: list[Call], seen: Seen) -> Stats:
     return s
 
 
-def quotes(calls: list[Call], limit: int = 3) -> list[str]:
-    """Their own words, most recent first, without repeats."""
-    out: list[str] = []
+def quotes(calls: list[Call], limit: int = 3) -> list[Quote]:
+    """Their own words with the day they said them, most recent first, without repeats."""
+    out: list[Quote] = []
     for c in reversed(calls):
         q = (c.key_quote or "").strip()
-        if q and q not in out:
-            out.append(q)
+        if q and all(q != o.text for o in out):
+            out.append(Quote(day=local_day(c), text=q))
         if len(out) == limit:
             break
     return out
@@ -137,24 +151,48 @@ def quotes(calls: list[Call], limit: int = 3) -> list[str]:
 # --- the written summary -----------------------------------------------------------------
 
 def _trend(change: float | None, lang: Lang, unit: str = "") -> str:
+    """How the second half of the period compares with the first half."""
     if change is None or abs(change) < 0.5:
-        return "steady" if lang == "en" else "स्थिर"
+        return "about the same all through" if lang == "en" else "पूरे समय में ज़्यादा बदलाव नहीं"
     if lang == "en":
-        return f"{'up' if change > 0 else 'down'} {abs(change):g}{unit} over the period"
-    return f"इस दौरान {abs(change):g}{unit} {'बढ़ा' if change > 0 else 'घटा'}"
+        way = "higher" if change > 0 else "lower"
+        unit = unit.rstrip("s") if unit.endswith("points") and abs(change) == 1 else unit
+        return f"{abs(change):g}{unit} {way} in the second half of the period than the first"
+    way = "ज़्यादा" if change > 0 else "कम"
+    return f"पहले आधे से दूसरे आधे में {abs(change):g}{unit} {way}"
 
 
-def template_text(s: Stats, lang: Lang) -> str:
+def opener(name: str, s: Stats, lang: Lang) -> str:
+    """One plain sentence on how they have been, before any numbers."""
+    dipped = s.mood_change is not None and s.mood_change <= -1
+    if lang == "en":
+        if s.attention:
+            return f"{name} has had a harder stretch."
+        if dipped:
+            return f"{name} has been a little lower lately."
+        return f"{name} has been steady."
+    if s.attention:
+        return f"इस दौरान {name} के कुछ दिन मुश्किल रहे।"
+    if dipped:
+        return f"हाल में {name} का मूड कुछ कम रहा है।"
+    return f"इस दौरान {name} का हाल स्थिर रहा।"
+
+
+def template_text(s: Stats, lang: Lang, name: str = "") -> str:
     """A plain, factual summary from the numbers alone (demo mode, or if the AI fails)."""
     if not s.calls:
         return ("No calls in this period." if lang == "en" else "इस दौरान कोई कॉल नहीं हुई।")
     parts: list[str] = []
+    first = opener(name, s, lang) if name else None
+    if first:
+        parts.append(first)
     if lang == "en":
         parts.append(f"{s.calls} call{'s' if s.calls != 1 else ''} in this period.")
         if s.mood is not None:
-            parts.append(f"Mood averaged {s.mood:g} out of 10, {_trend(s.mood_change, lang)}.")
+            parts.append(f"Mood averaged {s.mood:.1f} out of 10, "
+                         f"{_trend(s.mood_change, lang, ' points')}.")
         if s.sleep is not None:
-            parts.append(f"Sleep averaged {s.sleep:g} hours, "
+            parts.append(f"Sleep averaged {s.sleep:.1f} hours, "
                          f"{_trend(s.sleep_change, lang, ' h')}.")
         if s.meds_known:
             parts.append(f"Medicines were taken on {s.meds_taken} of {s.meds_known} calls.")
@@ -162,12 +200,16 @@ def template_text(s: Stats, lang: Lang) -> str:
             parts.append(f"{s.attention} call{'s' if s.attention != 1 else ''} needed attention.")
         elif s.calls:
             parts.append("No call needed attention.")
+        if s.watch:
+            parts.append(f"{s.watch} other call{'s' if s.watch != 1 else ''} had a low mood or "
+                         "missed medicines, worth watching.")
     else:
         parts.append(f"इस दौरान {s.calls} कॉल हुईं।")
         if s.mood is not None:
-            parts.append(f"मन औसतन 10 में से {s.mood:g} रहा, {_trend(s.mood_change, lang)}।")
+            parts.append(f"मूड औसतन 10 में से {s.mood:.1f} रहा, "
+                         f"{_trend(s.mood_change, lang, ' अंक')}।")
         if s.sleep is not None:
-            parts.append(f"नींद औसतन {s.sleep:g} घंटे रही, "
+            parts.append(f"नींद औसतन {s.sleep:.1f} घंटे रही, "
                          f"{_trend(s.sleep_change, lang, ' घंटे')}।")
         if s.meds_known:
             parts.append(f"{s.meds_known} में से {s.meds_taken} कॉल पर दवाई ली गई थी।")
@@ -175,6 +217,8 @@ def template_text(s: Stats, lang: Lang) -> str:
             parts.append(f"{s.attention} कॉल पर ध्यान देने की ज़रूरत थी।")
         else:
             parts.append("किसी कॉल पर ध्यान देने की ज़रूरत नहीं थी।")
+        if s.watch:
+            parts.append(f"{s.watch} और कॉल में मूड कम था या दवाई छूटी थी, इन पर नज़र रखें।")
     return " ".join(parts)
 
 
@@ -233,8 +277,9 @@ def ai_text(name: str, start: date | None, end: date, s: Stats, calls: list[Call
 
 
 def summarise(name: str, calls: list[Call], start: date | None, end: date, seen: Seen,
-              lang: Lang) -> RangeSummary:
-    """`calls` are this member's calls in the range, oldest first."""
+              lang: Lang, short_name: str = "") -> RangeSummary:
+    """`calls` are this member's calls in the range, oldest first. `short_name` is what
+    people call them ("Kamla ji"), used in the plain summary."""
     first = start or (local_day(calls[0]) if calls else end)
     bucket = bucket_for(first, end)
     s = stats(calls, seen)
@@ -242,7 +287,10 @@ def summarise(name: str, calls: list[Call], start: date | None, end: date, seen:
                        stats=s)
     if seen.summaries:
         text = ai_text(name, start, end, s, calls, lang)
-        out.text, out.source = (text, "ai") if text else (template_text(s, lang), "template")
+        if text:
+            out.text, out.source = text, "ai"
+        else:
+            out.text, out.source = template_text(s, lang, short_name or name), "template"
     if seen.transcripts:
         out.quotes = quotes(calls)
     return out

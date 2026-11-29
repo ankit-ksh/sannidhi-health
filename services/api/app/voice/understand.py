@@ -23,7 +23,8 @@ NO = ["नहीं", "नही", "ना", "नहि", "भूल", "छू�
       "bhool", "bhul", "missed", "skip"]
 LATER = ["बाद में", "अभी नहीं", "busy", "baad mein", "baad me", "later", "abhi nahi",
          "abhi nahin", "व्यस्त"]
-STOP = ["बंद करो", "band karo", "मत करो फोन", "stop calling", "call mat karo"]
+STOP = ["बंद करो", "बंद करें", "बंद कर दीजिए", "band karo", "मत करो फोन", "stop calling",
+        "call mat karo"]
 
 # Risk language: any match is treated as a possible risk statement and goes to a human.
 RISK = [
