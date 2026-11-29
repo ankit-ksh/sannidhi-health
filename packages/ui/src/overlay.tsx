@@ -1,20 +1,13 @@
-import { type ComponentRef, type ReactNode, useRef, useState } from "react";
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { Button, FormActions } from "./components";
-import { Icon, type IconName } from "./icon";
-import { useUiText } from "./text";
-import { color, font, radius, space, touch } from "./tokens";
+import { Button, FormActions } from './components';
+import { Icon, type IconName } from './icon';
+import { useUiText } from './text';
+import { color, font, radius, space, touch } from './tokens';
 
 const SHADOW = {
-  shadowColor: "#1F1D1A",
+  shadowColor: '#1F1D1A',
   shadowOpacity: 0.16,
   shadowRadius: 24,
   shadowOffset: { width: 0, height: 10 },
@@ -42,12 +35,7 @@ export function Dialog({
 }) {
   const text = useUiText();
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.scrim}>
         <Pressable
           accessibilityRole="button"
@@ -68,8 +56,7 @@ export function Dialog({
               style={({ hovered }: { hovered?: boolean }) => [
                 styles.iconButton,
                 hovered && { backgroundColor: color.bg },
-              ]}
-            >
+              ]}>
               <Icon name="close" size={22} color={color.textMuted} />
             </Pressable>
           </View>
@@ -98,22 +85,21 @@ export function useConfirm() {
   const dialog = (
     <Dialog
       visible={!!ask}
-      title={ask?.title ?? ""}
+      title={ask?.title ?? ''}
       onClose={close}
       actions={
         <>
           <Button label={text.cancel} variant="ghost" onPress={close} />
           <Button
-            label={ask?.yes ?? ""}
-            variant={ask?.danger ? "danger" : "primary"}
+            label={ask?.yes ?? ''}
+            variant={ask?.danger ? 'danger' : 'primary'}
             onPress={() => {
               ask?.onYes();
               close();
             }}
           />
         </>
-      }
-    >
+      }>
       {ask?.message ? <Text style={styles.message}>{ask.message}</Text> : null}
     </Dialog>
   );
@@ -148,10 +134,7 @@ function useAnchor(width: number) {
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
   const open = (height: number) =>
     ref.current?.measureInWindow((x, y, w, h) => {
-      const left = Math.max(
-        space.sm,
-        Math.min(x + w - width, window.width - width - space.sm),
-      );
+      const left = Math.max(space.sm, Math.min(x + w - width, window.width - width - space.sm));
       const below = y + h + 4;
       const fits = below + height <= window.height;
       setAt({ left, top: fits ? below : Math.max(space.sm, y - height - 4) });
@@ -172,21 +155,12 @@ function Popover({
   width: number;
   label: string;
   onClose: () => void;
-  role?: "menu";
+  role?: 'menu';
   children: ReactNode;
 }) {
   return (
-    <Modal
-      visible={!!at}
-      transparent
-      animationType="none"
-      onRequestClose={onClose}
-    >
-      <Pressable
-        accessibilityLabel={label}
-        onPress={onClose}
-        style={StyleSheet.absoluteFill}
-      />
+    <Modal visible={!!at} transparent animationType="none" onRequestClose={onClose}>
+      <Pressable accessibilityLabel={label} onPress={onClose} style={StyleSheet.absoluteFill} />
       {at ? (
         <View accessibilityRole={role} style={[styles.menu, { width }, at]}>
           {children}
@@ -208,26 +182,13 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
         accessibilityState={{ expanded: !!at }}
         onPress={() => open(items.length * touch + space.sm * 2)}
         hitSlop={6}
-        style={({
-          hovered,
-          pressed,
-        }: {
-          hovered?: boolean;
-          pressed: boolean;
-        }) => [
+        style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
           styles.iconButton,
           (hovered || pressed || at) && { backgroundColor: color.bg },
-        ]}
-      >
+        ]}>
         <Icon name="ellipsis-horizontal" size={22} color={color.textMuted} />
       </Pressable>
-      <Popover
-        at={at}
-        width={MENU_WIDTH}
-        label={label}
-        onClose={close}
-        role="menu"
-      >
+      <Popover at={at} width={MENU_WIDTH} label={label} onClose={close} role="menu">
         {items.map((item) => (
           <Pressable
             key={item.label}
@@ -236,17 +197,10 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
               close();
               item.onPress();
             }}
-            style={({
-              hovered,
-              pressed,
-            }: {
-              hovered?: boolean;
-              pressed: boolean;
-            }) => [
+            style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
               styles.menuItem,
               (hovered || pressed) && { backgroundColor: color.bg },
-            ]}
-          >
+            ]}>
             {item.icon ? (
               <Icon
                 name={item.icon}
@@ -254,9 +208,7 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
                 color={item.danger ? color.danger : color.textMuted}
               />
             ) : null}
-            <Text
-              style={[styles.menuText, item.danger && { color: color.danger }]}
-            >
+            <Text style={[styles.menuText, item.danger && { color: color.danger }]}>
               {item.label}
             </Text>
           </Pressable>
@@ -292,8 +244,7 @@ export function FilterMenu({ groups }: { groups: FilterGroup[] }) {
   const text = useUiText();
   const { ref, at, open, close } = useAnchor(FILTER_WIDTH);
   const active = groups.filter((g) => g.value != null).length;
-  const rows =
-    groups.reduce((n, g) => n + g.options.length + 2, 0) + (active ? 1 : 0);
+  const rows = groups.reduce((n, g) => n + g.options.length + 2, 0) + (active ? 1 : 0);
 
   return (
     <>
@@ -303,30 +254,13 @@ export function FilterMenu({ groups }: { groups: FilterGroup[] }) {
         accessibilityLabel={active ? text.filtersOn(active) : text.filter}
         accessibilityState={{ expanded: !!at }}
         onPress={() => open(rows * FILTER_ROW + space.sm * 2)}
-        style={({
-          hovered,
-          pressed,
-        }: {
-          hovered?: boolean;
-          pressed: boolean;
-        }) => [
+        style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
           styles.filterButton,
           active > 0 && styles.filterButtonOn,
-          (hovered || pressed || at) &&
-            !active && { backgroundColor: color.bg },
-        ]}
-      >
-        <Icon
-          name="options-outline"
-          size={20}
-          color={active ? color.primary : color.textMuted}
-        />
-        <Text
-          style={[
-            styles.filterButtonText,
-            active > 0 && { color: color.primary },
-          ]}
-        >
+          (hovered || pressed || at) && !active && { backgroundColor: color.bg },
+        ]}>
+        <Icon name="options-outline" size={20} color={active ? color.primary : color.textMuted} />
+        <Text style={[styles.filterButtonText, active > 0 && { color: color.primary }]}>
           {text.filter}
         </Text>
         {active ? (
@@ -335,51 +269,30 @@ export function FilterMenu({ groups }: { groups: FilterGroup[] }) {
           </View>
         ) : null}
       </Pressable>
-      <Popover
-        at={at}
-        width={FILTER_WIDTH}
-        label={text.close}
-        onClose={close}
-      >
+      <Popover at={at} width={FILTER_WIDTH} label={text.close} onClose={close}>
         {groups.map((g, i) => (
           <View
             key={g.id}
             accessibilityRole="radiogroup"
             accessibilityLabel={g.label}
-            style={i > 0 ? styles.groupGap : undefined}
-          >
+            style={i > 0 ? styles.groupGap : undefined}>
             <Text style={styles.groupLabel}>{g.label}</Text>
-            {[{ value: "", label: text.all }, ...g.options].map((o) => {
-              const on = (g.value ?? "") === o.value;
+            {[{ value: '', label: text.all }, ...g.options].map((o) => {
+              const on = (g.value ?? '') === o.value;
               return (
                 <Pressable
-                  key={o.value || "all"}
+                  key={o.value || 'all'}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on }}
                   onPress={() => g.onChange(o.value || null)}
-                  style={({
-                    hovered,
-                    pressed,
-                  }: {
-                    hovered?: boolean;
-                    pressed: boolean;
-                  }) => [
+                  style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
                     styles.option,
                     (hovered || pressed) && { backgroundColor: color.bg },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.menuText,
-                      styles.optionText,
-                      on && styles.optionOn,
-                    ]}
-                  >
+                  ]}>
+                  <Text style={[styles.menuText, styles.optionText, on && styles.optionOn]}>
                     {o.label}
                   </Text>
-                  {on ? (
-                    <Icon name="checkmark" size={18} color={color.primary} />
-                  ) : null}
+                  {on ? <Icon name="checkmark" size={18} color={color.primary} /> : null}
                 </Pressable>
               );
             })}
@@ -396,11 +309,8 @@ export function FilterMenu({ groups }: { groups: FilterGroup[] }) {
               styles.option,
               styles.clear,
               hovered && { backgroundColor: color.bg },
-            ]}
-          >
-            <Text style={[styles.menuText, styles.clearText]}>
-              {text.clearFilters}
-            </Text>
+            ]}>
+            <Text style={[styles.menuText, styles.clearText]}>{text.clearFilters}</Text>
           </Pressable>
         ) : null}
       </Popover>
@@ -411,13 +321,13 @@ export function FilterMenu({ groups }: { groups: FilterGroup[] }) {
 const styles = StyleSheet.create({
   scrim: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: space.lg,
-    backgroundColor: "rgba(31, 29, 26, 0.32)",
+    backgroundColor: 'rgba(31, 29, 26, 0.32)',
   },
   dialog: {
-    width: "100%",
+    width: '100%',
     maxWidth: 480,
     gap: space.lg,
     padding: space.xl,
@@ -425,11 +335,11 @@ const styles = StyleSheet.create({
     backgroundColor: color.surface,
     ...SHADOW,
   },
-  dialogHead: { flexDirection: "row", alignItems: "center", gap: space.md },
+  dialogHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   dialogTitle: {
     flex: 1,
     fontSize: font.large,
-    fontWeight: "700",
+    fontWeight: '700',
     color: color.text,
   },
   message: { fontSize: font.body, lineHeight: 26, color: color.text },
@@ -437,11 +347,11 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   menu: {
-    position: "absolute",
+    position: 'absolute',
     paddingVertical: space.sm,
     borderRadius: radius.md,
     borderWidth: 1,
@@ -451,16 +361,16 @@ const styles = StyleSheet.create({
   },
   menuItem: {
     minHeight: touch,
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: space.md,
     paddingHorizontal: space.lg,
   },
   menuText: { fontSize: font.body, color: color.text },
   filterButton: {
     minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: space.sm,
     paddingHorizontal: space.md,
     borderRadius: radius.md,
@@ -474,7 +384,7 @@ const styles = StyleSheet.create({
   },
   filterButtonText: {
     fontSize: font.small,
-    fontWeight: "600",
+    fontWeight: '600',
     color: color.text,
   },
   filterCount: {
@@ -482,11 +392,11 @@ const styles = StyleSheet.create({
     height: 20,
     paddingHorizontal: 6,
     borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: color.primary,
   },
-  filterCountText: { fontSize: 12, fontWeight: "700", color: color.surface },
+  filterCountText: { fontSize: 12, fontWeight: '700', color: color.surface },
   groupGap: {
     marginTop: space.xs,
     paddingTop: space.xs,
@@ -498,22 +408,22 @@ const styles = StyleSheet.create({
     lineHeight: FILTER_ROW,
     paddingHorizontal: space.lg,
     fontSize: font.small,
-    fontWeight: "600",
+    fontWeight: '600',
     color: color.textMuted,
   },
   option: {
     minHeight: FILTER_ROW,
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: space.md,
     paddingHorizontal: space.lg,
   },
   optionText: { flex: 1 },
-  optionOn: { color: color.primary, fontWeight: "600" },
+  optionOn: { color: color.primary, fontWeight: '600' },
   clear: {
     marginTop: space.xs,
     borderTopWidth: 1,
     borderTopColor: color.border,
   },
-  clearText: { color: color.primary, fontWeight: "600" },
+  clearText: { color: color.primary, fontWeight: '600' },
 });

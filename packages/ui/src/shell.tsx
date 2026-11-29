@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode } from 'react';
 import {
   LayoutAnimation,
   Platform,
@@ -9,16 +9,13 @@ import {
   View,
   useWindowDimensions,
   type ViewStyle,
-} from "react-native";
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from "react-native-safe-area-context";
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon, type IconName } from "./icon";
-import { Logo } from "./logo";
-import { useUiText } from "./text";
-import { color, font, layout, radius, space, touch } from "./tokens";
+import { Icon, type IconName } from './icon';
+import { Logo } from './logo';
+import { useUiText } from './text';
+import { color, font, layout, radius, space, touch } from './tokens';
 
 export interface NavItem {
   key: string;
@@ -33,7 +30,7 @@ export interface NavItem {
    * account, or not at all (e.g. Profile, which the account row already opens).
    * Phones show items as bottom tabs unless `tab` is false.
    */
-  sidebar?: "top" | "bottom" | "hidden";
+  sidebar?: 'top' | 'bottom' | 'hidden';
   /** Show as a phone bottom tab (default true). */
   tab?: boolean;
 }
@@ -54,18 +51,18 @@ export interface AccountSlot {
 type HoverState = { pressed: boolean; hovered?: boolean };
 
 const EDGES = {
-  bare: ["top", "left", "right", "bottom"],
-  wide: ["top", "bottom", "left"],
-  phone: ["top", "left", "right"],
+  bare: ['top', 'left', 'right', 'bottom'],
+  wide: ['top', 'bottom', 'left'],
+  phone: ['top', 'left', 'right'],
 } as const;
 
 /** Web: the sidebar glides between rail and full width (phones use LayoutAnimation). */
 const SMOOTH_WIDTH = (
-  Platform.OS === "web"
+  Platform.OS === 'web'
     ? {
-        transitionProperty: "width",
-        transitionDuration: "220ms",
-        transitionTimingFunction: "ease",
+        transitionProperty: 'width',
+        transitionDuration: '220ms',
+        transitionTimingFunction: 'ease',
       }
     : {}
 ) as ViewStyle;
@@ -102,73 +99,43 @@ export function AppShell({
   // screen or resizing never remounts it (a live call keeps going).
   return (
     <SafeAreaView
-      style={
-        wide ? styles.wideRoot : phoneFrame ? styles.appRoot : styles.narrowRoot
-      }
-      edges={EDGES[bare ? "bare" : wide ? "wide" : "phone"]}
-    >
+      style={wide ? styles.wideRoot : phoneFrame ? styles.appRoot : styles.narrowRoot}
+      edges={EDGES[bare ? 'bare' : wide ? 'wide' : 'phone']}>
       {phoneFrame ? <StatusBar barStyle="light-content" /> : null}
       {sidebar ? (
-        <View style={styles.sidebarWrap}>
-          <View
-            style={[
-              styles.sidebar,
-              SMOOTH_WIDTH,
-              collapsed && styles.sidebarCollapsed,
-            ]}
-            accessibilityRole="menu"
-          >
-            <View style={[styles.brandArea, collapsed && styles.centered]}>
-              <Brand onPress={onHome} compact={collapsed} />
-            </View>
-            <View style={[styles.navList, collapsed && styles.centered]}>
-              {nav
-                .filter((item) => (item.sidebar ?? "top") === "top")
-                .map((item) => (
-                  <SidebarItem
-                    key={item.key}
-                    item={item}
-                    collapsed={collapsed}
-                  />
-                ))}
-            </View>
-            <View style={[styles.sidebarFooter, collapsed && styles.centered]}>
-              {nav
-                .filter((item) => item.sidebar === "bottom")
-                .map((item) => (
-                  <SidebarItem
-                    key={item.key}
-                    item={item}
-                    collapsed={collapsed}
-                  />
-                ))}
-              {account({ collapsed, wide: true })}
-            </View>
+        <View
+          style={[styles.sidebar, SMOOTH_WIDTH, collapsed && styles.sidebarCollapsed]}
+          accessibilityRole="menu">
+          <View style={[styles.brandArea, collapsed && styles.centered]}>
+            <Brand onPress={onHome} compact={collapsed} />
           </View>
-          {/* A small round tab on the sidebar's edge, beside the brand: out of the way. */}
+          <View style={[styles.navList, collapsed && styles.centered]}>
+            {nav
+              .filter((item) => (item.sidebar ?? 'top') === 'top')
+              .map((item) => (
+                <SidebarItem key={item.key} item={item} collapsed={collapsed} />
+              ))}
+          </View>
+          {/* The empty space below the menu is the toggle: click it to open or close the
+                sidebar. No icon, no hover tint, no special cursor. */}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={collapsed ? text.expand : text.collapse}
             accessibilityState={{ expanded: !collapsed }}
             onPress={() => {
-              if (Platform.OS !== "web") LayoutAnimation.easeInEaseOut();
+              if (Platform.OS !== 'web') LayoutAnimation.easeInEaseOut();
               setCollapsed(!collapsed);
             }}
-            hitSlop={8}
-            style={({ pressed, hovered }: HoverState) => [
-              styles.edgeToggle,
-              (hovered || pressed) && {
-                backgroundColor: color.bg,
-                borderColor: color.textMuted,
-              },
-            ]}
-          >
-            <Icon
-              name={collapsed ? "chevron-forward" : "chevron-back"}
-              size={14}
-              color={color.textMuted}
-            />
-          </Pressable>
+            style={[styles.sidebarSpace, PLAIN_CURSOR]}
+          />
+          <View style={[styles.sidebarFooter, collapsed && styles.centered]}>
+            {nav
+              .filter((item) => item.sidebar === 'bottom')
+              .map((item) => (
+                <SidebarItem key={item.key} item={item} collapsed={collapsed} />
+              ))}
+            {account({ collapsed, wide: true })}
+          </View>
         </View>
       ) : null}
       <View style={styles.column}>
@@ -181,12 +148,8 @@ export function AppShell({
         {phoneFrame && nav.filter((item) => item.tab !== false).length > 1 ? (
           // Phones: bottom tabs within thumb reach (Profile is a tab here).
           <View
-            style={[
-              styles.tabBar,
-              { paddingBottom: Math.max(insets.bottom, space.xs) },
-            ]}
-            accessibilityRole="tablist"
-          >
+            style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, space.xs) }]}
+            accessibilityRole="tablist">
             {nav
               .filter((item) => item.tab !== false)
               .map((item) => (
@@ -217,13 +180,10 @@ export function Brand({
       accessibilityLabel={`${text.appName}, ${text.home}`}
       disabled={!onPress}
       onPress={onPress}
-      style={[styles.brand, compact && styles.brandCompact]}
-    >
+      style={[styles.brand, compact && styles.brandCompact]}>
       <Logo size={compact ? 44 : 40} onPrimary={inverted} />
       {compact ? null : (
-        <Text
-          style={[styles.brandName, inverted && { color: color.primaryText }]}
-        >
+        <Text style={[styles.brandName, inverted && { color: color.primaryText }]}>
           {text.appName}
         </Text>
       )}
@@ -231,51 +191,30 @@ export function Brand({
   );
 }
 
-function Badge({
-  n,
-  inverted,
-  dot,
-}: {
-  n?: number;
-  inverted?: boolean;
-  dot?: boolean;
-}) {
+function Badge({ n, inverted, dot }: { n?: number; inverted?: boolean; dot?: boolean }) {
   if (!n) return null;
   if (dot) return <View style={styles.dot} />;
   return (
-    <View
-      style={[styles.badge, inverted && { backgroundColor: color.primaryText }]}
-    >
-      <Text style={[styles.badgeText, inverted && { color: color.primary }]}>
-        {n}
-      </Text>
+    <View style={[styles.badge, inverted && { backgroundColor: color.primaryText }]}>
+      <Text style={[styles.badgeText, inverted && { color: color.primary }]}>{n}</Text>
     </View>
   );
 }
 
-function SidebarItem({
-  item,
-  collapsed,
-}: {
-  item: NavItem;
-  collapsed: boolean;
-}) {
+function SidebarItem({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   const text = useUiText();
   return (
     <Pressable
       accessibilityRole="menuitem"
       accessibilityState={{ selected: item.active }}
-      accessibilityLabel={
-        item.badge ? text.newCount(item.label, item.badge) : item.label
-      }
+      accessibilityLabel={item.badge ? text.newCount(item.label, item.badge) : item.label}
       onPress={item.onPress}
       style={({ pressed, hovered }: HoverState) => [
         styles.navItem,
         collapsed && styles.navItemCollapsed,
         (hovered || pressed) && !item.active && { backgroundColor: color.bg },
         item.active && styles.navItemActive,
-      ]}
-    >
+      ]}>
       <View>
         <Icon
           name={item.icon}
@@ -290,10 +229,7 @@ function SidebarItem({
       </View>
       {collapsed ? null : (
         <>
-          <Text
-            numberOfLines={1}
-            style={[styles.navLabel, item.active && styles.navLabelActive]}
-          >
+          <Text numberOfLines={1} style={[styles.navLabel, item.active && styles.navLabelActive]}>
             {item.label}
           </Text>
           <Badge n={item.badge} inverted={item.active} />
@@ -310,12 +246,9 @@ function TabItem({ item }: { item: NavItem }) {
     <Pressable
       accessibilityRole="tab"
       accessibilityState={{ selected: item.active }}
-      accessibilityLabel={
-        item.badge ? text.newCount(item.label, item.badge) : item.label
-      }
+      accessibilityLabel={item.badge ? text.newCount(item.label, item.badge) : item.label}
       onPress={item.onPress}
-      style={styles.tab}
-    >
+      style={styles.tab}>
       <View style={[styles.tabIcon, item.active && styles.tabIconActive]}>
         <Icon name={item.icon} size={24} color={tint} />
         <View style={styles.dotAnchor}>
@@ -329,16 +262,19 @@ function TabItem({ item }: { item: NavItem }) {
   );
 }
 
+// Clicking the sidebar's empty space toggles it; it looks and points like plain space.
+const PLAIN_CURSOR = (Platform.OS === 'web' ? { cursor: 'default' } : {}) as ViewStyle;
+
 const styles = StyleSheet.create({
-  wideRoot: { flex: 1, flexDirection: "row", backgroundColor: color.bg },
+  wideRoot: { flex: 1, flexDirection: 'row', backgroundColor: color.bg },
   narrowRoot: { flex: 1, backgroundColor: color.bg },
   main: { flex: 1 },
   column: { flex: 1 },
   // Floats at the left: inset from every edge, rounded, nearly as tall as the page.
-  sidebarWrap: { margin: space.lg, marginRight: 0, zIndex: 2 },
   sidebar: {
-    flex: 1,
     width: layout.sidebar,
+    margin: space.lg,
+    marginRight: 0,
     backgroundColor: color.surface,
     borderWidth: 1,
     borderColor: color.border,
@@ -346,8 +282,8 @@ const styles = StyleSheet.create({
     paddingVertical: space.lg,
     paddingHorizontal: space.md,
     gap: space.lg,
-    overflow: "hidden",
-    shadowColor: "#1F1D1A",
+    overflow: 'hidden',
+    shadowColor: '#1F1D1A',
     shadowOpacity: 0.08,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 6 },
@@ -356,44 +292,43 @@ const styles = StyleSheet.create({
   sidebarCollapsed: {
     width: layout.rail,
     paddingHorizontal: space.md,
-    alignItems: "center",
+    alignItems: 'center',
   },
   // Items start near the top, with clear air below the brand's divider.
   navList: {
     gap: space.xs,
-    flex: 1,
-    alignSelf: "stretch",
-    alignItems: "stretch",
-    justifyContent: "flex-start",
+    alignSelf: 'stretch',
+    alignItems: 'stretch',
+    justifyContent: 'flex-start',
     paddingTop: space.xxl,
   },
-  centered: { alignItems: "center" },
+  centered: { alignItems: 'center' },
   brandArea: {
-    alignSelf: "stretch",
-    alignItems: "flex-start",
+    alignSelf: 'stretch',
+    alignItems: 'flex-start',
     paddingBottom: space.lg,
     borderBottomWidth: 1,
     borderBottomColor: color.border,
   },
   sidebarFooter: {
-    alignSelf: "stretch",
+    alignSelf: 'stretch',
     gap: space.xs,
     borderTopWidth: 1,
     borderTopColor: color.border,
     paddingTop: space.lg,
   },
   brand: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: space.md,
     paddingHorizontal: space.sm,
     minHeight: 44,
   },
   brandCompact: { paddingHorizontal: 0 },
-  brandName: { fontSize: font.large, fontWeight: "800", color: color.text },
+  brandName: { fontSize: font.large, fontWeight: '800', color: color.text },
   navItem: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: space.md,
     minHeight: 48,
     paddingHorizontal: space.md,
@@ -402,27 +337,20 @@ const styles = StyleSheet.create({
   navItemCollapsed: {
     width: 48,
     paddingHorizontal: 0,
-    justifyContent: "center",
+    justifyContent: 'center',
     gap: 0,
   },
   navItemActive: { backgroundColor: color.primary },
-  edgeToggle: {
-    position: "absolute",
-    top: 34,
-    right: -12,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: color.border,
-    backgroundColor: color.surface,
-    alignItems: "center",
-    justifyContent: "center",
+  sidebarSpace: {
+    flex: 1,
+    alignSelf: 'stretch',
+    marginVertical: space.sm,
+    borderRadius: radius.md,
   },
   navLabel: {
     flex: 1,
     fontSize: font.body,
-    fontWeight: "600",
+    fontWeight: '600',
     color: color.text,
   },
   navLabelActive: { color: color.primaryText },
@@ -432,11 +360,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     borderRadius: radius.pill,
     backgroundColor: color.primary,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  badgeText: { color: color.primaryText, fontSize: 13, fontWeight: "800" },
-  dotAnchor: { position: "absolute", top: -3, right: -5 },
+  badgeText: { color: color.primaryText, fontSize: 13, fontWeight: '800' },
+  dotAnchor: { position: 'absolute', top: -3, right: -5 },
   dot: {
     width: 11,
     height: 11,
@@ -449,14 +377,14 @@ const styles = StyleSheet.create({
   appRoot: { flex: 1, backgroundColor: color.primary },
   body: { flex: 1, backgroundColor: color.bg },
   topBar: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,
     backgroundColor: color.primary,
   },
   tabBar: {
-    flexDirection: "row",
+    flexDirection: 'row',
     backgroundColor: color.surface,
     borderTopWidth: 1,
     borderTopColor: color.border,
@@ -465,8 +393,8 @@ const styles = StyleSheet.create({
   },
   tab: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 2,
     minHeight: touch + 8,
   },
@@ -474,9 +402,9 @@ const styles = StyleSheet.create({
     width: 56,
     height: 30,
     borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tabIconActive: { backgroundColor: color.primarySoft },
-  tabLabel: { fontSize: 13, fontWeight: "700" },
+  tabLabel: { fontSize: 13, fontWeight: '700' },
 });

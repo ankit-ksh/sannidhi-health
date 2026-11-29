@@ -5,14 +5,14 @@ import {
   type PaginationState,
   type SortingState,
   type Updater,
-} from "@tanstack/react-table";
-import { useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+} from '@tanstack/react-table';
+import { useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Icon } from "./icon";
-import { Dots } from "./loader";
-import { useUiText } from "./text";
-import { color, font, radius, space, touch } from "./tokens";
+import { Icon } from './icon';
+import { Dots } from './loader';
+import { useUiText } from './text';
+import { color, font, radius, space, touch } from './tokens';
 
 /**
  * Everything for lists that grow with the app: search, filters, sorting and pages.
@@ -50,9 +50,8 @@ export function SearchField({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={text.clearSearch}
-          onPress={() => onChange("")}
-          hitSlop={8}
-        >
+          onPress={() => onChange('')}
+          hitSlop={8}>
           <Icon name="close-circle" size={18} color={color.textMuted} />
         </Pressable>
       ) : null}
@@ -88,7 +87,7 @@ export function Pager({
     <View style={styles.pager}>
       <Text style={styles.pagerText}>{text.range(from, to, total)}</Text>
       {busy ? <Dots size="sm" /> : null}
-      <View style={{ flexDirection: "row", gap: space.xs }}>
+      <View style={{ flexDirection: 'row', gap: space.xs }}>
         <PageButton
           icon="chevron-back"
           label={text.previousPage}
@@ -112,7 +111,7 @@ function PageButton({
   disabled,
   onPress,
 }: {
-  icon: "chevron-back" | "chevron-forward";
+  icon: 'chevron-back' | 'chevron-forward';
   label: string;
   disabled: boolean;
   onPress: () => void;
@@ -128,8 +127,7 @@ function PageButton({
         styles.pageButton,
         hovered && !disabled && { backgroundColor: color.bg },
         disabled && { opacity: 0.35 },
-      ]}
-    >
+      ]}>
       <Icon name={icon} size={20} color={color.text} />
     </Pressable>
   );
@@ -145,7 +143,7 @@ export interface TableColumn<T> {
   sortable?: boolean;
   /** Relative width (default 1). */
   flex?: number;
-  align?: "left" | "right";
+  align?: 'left' | 'right';
 }
 
 export interface TableSort {
@@ -187,7 +185,7 @@ export function DataTable<T>({
   busy?: boolean;
   emptyText?: string;
 }) {
-  "use no memo"; // TanStack Table keeps its own state; opt out of the React Compiler here.
+  'use no memo'; // TanStack Table keeps its own state; opt out of the React Compiler here.
   const text = useUiText();
   const [width, setWidth] = useState(0);
   const narrow = width > 0 && width < 640;
@@ -214,46 +212,31 @@ export function DataTable<T>({
     pageCount: Math.max(1, Math.ceil(total / size)),
     state: { sorting, pagination },
     onSortingChange: (u: Updater<SortingState>) => {
-      const next = typeof u === "function" ? u(sorting) : u;
+      const next = typeof u === 'function' ? u(sorting) : u;
       onSort?.(next[0] ?? null);
     },
     onPaginationChange: (u: Updater<PaginationState>) => {
-      const next = typeof u === "function" ? u(pagination) : u;
+      const next = typeof u === 'function' ? u(pagination) : u;
       onPage(next.pageIndex + 1);
     },
   });
   const byId = new Map(columns.map((c) => [c.id, c]));
 
   return (
-    <View
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      style={styles.table}
-    >
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={styles.table}>
       {!narrow
         ? table.getHeaderGroups().map((group) => (
-            <View
-              key={group.id}
-              style={[styles.headRow, onRowPress && styles.headRowWithChevron]}
-            >
+            <View key={group.id} style={[styles.headRow, onRowPress && styles.headRowWithChevron]}>
               {group.headers.map((h) => {
                 const col = byId.get(h.column.id)!;
                 const dir = h.column.getIsSorted();
                 const label = String(h.column.columnDef.header);
                 const head = (
-                  <View
-                    style={[
-                      styles.headCell,
-                      col.align === "right" && styles.right,
-                    ]}
-                  >
-                    <Text
-                      style={[styles.headText, dir && { color: color.text }]}
-                    >
-                      {label}
-                    </Text>
+                  <View style={[styles.headCell, col.align === 'right' && styles.right]}>
+                    <Text style={[styles.headText, dir && { color: color.text }]}>{label}</Text>
                     {dir ? (
                       <Icon
-                        name={dir === "desc" ? "arrow-down" : "arrow-up"}
+                        name={dir === 'desc' ? 'arrow-down' : 'arrow-up'}
                         size={14}
                         color={color.text}
                       />
@@ -266,8 +249,7 @@ export function DataTable<T>({
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={text.sortBy(label)}
-                        onPress={h.column.getToggleSortingHandler()}
-                      >
+                        onPress={h.column.getToggleSortingHandler()}>
                         {head}
                       </Pressable>
                     ) : (
@@ -284,33 +266,18 @@ export function DataTable<T>({
         <Pressable
           key={r.id}
           disabled={!onRowPress}
-          accessibilityRole={onRowPress ? "button" : undefined}
+          accessibilityRole={onRowPress ? 'button' : undefined}
           onPress={() => onRowPress?.(r.original)}
-          style={({
-            pressed,
-            hovered,
-          }: {
-            pressed: boolean;
-            hovered?: boolean;
-          }) => [
+          style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
             narrow ? styles.compactRow : styles.row,
             i === 0 && narrow && { borderTopWidth: 0 },
-            (pressed || hovered) && onRowPress
-              ? { backgroundColor: color.bg }
-              : null,
-          ]}
-        >
+            (pressed || hovered) && onRowPress ? { backgroundColor: color.bg } : null,
+          ]}>
           {narrow ? (
             <View style={styles.compactInner}>
-              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                {compact(r.original)}
-              </View>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>{compact(r.original)}</View>
               {onRowPress ? (
-                <Icon
-                  name="chevron-forward"
-                  size={18}
-                  color={color.textMuted}
-                />
+                <Icon name="chevron-forward" size={18} color={color.textMuted} />
               ) : null}
             </View>
           ) : (
@@ -323,20 +290,15 @@ export function DataTable<T>({
                     style={[
                       styles.cell,
                       { flex: col.flex ?? 1 },
-                      col.align === "right" && styles.right,
-                    ]}
-                  >
+                      col.align === 'right' && styles.right,
+                    ]}>
                     {col.cell(r.original)}
                   </View>
                 );
               })}
               {onRowPress ? (
                 <View style={styles.chevronCell}>
-                  <Icon
-                    name="chevron-forward"
-                    size={18}
-                    color={color.textMuted}
-                  />
+                  <Icon name="chevron-forward" size={18} color={color.textMuted} />
                 </View>
               ) : null}
             </>
@@ -346,22 +308,12 @@ export function DataTable<T>({
 
       {!rows.length ? (
         <View style={styles.empty}>
-          {busy ? (
-            <Dots />
-          ) : (
-            <Text style={styles.emptyText}>{emptyText ?? text.noResults}</Text>
-          )}
+          {busy ? <Dots /> : <Text style={styles.emptyText}>{emptyText ?? text.noResults}</Text>}
         </View>
       ) : null}
 
       <View style={styles.tableFoot}>
-        <Pager
-          page={page}
-          size={size}
-          total={total}
-          onPage={onPage}
-          busy={busy && !!rows.length}
-        />
+        <Pager page={page} size={size} total={total} onPage={onPage} busy={busy && !!rows.length} />
       </View>
     </View>
   );
@@ -383,9 +335,8 @@ export function CellText({
       style={[
         styles.cellText,
         muted && { color: color.textMuted },
-        strong && { fontWeight: "700" },
-      ]}
-    >
+        strong && { fontWeight: '700' },
+      ]}>
       {children}
     </Text>
   );
@@ -410,10 +361,7 @@ export function SplitView({
   const [width, setWidth] = useState(0);
   const wide = width >= 820;
   return (
-    <View
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      style={styles.split}
-    >
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={styles.split}>
       {width === 0 ? null : wide ? (
         <>
           <View style={styles.splitList}>{list}</View>
@@ -430,17 +378,17 @@ export function SplitView({
 
 const styles = StyleSheet.create({
   toolbar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "flex-end",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: space.sm,
   },
   search: {
     flexGrow: 1,
     flexShrink: 1,
     minWidth: 0,
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: space.sm,
     minHeight: 48,
     paddingHorizontal: space.md,
@@ -456,12 +404,12 @@ const styles = StyleSheet.create({
     color: color.text,
     paddingVertical: space.sm,
     // @ts-expect-error web only: no browser focus ring inside our own border
-    outlineStyle: "none",
+    outlineStyle: 'none',
   },
   pager: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "flex-end",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: space.md,
   },
   pagerText: { fontSize: font.small, color: color.textMuted },
@@ -469,34 +417,34 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: radius.sm,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   table: {
     backgroundColor: color.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: color.border,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   headRow: {
-    flexDirection: "row",
+    flexDirection: 'row',
     paddingHorizontal: space.md,
     borderBottomWidth: 1,
     borderBottomColor: color.border,
   },
   headCell: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 4,
     paddingHorizontal: space.sm,
     paddingVertical: space.md,
   },
-  headText: { fontSize: font.small, color: color.textMuted, fontWeight: "700" },
-  right: { justifyContent: "flex-end", alignItems: "flex-end" },
+  headText: { fontSize: font.small, color: color.textMuted, fontWeight: '700' },
+  right: { justifyContent: 'flex-end', alignItems: 'flex-end' },
   row: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     minHeight: touch,
     paddingHorizontal: space.md,
     borderTopWidth: 1,
@@ -509,20 +457,20 @@ const styles = StyleSheet.create({
     borderTopColor: color.border,
     gap: 2,
   },
-  compactInner: { flexDirection: "row", alignItems: "center", gap: space.md },
-  chevronCell: { width: 26, alignItems: "flex-end" },
+  compactInner: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  chevronCell: { width: 26, alignItems: 'flex-end' },
   headRowWithChevron: { paddingRight: space.md + 26 },
   cell: {
     minWidth: 0,
     paddingHorizontal: space.sm,
     paddingVertical: space.sm,
-    justifyContent: "center",
+    justifyContent: 'center',
   },
   cellText: { fontSize: font.small + 1, color: color.text },
-  empty: { padding: space.xl, alignItems: "center" },
+  empty: { padding: space.xl, alignItems: 'center' },
   emptyText: { fontSize: font.body, color: color.textMuted },
   tableFoot: { paddingHorizontal: space.md, paddingVertical: space.xs },
-  split: { flex: 1, flexDirection: "row", gap: space.lg, minHeight: 0 },
+  split: { flex: 1, flexDirection: 'row', gap: space.lg, minHeight: 0 },
   splitList: { width: 360, minHeight: 0 },
   splitDetail: { flex: 1, minWidth: 0, minHeight: 0 },
 });
