@@ -11,6 +11,7 @@ export interface UiText {
   loading: string;
   error: string;
   tryAgain: string;
+  cancel: string;
   home: string;
   expand: string;
   collapse: string;
@@ -32,6 +33,7 @@ const english: UiText = {
   loading: 'Loading…',
   error: 'Something went wrong.',
   tryAgain: 'Try again',
+  cancel: 'Cancel',
   home: 'Home',
   expand: 'Expand sidebar',
   collapse: 'Collapse sidebar',
