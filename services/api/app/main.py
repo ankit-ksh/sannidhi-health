@@ -117,9 +117,12 @@ def _summary(db: Session, member: Member, level: Level, lang: Lang) -> MemberSum
     )
 
 
-def _call_out(call: Call, perms: Permissions, lang: Lang) -> CallOut:
-    out = CallOut(id=call.id, started_at=call.started_at, duration_s=call.duration_s,
-                  channel=call.channel)
+def _call_out(call: Call, perms: Permissions, lang: Lang,
+              member: Member | None = None) -> CallOut:
+    member = member or call.member
+    out = CallOut(id=call.id, member_id=call.member_id, member_name=member.name,
+                  started_at=call.started_at, duration_s=call.duration_s,
+                  channel=call.channel, direction=call.direction)
     if perms.see_status:
         out.status = call.status
     if perms.see_summaries:
@@ -292,6 +295,34 @@ def member_summary(member_id: str, start: date | None = None, end: date | None =
                         summaries=perms.see_summaries, transcripts=perms.see_transcripts)
     return summary.summarise(localize(member.name, lang), calls, start, end, seen, lang,
                              localize(member.preferred_name or member.name, lang))
+
+
+@app.get("/api/calls", response_model=Page[CallOut])
+def my_calls(q: str | None = None, status: str | None = None, direction: str | None = None,
+             p: PageParams = Depends(page_params), user: User = Depends(current_user),
+             db: Session = Depends(get_db), lang: Lang = Depends(request_lang)):
+    """The call log: every call this person can see, newest first, like a phone's Calls
+    tab. Members see their own; Care Leads and caretakers, the people they look after.
+    Search matches the member's name, or the summary where they may read it."""
+    scope = {m.id: (m, permissions(level)) for m, level in _visible_members(db, user)}
+    if not scope:
+        return Page(items=[], total=0, page=p.page, size=p.size)
+    stmt = select(Call).where(Call.member_id.in_(scope))
+    if statuses := split(status):
+        stmt = stmt.where(Call.status.in_(statuses),
+                          Call.member_id.in_([i for i, (_, pm) in scope.items() if pm.see_status]))
+    if directions := split(direction):
+        stmt = stmt.where(Call.direction.in_(directions))
+    if q and q.strip():
+        named = [i for i, (m, _) in scope.items()
+                 if matches(q, *(localize(m.name, x) for x in ("en", "hi")))]
+        readable = [i for i, (_, pm) in scope.items() if pm.see_summaries]
+        like = f"%{q.strip()}%"
+        stmt = stmt.where(or_(Call.member_id.in_(named), (Call.member_id.in_(readable)) & or_(
+            Call.summary.ilike(like), Call.summary_hi.ilike(like))))
+    rows, total = sql_page(db, stmt.order_by(Call.started_at.desc(), Call.id.desc()), p)
+    items = [_call_out(c, scope[c.member_id][1], lang, scope[c.member_id][0]) for c in rows]
+    return Page(items=items, total=total, page=p.page, size=p.size)
 
 
 @app.get("/api/calls/{call_id}", response_model=CallOut)

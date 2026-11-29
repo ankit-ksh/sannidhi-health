@@ -32,6 +32,12 @@ export interface CallState {
   interim: string;
   /** Live loudness of the member's voice while listening, 0..1. */
   level: number;
+  /** The mic is off: Sannidhi waits and hears nothing until it is turned back on. */
+  muted: boolean;
+  /** Sannidhi's voice at full volume (on) or quieter, for holding the phone to the ear. */
+  speaker: boolean;
+  /** When the call connected (ms), for the call timer. */
+  connectedAt: number | null;
   result: CallResult | null;
   error: string | null;
 }
@@ -41,6 +47,9 @@ const INITIAL: CallState = {
   lines: [],
   interim: '',
   level: 0,
+  muted: false,
+  speaker: true,
+  connectedAt: null,
   result: null,
   error: null,
 };
@@ -99,7 +108,7 @@ export class CheckInCall {
 
   start = async () => {
     if (this.active) return;
-    this.set({ ...INITIAL, phase: 'connecting' });
+    this.set({ ...INITIAL, phase: 'connecting', speaker: this.state.speaker });
     this.clips = [];
     if (this.voice) this.voice = await prepareListening().catch(() => false);
     if (this.voice && AnswerRecorder.supported()) {
@@ -121,6 +130,7 @@ export class CheckInCall {
       this.slow = begin.slow_voice;
       this.startedAt = Date.now();
       this.active = true;
+      this.set({ connectedAt: this.startedAt });
       await this.respond(begin);
     } catch (e) {
       this.fail(e);
@@ -129,6 +139,22 @@ export class CheckInCall {
 
   /** A typed answer (browsers without speech recognition). */
   sendTyped = (text: string) => this.turn({ text });
+
+  /** Mic off: stop hearing now; back on: listen again if it is the member's turn. */
+  toggleMute = () => {
+    const muted = !this.state.muted;
+    this.set({ muted, interim: '', level: 0 });
+    if (muted) this.stopListening();
+    else if (this.active && this.voice && this.state.phase === 'listening') void this.listen();
+  };
+
+  toggleSpeaker = () => this.set({ speaker: !this.state.speaker });
+
+  private stopListening() {
+    this.cancelListen?.();
+    this.cancelListen = null;
+    this.recorder?.stop();
+  }
 
   end = async () => {
     if (!this.active || !this.id) return;
@@ -165,11 +191,11 @@ export class CheckInCall {
   private async respond(turn: CallTurn) {
     this.add({ who: 'sannidhi', text: turn.reply.text });
     this.set({ phase: 'speaking' });
-    await speak(turn.reply.text, { slow: this.slow });
+    await speak(turn.reply.text, { slow: this.slow, volume: this.state.speaker ? 1 : 0.5 });
     if (!this.active) return;
     if (turn.done) return this.end();
     this.set({ phase: 'listening' });
-    if (this.voice) await this.listen();
+    if (this.voice && !this.state.muted) await this.listen();
   }
 
   private async listen() {
@@ -181,8 +207,15 @@ export class CheckInCall {
       onInterim: (interim) => this.set({ interim }),
       onLevel: this.recorder ? undefined : onLevel,
     });
-    this.cancelListen = handle.cancel;
-    const heard = await handle.result;
+    // Cancelling (mute, end) settles this listen with nothing, so it never hangs.
+    const cancelled = new Promise<null>((resolve) => {
+      this.cancelListen = () => {
+        handle.cancel();
+        resolve(null);
+      };
+    });
+    const heard = await Promise.race([handle.result, cancelled]);
+    if (!heard) return;
     this.cancelListen = null;
     this.recorder?.stop();
     this.set({ interim: '', level: 0 });

@@ -89,6 +89,9 @@ class Call(Base):
     duration_s: Mapped[int] = mapped_column(Integer, default=0)
     channel: Mapped[str] = mapped_column(String(10), default="app")  # app | phone
     mode: Mapped[str] = mapped_column(String(10), default="demo")  # demo | live
+    # outgoing: Sannidhi called the member · incoming: the member rang Sannidhi
+    direction: Mapped[str] = mapped_column(String(10), default="outgoing",
+                                           server_default="outgoing")
     transcript: Mapped[list[dict]] = mapped_column(JSON, default=list)  # [{who, text}]
     summary: Mapped[str] = mapped_column(Text, default="")  # English
     summary_hi: Mapped[str] = mapped_column(Text, default="")  # Hindi (Devanagari)
@@ -100,6 +103,8 @@ class Call(Base):
     risk: Mapped[bool] = mapped_column(Boolean, default=False)
     speech_rate: Mapped[float | None] = mapped_column(Float, nullable=True)  # syllables/sec
     pause_ratio: Mapped[float | None] = mapped_column(Float, nullable=True)  # share of silence
+
+    member: Mapped[Member] = relationship()
 
 
 class Alert(Base):

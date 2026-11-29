@@ -67,9 +67,12 @@ class ParsedPlanOut(BaseModel):
 
 class CallOut(BaseModel):
     id: int
+    member_id: str
+    member_name: LocalText
     started_at: UtcDateTime
     duration_s: int
     channel: str
+    direction: str = "outgoing"
     status: str | None = None
     summary: str | None = None
     key_quote: str | None = None

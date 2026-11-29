@@ -20,18 +20,24 @@ import {
 import { useT } from '@/i18n';
 import type { CallItem } from '@/lib/api';
 import { useFormat } from '@/lib/format';
-import { useChats, useMemberCalls, useSendMessage } from '@/lib/queries';
+import { useCalls, useChats, useSendMessage } from '@/lib/queries';
+import { useSession } from '@/lib/session';
 import { useListState } from '@/lib/use-list';
 
 /**
- * A member's calls like a mail inbox: search and page through the list on the left,
- * read the open call on the right (summary, what we heard, the conversation).
- * Phones show the list, then the open call on its own with a way back.
+ * Calls like a mail inbox: search and page through the list on the left, read the open
+ * call on the right (summary, what we heard, the conversation). Phones show the list,
+ * then the open call on its own with a way back.
+ *
+ * With `memberId`: that member's calls. Without: the Calls tab, every call this person
+ * can see, each row naming the member (unless it is the member's own log).
  */
-export function CallsInbox({ memberId, memberName }: { memberId: string; memberName: string }) {
+export function CallsInbox({ memberId }: { memberId?: string }) {
   const t = useT();
-  const list = useListState({ size: 8, filters: { status: null } });
-  const calls = useMemberCalls(memberId, list.params);
+  const { user } = useSession();
+  const showMember = !memberId && user?.role !== 'member';
+  const list = useListState({ size: 8, filters: { status: null, direction: null } });
+  const calls = useCalls(memberId, list.params);
   const [picked, setPicked] = useState<CallItem | null>(null);
   const items = calls.data?.items ?? [];
   // Wide screens open the newest call straight away; nothing to click to get started.
@@ -40,7 +46,11 @@ export function CallsInbox({ memberId, memberName }: { memberId: string; memberN
   const listPane = (
     <View style={styles.pane}>
       <ListToolbar>
-        <SearchField value={list.search} onChange={list.setSearch} placeholder={t.tables.searchCalls} />
+        <SearchField
+          value={list.search}
+          onChange={list.setSearch}
+          placeholder={showMember ? t.calls.search : t.tables.searchCalls}
+        />
         <FilterMenu
           groups={[
             {
@@ -51,6 +61,16 @@ export function CallsInbox({ memberId, memberName }: { memberId: string; memberN
               options: (['red', 'amber', 'green'] as const).map((s) => ({
                 value: s,
                 label: t.status[s],
+              })),
+            },
+            {
+              id: 'direction',
+              label: t.calls.directionFilter,
+              value: list.filters.direction,
+              onChange: (v) => list.setFilter('direction', v),
+              options: (['outgoing', 'incoming'] as const).map((d) => ({
+                value: d,
+                label: t.calls[d],
               })),
             },
           ]}
@@ -65,6 +85,7 @@ export function CallsInbox({ memberId, memberName }: { memberId: string; memberN
               <CallListItem
                 key={c.id}
                 call={c}
+                showMember={showMember}
                 first={i === 0}
                 selected={open?.id === c.id}
                 onPress={() => setPicked(c)}
@@ -97,7 +118,11 @@ export function CallsInbox({ memberId, memberName }: { memberId: string; memberN
       list={listPane}
       detail={
         open ? (
-          <CallDetail call={open} memberId={memberId} memberName={memberName} onBack={picked ? () => setPicked(null) : undefined} />
+          <CallDetail
+            call={open}
+            showMember={showMember}
+            onBack={picked ? () => setPicked(null) : undefined}
+          />
         ) : (
           <View style={[styles.detailBox, styles.center]}>
             <Small>{t.tables.pickCall}</Small>
@@ -108,13 +133,36 @@ export function CallsInbox({ memberId, memberName }: { memberId: string; memberN
   );
 }
 
+/** Which way the call went, as a phone's call log shows it: ↗ Sannidhi called, ↙ they rang. */
+function Direction({ call, extra }: { call: CallItem; extra?: string }) {
+  const t = useT();
+  const incoming = call.direction === 'incoming';
+  return (
+    <View style={styles.direction}>
+      <View style={styles.directionArrow}>
+        <Icon
+          name={incoming ? 'arrow-back' : 'arrow-forward'}
+          size={14}
+          color={incoming ? color.primary : color.textMuted}
+        />
+      </View>
+      <Text style={styles.itemText} numberOfLines={1}>
+        {t.calls[call.direction]}
+        {extra ? ` · ${extra}` : ''}
+      </Text>
+    </View>
+  );
+}
+
 function CallListItem({
   call,
+  showMember,
   first,
   selected,
   onPress,
 }: {
   call: CallItem;
+  showMember: boolean;
   first: boolean;
   selected: boolean;
   onPress: () => void;
@@ -139,10 +187,11 @@ function CallListItem({
       ]}>
       <View style={styles.itemTop}>
         <Text style={styles.itemDate} numberOfLines={1}>
-          {relativeDay(call.started_at)}
+          {showMember ? call.member_name : relativeDay(call.started_at)}
         </Text>
         <CallBadge call={call} />
       </View>
+      <Direction call={call} extra={showMember ? relativeDay(call.started_at) : undefined} />
       {facts.length ? (
         <Text style={styles.itemText} numberOfLines={1}>
           {facts.join(' · ')}
@@ -209,13 +258,11 @@ function Fact({ label, value }: { label: string; value: string }) {
 /** One call, read like a message: what it found, then the conversation as a chat. */
 function CallDetail({
   call,
-  memberId,
-  memberName,
+  showMember,
   onBack,
 }: {
   call: CallItem;
-  memberId: string;
-  memberName: string;
+  showMember: boolean;
   onBack?: () => void;
 }) {
   const t = useT();
@@ -238,16 +285,24 @@ function CallDetail({
           </Pressable>
         ) : null}
         <View style={styles.itemTop}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.detailTitle}>{relativeDay(call.started_at)}</Text>
-            <Small>
-              {t.calls.minutes(Math.max(1, Math.round(call.duration_s / 60)))} ·{' '}
-              {call.channel === 'app' ? t.calls.app : t.calls.phone}
-            </Small>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text style={styles.detailTitle}>
+              {showMember ? call.member_name : relativeDay(call.started_at)}
+            </Text>
+            <Direction
+              call={call}
+              extra={[
+                showMember ? relativeDay(call.started_at) : null,
+                t.calls.minutes(Math.max(1, Math.round(call.duration_s / 60))),
+                call.channel === 'app' ? t.calls.app : t.calls.phone,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            />
           </View>
           <CallBadge call={call} />
         </View>
-        {call.summary ? <ShareCall call={call} memberId={memberId} /> : null}
+        {call.summary ? <ShareCall call={call} memberId={call.member_id} /> : null}
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.detailBody}>
@@ -278,7 +333,7 @@ function CallDetail({
                   <View key={i} style={[styles.bubbleRow, mine && { justifyContent: 'flex-end' }]}>
                     <View style={[styles.bubble, mine ? styles.bubbleMember : styles.bubbleSannidhi]}>
                       {newSpeaker ? (
-                        <Text style={styles.bubbleWho}>{mine ? memberName : t.calls.sannidhi}</Text>
+                        <Text style={styles.bubbleWho}>{mine ? call.member_name : t.calls.sannidhi}</Text>
                       ) : null}
                       <Text style={styles.bubbleText}>{line.text}</Text>
                     </View>
@@ -295,6 +350,9 @@ function CallDetail({
 
 const styles = StyleSheet.create({
   watch: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  direction: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
+  // Tilted to a diagonal, like a phone's call log: ↗ outgoing, ↙ incoming.
+  directionArrow: { transform: [{ rotate: '-45deg' }] },
   shareRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, alignSelf: 'flex-start' },
   shareText: { fontSize: font.small, fontWeight: '700', color: color.primary },
   watchText: { fontSize: font.small, fontWeight: '600' },

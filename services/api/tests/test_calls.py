@@ -70,3 +70,26 @@ def test_risk_call_turns_member_red_and_alerts_family_without_quoting(client):
     alerts = client.get("/api/alerts", headers=as_user("sunita")).json()["items"]
     red = [a for a in alerts if a["member_id"] == "ravi" and a["level"] == "red"]
     assert red and "jeene" not in (red[0].get("family_message") or "")
+
+
+def test_call_log_shows_each_person_the_calls_they_may_see(client):
+    mine = client.get("/api/calls", headers=as_user("ravi")).json()
+    assert mine["total"] > 0 and {c["member_id"] for c in mine["items"]} == {"ravi"}
+    lead = client.get("/api/calls", headers=as_user("dr-meera"), params={"size": 100}).json()
+    assert {"ravi", "kamla"} <= {c["member_id"] for c in lead["items"]}
+    starts = [c["started_at"] for c in lead["items"]]
+    assert starts == sorted(starts, reverse=True)  # newest first
+    named = client.get("/api/calls", headers=as_user("dr-meera"), params={"q": "Kamla"}).json()
+    assert named["total"] and {c["member_id"] for c in named["items"]} == {"kamla"}
+    sunita = client.get("/api/calls", headers=as_user("sunita")).json()
+    assert {c["member_id"] for c in sunita["items"]} <= {"ravi"}
+
+
+def test_a_call_the_member_makes_is_incoming(client):
+    start = _start(client, "kamla", "kamla")
+    _say(client, start["call_id"], "kamla", "haan")
+    client.post(f"/api/calls/{start['call_id']}/finish", headers=as_user("kamla"),
+                data={"duration_s": "30"})
+    log = client.get("/api/calls", headers=as_user("kamla"),
+                     params={"direction": "incoming"}).json()
+    assert log["items"] and log["items"][0]["direction"] == "incoming"

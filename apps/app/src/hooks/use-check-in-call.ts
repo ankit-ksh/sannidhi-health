@@ -13,5 +13,13 @@ export function useCheckInCall(memberId: string) {
   );
   const state = useSyncExternalStore(call.subscribe, call.getState, call.getState);
   useEffect(() => () => void call.end(), [call]);
-  return { ...state, voice: call.voice, start: call.start, end: call.end, sendTyped: call.sendTyped };
+  return {
+    ...state,
+    voice: call.voice,
+    start: call.start,
+    end: call.end,
+    sendTyped: call.sendTyped,
+    toggleMute: call.toggleMute,
+    toggleSpeaker: call.toggleSpeaker,
+  };
 }

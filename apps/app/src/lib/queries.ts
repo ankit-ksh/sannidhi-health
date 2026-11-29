@@ -33,6 +33,7 @@ export const keys = {
   overview: ['members', 'overview'] as const,
   member: (id: string) => ['member', id] as const,
   calls: (id: string, p: ListParams) => ['member', id, 'calls', p] as const,
+  callLog: (p: ListParams) => ['calls', p] as const,
   rangeSummary: (id: string, range: object) => ['member', id, 'summary', range] as const,
   alerts: ['alerts'] as const,
   alertPage: (p: ListParams) => ['alerts', 'page', p] as const,
@@ -114,6 +115,19 @@ export function useMemberCalls(id: string, params: ListParams = {}) {
   return useQuery({
     queryKey: keys.calls(id, params),
     queryFn: () => api<Page<CallItem>>(`/api/members/${id}/calls${query(params)}`),
+    enabled: useSignedIn(),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** One member's calls, or (no member) the Calls tab: every call this person can see. */
+export function useCalls(memberId: string | undefined, params: ListParams = {}) {
+  return useQuery({
+    queryKey: memberId ? keys.calls(memberId, params) : keys.callLog(params),
+    queryFn: () =>
+      api<Page<CallItem>>(
+        memberId ? `/api/members/${memberId}/calls${query(params)}` : `/api/calls${query(params)}`,
+      ),
     enabled: useSignedIn(),
     placeholderData: keepPreviousData,
   });

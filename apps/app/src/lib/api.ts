@@ -184,9 +184,13 @@ export interface CirclePerson {
 
 export interface CallItem {
   id: number;
+  member_id: string;
+  member_name: string;
   started_at: string;
   duration_s: number;
   channel: string;
+  /** outgoing: Sannidhi called the member · incoming: the member rang Sannidhi */
+  direction: 'outgoing' | 'incoming';
   status: StatusValue | null;
   summary: string | null;
   key_quote: string | null;

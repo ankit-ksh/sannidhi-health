@@ -76,6 +76,7 @@ export const hi: Dict = {
   nav: {
     members: 'सदस्य',
     messages: 'संदेश',
+    calls: 'कॉल',
     alerts: 'अलर्ट',
     people: 'आपके लोग',
     home: 'होम',
@@ -317,6 +318,14 @@ export const hi: Dict = {
   },
 
   calls: {
+    title: 'कॉल',
+    subtitle: 'सारी हालचाल कॉल, नई सबसे पहले।',
+    memberSubtitle: 'सन्निधि से आपकी कॉल।',
+    callSannidhi: 'सन्निधि को कॉल करें',
+    outgoing: 'सन्निधि ने कॉल किया',
+    incoming: 'सन्निधि को कॉल किया',
+    directionFilter: 'किसने कॉल किया',
+    search: 'सदस्य या सारांश से खोजें',
     watch: 'नज़र रखें',
     none: 'अभी कोई कॉल नहीं।',
     mood: (n) => `मूड ${n}/10`,
@@ -442,7 +451,12 @@ export const hi: Dict = {
     answerPlaceholder: 'अपना जवाब लिखिए',
     answerA11y: 'आपका जवाब',
     send: 'भेजें',
-    focus: 'पूरी स्क्रीन',
-    exitFocus: 'पूरी स्क्रीन से बाहर',
+    mute: 'म्यूट',
+    unmute: 'माइक चालू करें',
+    muted: 'माइक बंद है। बोलने के लिए माइक चालू करें।',
+    speaker: 'स्पीकर',
+    speakerOn: 'स्पीकर चालू: पूरी आवाज़',
+    speakerOff: 'स्पीकर बंद: धीमी आवाज़',
+    sannidhi: 'सन्निधि',
   },
 };

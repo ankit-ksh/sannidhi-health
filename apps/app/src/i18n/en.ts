@@ -77,6 +77,7 @@ export const en = {
   nav: {
     members: 'Members',
     messages: 'Messages',
+    calls: 'Calls',
     alerts: 'Alerts',
     people: 'Your people',
     home: 'Home',
@@ -318,6 +319,14 @@ export const en = {
   },
 
   calls: {
+    title: 'Calls',
+    subtitle: 'Every check-in call, newest first.',
+    memberSubtitle: 'Your calls with Sannidhi.',
+    callSannidhi: 'Call Sannidhi',
+    outgoing: 'Sannidhi called',
+    incoming: 'Called Sannidhi',
+    directionFilter: 'Who called',
+    search: 'Search by member or summary',
     watch: 'Worth watching',
     none: 'No calls yet.',
     mood: (n: number) => `Mood ${n}/10`,
@@ -443,8 +452,13 @@ export const en = {
     answerPlaceholder: 'Type your answer',
     answerA11y: 'Your answer',
     send: 'Send',
-    focus: 'Full screen',
-    exitFocus: 'Exit full screen',
+    mute: 'Mute',
+    unmute: 'Unmute',
+    muted: 'Muted. Tap Unmute to talk.',
+    speaker: 'Speaker',
+    speakerOn: 'Speaker on: full volume',
+    speakerOff: 'Speaker off: quieter voice',
+    sannidhi: 'Sannidhi',
   },
 };
 

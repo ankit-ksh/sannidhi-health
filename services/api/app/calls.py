@@ -283,6 +283,7 @@ async def finish_call(call_id: str, duration_s: int = Form(0), channel: str = Fo
         member_id=s.member_id, started_at=s.started_at, duration_s=max(duration_s, 1),
         channel=channel if channel in ("app", "phone") else "app",
         mode="live" if notes else "demo",
+        direction="incoming" if s.ctx.member_called else "outgoing",
         transcript=s.turns, summary=summary, summary_hi=summary_hi,
         key_quote=quote, mood=mood, sleep_hours=sleep, meds_taken=meds, risk=risk,
         speech_rate=markers.speech_rate if markers else None,

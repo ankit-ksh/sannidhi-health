@@ -42,7 +42,7 @@ export async function prepareListening() {
   return granted;
 }
 
-export async function speak(text: string, { lang = 'hi-IN', slow = false } = {}) {
+export async function speak(text: string, { lang = 'hi-IN', slow = false, volume = 1 } = {}) {
   if (!text) return;
   await Speech.stop();
   await new Promise<void>((resolve) => {
@@ -50,6 +50,7 @@ export async function speak(text: string, { lang = 'hi-IN', slow = false } = {})
     Speech.speak(text, {
       language: lang,
       rate: slow ? 0.8 : 0.95,
+      volume,
       onDone: done,
       onStopped: done,
       onError: done,

@@ -314,10 +314,13 @@ export function Button({
   disabled,
   loading,
   accessibilityHint,
+  icon,
   style,
 }: {
   label: string;
   onPress: () => void;
+  /** A small icon before the label. */
+  icon?: IconName;
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   disabled?: boolean;
   loading?: boolean;
@@ -347,13 +350,18 @@ export function Button({
       {loading ? (
         <Dots size="sm" tint={filled ? color.primaryText : color.primary} />
       ) : (
-        <Text
+        <>
+          {icon ? (
+            <Icon name={icon} size={20} color={filled ? color.primaryText : color.primary} />
+          ) : null}
+          <Text
           style={[
             styles.buttonText,
             filled ? { color: color.primaryText } : { color: color.primary },
           ]}>
           {label}
-        </Text>
+          </Text>
+        </>
       )}
     </Pressable>
   );
@@ -600,6 +608,8 @@ const styles = StyleSheet.create({
     minHeight: touch,
     borderRadius: radius.md,
     paddingHorizontal: space.xl,
+    flexDirection: 'row',
+    gap: space.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },

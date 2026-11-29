@@ -49,6 +49,13 @@ export function navFor(role: Role, t: Dict): NavLink[] {
     match: ['/messages'],
     chatBadge: true,
   };
+  const calls: NavLink = {
+    key: 'calls',
+    label: t.nav.calls,
+    icon: 'call-outline',
+    href: '/calls',
+    match: ['/calls'],
+  };
   const common: NavLink[] = [
     {
       key: 'settings',
@@ -75,15 +82,16 @@ export function navFor(role: Role, t: Dict): NavLink[] {
   if (role === 'care_lead') {
     return [
       home('/lead', ['/lead']),
-      { key: 'members', label: t.nav.members, icon: 'people-outline', href: '/members', match: ['/members', '/member', '/call'] },
+      { key: 'members', label: t.nav.members, icon: 'people-outline', href: '/members', match: ['/members', '/member'] },
+      { ...calls, match: ['/calls', '/call'] }, // a call the lead starts lives here too
       messages,
       alerts,
       ...common,
     ];
   }
   if (role === 'care_circle') {
-    return [home('/circle', ['/circle', '/member']), messages, alerts, ...common];
+    return [home('/circle', ['/circle', '/member']), calls, messages, alerts, ...common];
   }
   // Members: home with one big button, and their family's chat.
-  return [home('/me', ['/me', '/call']), messages, ...common];
+  return [home('/me', ['/me', '/call']), calls, messages, ...common];
 }

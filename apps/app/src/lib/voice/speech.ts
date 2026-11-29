@@ -57,7 +57,7 @@ function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
 }
 
 /** Speak and resolve when done. Chrome loads voices late, so wait for them once. */
-export async function speak(text: string, { lang = 'hi-IN', slow = false } = {}) {
+export async function speak(text: string, { lang = 'hi-IN', slow = false, volume = 1 } = {}) {
   if (!canSpeak() || !text) return;
   const synth = window.speechSynthesis;
   if (!synth.getVoices().length) {
@@ -73,6 +73,7 @@ export async function speak(text: string, { lang = 'hi-IN', slow = false } = {})
     const voice = pickVoice(lang);
     if (voice) u.voice = voice;
     u.rate = slow ? 0.8 : 0.92;
+    u.volume = volume;
     u.onend = () => resolve();
     u.onerror = () => resolve();
     // Chrome can drop onend on long text; a generous timeout keeps the call moving.
