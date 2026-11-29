@@ -41,28 +41,35 @@ export class ApiError extends Error {
   }
 }
 
+/** Who is asking and in which language: sent with every request. */
+export function authHeaders(): Record<string, string> {
+  return { 'Accept-Language': language, ...(demoUser ? { 'X-Demo-User': demoUser } : {}) };
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
     headers: {
       // FormData sets its own multipart boundary.
       ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
-      'Accept-Language': language,
-      ...(demoUser ? { 'X-Demo-User': demoUser } : {}),
+      ...authHeaders(),
       ...(init.headers ?? {}),
     },
   });
-  if (!res.ok) {
-    let message = `Request failed (${res.status})`;
-    try {
-      const body = await res.json();
-      if (typeof body?.detail === 'string') message = body.detail;
-    } catch {
-      /* keep default message */
-    }
-    throw new ApiError(res.status, message);
-  }
+  if (!res.ok) throw await apiError(res);
   return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+/** The API's own message ("detail") for a failed response. */
+export async function apiError(res: Response): Promise<ApiError> {
+  let message = `Request failed (${res.status})`;
+  try {
+    const body = await res.json();
+    if (typeof body?.detail === 'string') message = body.detail;
+  } catch {
+    /* keep default message */
+  }
+  return new ApiError(res.status, message);
 }
 
 // ---------- types (mirror services/api/app/schemas.py) ----------
@@ -236,6 +243,8 @@ export interface ParsedPlan {
 
 export interface SpokenLine {
   text: string; // what Sannidhi says and shows (Devanagari)
+  /** This line as audio at /api/calls/{call_id}/voice/{voice}; null = the device's voice. */
+  voice?: number | null;
 }
 
 export interface CallTurn {
@@ -317,6 +326,17 @@ export interface Reach {
 // ---------- admin: the AI setup (services/api/app/ai_setup.py) ----------
 
 export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'openrouter';
+/** Sannidhi's voice in calls (services/api/app/tts.py). */
+export type VoiceProvider = 'openai' | 'gemini' | 'sarvam';
+export type AiKeyName = AiProvider | 'sarvam';
+
+export interface VoiceProviderInfo {
+  name: VoiceProvider;
+  key: AiKeyName;
+  model: string;
+  default_voice: string;
+  voices: { id: string; label: string }[];
+}
 
 export interface AiKeyState {
   set: boolean;
@@ -328,12 +348,19 @@ export interface AiSetup {
   provider: AiProvider | '';
   model: string;
   summary_model: string;
-  keys: Record<AiProvider, AiKeyState>;
+  voice_provider: VoiceProvider | '';
+  voice: string;
+  voice_model: string;
+  keys: Record<AiKeyName, AiKeyState>;
   live: boolean;
   active_provider: AiProvider | null;
   active_model: string | null;
   active_summary_model: string | null;
+  /** null = the device's own voice */
+  active_voice_provider: VoiceProvider | null;
+  active_voice: string | null;
   providers: { name: AiProvider; fast: string; smart: string }[];
+  voice_providers: VoiceProviderInfo[];
   saved_at: string | null;
 }
 
@@ -341,13 +368,24 @@ export interface AiSetupIn {
   provider?: AiProvider | '';
   model?: string;
   summary_model?: string;
+  voice_provider?: VoiceProvider | '';
+  voice?: string;
+  voice_model?: string;
   /** A new key replaces the saved one; '' removes it; left out keeps it. */
-  keys?: Partial<Record<AiProvider, string>>;
+  keys?: Partial<Record<AiKeyName, string>>;
+}
+
+export interface VoicePreviewIn {
+  provider: VoiceProvider;
+  voice: string;
+  model: string;
+  /** Keys typed but not saved yet. */
+  keys: Partial<Record<AiKeyName, string>>;
 }
 
 export interface AiTest {
   ok: boolean;
-  provider: AiProvider | null;
+  provider: AiKeyName | null;
   model: string | null;
   ms: number | null;
   error: string | null;

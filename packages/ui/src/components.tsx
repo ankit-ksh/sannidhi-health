@@ -526,6 +526,45 @@ export function Button({
   );
 }
 
+/** A round icon-only button (e.g. "test this key"). The label is read out, never shown. */
+export function IconButton({
+  icon,
+  label,
+  onPress,
+  disabled,
+  loading,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  loading?: boolean;
+}) {
+  const isDisabled = disabled || loading;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
+      disabled={isDisabled}
+      onPress={onPress}
+      hitSlop={4}
+      // On the web the label also shows on hover.
+      {...({ title: label } as object)}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        styles.iconButton,
+        (pressed || hovered) && !isDisabled && { backgroundColor: color.primarySoft },
+        isDisabled && { opacity: 0.4 },
+      ]}>
+      {loading ? (
+        <Dots size="sm" tint={color.primary} />
+      ) : (
+        <Icon name={icon} size={22} color={color.primary} />
+      )}
+    </Pressable>
+  );
+}
+
 /** Status is always colour + icon + word, so it works for colour-blind users too. */
 export function StatusBadge({ value, size = 'md' }: { value: Status | null; size?: 'md' | 'lg' }) {
   const text = useUiText();
@@ -664,6 +703,15 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
 }
 
 const styles = StyleSheet.create({
+  iconButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: color.border,
+  },
   // A list on the page: rows run edge to edge of the content, text in line with headings.
   linkList: {
     marginHorizontal: -space.lg,

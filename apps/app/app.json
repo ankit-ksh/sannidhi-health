@@ -52,7 +52,8 @@
           "speechRecognitionPermission": "Sannidhi turns your spoken answers into text during a check-in call.",
           "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
         }
-      ]
+      ],
+      "expo-audio"
     ],
     "experiments": {
       "typedRoutes": true,

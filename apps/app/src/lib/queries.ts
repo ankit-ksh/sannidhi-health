@@ -2,6 +2,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import {
   api,
+  API_URL,
+  type AiKeyName,
   type AiSetup,
   type AiSetupIn,
   type AiTest,
@@ -25,8 +27,10 @@ import {
   type Reach,
   type TalkCall,
   type User,
+  type VoicePreviewIn,
 } from './api';
 import { useSession } from './session';
+import { playAudio } from './voice/speech';
 
 /**
  * Every server read and write the app makes, in one place: query keys, fetchers and what
@@ -436,9 +440,27 @@ export function useSaveAdminAi(token: string) {
   });
 }
 
+/** Test one API key: the one typed (`value`, not saved) or else the one in use. */
 export function useTestAdminAi(token: string) {
   return useMutation({
-    mutationFn: () =>
-      api<AiTest>('/api/admin/ai/test', { method: 'POST', headers: adminHeaders(token) }),
+    mutationFn: (body: { key: AiKeyName; value: string }) =>
+      api<AiTest>('/api/admin/ai/test', {
+        method: 'POST',
+        headers: adminHeaders(token),
+        body: JSON.stringify(body),
+      }),
+  });
+}
+
+/** Hear a voice character say a sample line, before saving the choice. */
+export function useVoicePreview(token: string) {
+  return useMutation({
+    mutationFn: (body: VoicePreviewIn) =>
+      playAudio({
+        url: `${API_URL}/api/admin/ai/voice/preview`,
+        method: 'POST',
+        headers: { ...adminHeaders(token), 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
   });
 }

@@ -1,5 +1,13 @@
 /** Shared by speech.ts (web) and speech.native.ts (phones). */
 
+/** Audio made by the API (Sannidhi's chosen voice). */
+export interface AudioRequest {
+  url: string;
+  method?: 'GET' | 'POST';
+  headers?: Record<string, string>;
+  body?: string;
+}
+
 /** A recorded answer: a Blob on web, a local file on phones (React Native FormData form). */
 export type AudioClip = Blob | { uri: string; name: string; type: string };
 

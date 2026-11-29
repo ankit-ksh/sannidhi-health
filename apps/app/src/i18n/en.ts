@@ -537,7 +537,8 @@ export const en = {
 
   admin: {
     title: 'AI setup',
-    subtitle: 'Which AI model Sannidhi uses, and its API keys. For the team running the app.',
+    subtitle:
+      "Which AI model Sannidhi uses, Sannidhi's voice in calls, and the API keys. For the team running the app.",
     tokenLabel: 'Admin token',
     tokenHint: 'The ADMIN_TOKEN set on the server. It is not saved on this device.',
     unlock: 'Unlock',
@@ -546,8 +547,19 @@ export const en = {
     live: (provider: string, model: string) => `Live: ${provider} · ${model}`,
     summaries: (model: string) => `Summaries: ${model}`,
     demo: 'Demo mode: no provider has a key, so the app uses plain written text.',
-    test: 'Test',
-    testOk: (ms: number) => `Working. It answered in ${(ms / 1000).toFixed(1)} s.`,
+    testKey: (name: string) => `Test the ${name} key`,
+    testOk: (model: string, ms: number) =>
+      `Working: ${model} answered in ${(ms / 1000).toFixed(1)} s.`,
+    voiceLive: (provider: string, voice: string) => `Voice: ${provider} · ${voice}`,
+    voiceDevice: "Voice: the phone's or browser's own (no key needed).",
+    voice: 'Voice in calls',
+    voiceHint:
+      "How Sannidhi sounds. Device uses the phone's or browser's own voice; the others need that provider's key below.",
+    device: 'Device',
+    character: 'Character',
+    preview: (voice: string) => `Hear ${voice}`,
+    voiceModel: 'Voice model',
+    voiceNeedsKey: (name: string) => `This needs a ${name} key: add one under API keys.`,
     provider: 'Provider',
     providerHint: 'Auto uses the first provider that has a key.',
     auto: 'Auto',

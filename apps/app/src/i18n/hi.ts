@@ -534,7 +534,8 @@ export const hi: Dict = {
 
   admin: {
     title: 'AI सेटअप',
-    subtitle: 'सन्निधि कौन-सा AI मॉडल इस्तेमाल करे, और उसकी API keys। ऐप चलाने वाली टीम के लिए।',
+    subtitle:
+      'सन्निधि कौन-सा AI मॉडल इस्तेमाल करे, कॉल में सन्निधि की आवाज़, और API keys। ऐप चलाने वाली टीम के लिए।',
     tokenLabel: 'एडमिन टोकन',
     tokenHint: 'सर्वर पर सेट किया गया ADMIN_TOKEN। यह इस डिवाइस पर सेव नहीं होता।',
     unlock: 'खोलें',
@@ -543,8 +544,19 @@ export const hi: Dict = {
     live: (provider: string, model: string) => `चालू: ${provider} · ${model}`,
     summaries: (model: string) => `सारांश: ${model}`,
     demo: 'डेमो मोड: किसी provider की key नहीं है, इसलिए ऐप सादा लिखा टेक्स्ट इस्तेमाल करता है।',
-    test: 'जाँचें',
-    testOk: (ms: number) => `काम कर रहा है। ${(ms / 1000).toFixed(1)} सेकंड में जवाब मिला।`,
+    testKey: (name: string) => `${name} की key जाँचें`,
+    testOk: (model: string, ms: number) =>
+      `काम कर रहा है: ${model} ने ${(ms / 1000).toFixed(1)} सेकंड में जवाब दिया।`,
+    voiceLive: (provider: string, voice: string) => `आवाज़: ${provider} · ${voice}`,
+    voiceDevice: 'आवाज़: फ़ोन या ब्राउज़र की अपनी (key की ज़रूरत नहीं)।',
+    voice: 'कॉल में आवाज़',
+    voiceHint:
+      'सन्निधि कैसी सुनाई दे। डिवाइस: फ़ोन या ब्राउज़र की अपनी आवाज़; बाकी के लिए नीचे उस provider की key चाहिए।',
+    device: 'डिवाइस',
+    character: 'किरदार',
+    preview: (voice: string) => `${voice} सुनें`,
+    voiceModel: 'आवाज़ का मॉडल',
+    voiceNeedsKey: (name: string) => `इसके लिए ${name} की key चाहिए: नीचे API keys में जोड़ें।`,
     provider: 'Provider',
     providerHint: 'ऑटो: जिस provider की key पहले मिले, वही।',
     auto: 'ऑटो',

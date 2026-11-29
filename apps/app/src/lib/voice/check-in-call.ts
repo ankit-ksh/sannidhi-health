@@ -1,4 +1,11 @@
-import { api, type CallResult, type CallStart, type CallTurn } from '@/lib/api';
+import {
+  api,
+  API_URL,
+  authHeaders,
+  type CallResult,
+  type CallStart,
+  type CallTurn,
+} from '@/lib/api';
 
 import { AnswerRecorder } from './recorder';
 import {
@@ -6,20 +13,14 @@ import {
   canListen,
   canSpeak,
   listenOnce,
+  playAudio,
   prepareListening,
   speak,
   stopSpeaking,
 } from './speech';
 
 export type CallPhase =
-  | 'idle'
-  | 'connecting'
-  | 'speaking'
-  | 'listening'
-  | 'thinking'
-  | 'finishing'
-  | 'ended'
-  | 'error';
+  'idle' | 'connecting' | 'speaking' | 'listening' | 'thinking' | 'finishing' | 'ended' | 'error';
 
 export interface CaptionLine {
   who: 'sannidhi' | 'member';
@@ -191,11 +192,29 @@ export class CheckInCall {
   private async respond(turn: CallTurn) {
     this.add({ who: 'sannidhi', text: turn.reply.text });
     this.set({ phase: 'speaking' });
-    await speak(turn.reply.text, { slow: this.slow, volume: this.state.speaker ? 1 : 0.5 });
+    await this.say(turn);
     if (!this.active) return;
     if (turn.done) return this.end();
     this.set({ phase: 'listening' });
     if (this.voice && !this.state.muted) await this.listen();
+  }
+
+  /** In the voice chosen on the admin page when there is one, else the device's own. */
+  private async say(turn: CallTurn) {
+    const volume = this.state.speaker ? 1 : 0.5;
+    const n = turn.reply.voice;
+    if (n != null && this.id) {
+      try {
+        await playAudio(
+          { url: `${API_URL}/api/calls/${this.id}/voice/${n}`, headers: authHeaders() },
+          { volume },
+        );
+        return;
+      } catch {
+        if (!this.active) return; // ended while the audio was loading
+      }
+    }
+    await speak(turn.reply.text, { slow: this.slow, volume });
   }
 
   private async listen() {

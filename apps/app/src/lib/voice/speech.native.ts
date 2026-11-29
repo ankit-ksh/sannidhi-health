@@ -7,9 +7,62 @@
  */
 import * as Speech from 'expo-speech';
 
-import type { AudioClip, Heard, ListenOptions } from './speech-types';
+import { apiError } from '@/lib/api';
 
-export type { AudioClip, Heard, ListenOptions } from './speech-types';
+import type { AudioClip, AudioRequest, Heard, ListenOptions } from './speech-types';
+
+export type { AudioClip, AudioRequest, Heard, ListenOptions } from './speech-types';
+
+type AudioPackage = typeof import('expo-audio');
+
+function loadAudio(): AudioPackage | null {
+  try {
+    // Lazily, like recognition: an app build without expo-audio uses the phone's voice.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('expo-audio') as AudioPackage;
+  } catch {
+    return null;
+  }
+}
+
+const audioPackage = loadAudio();
+let playing: { stop: () => void } | null = null;
+
+/**
+ * Play Sannidhi's line made by the API (a chosen voice); resolves when it ends or is
+ * stopped. Throws when there is no audio, so the caller falls back to speak().
+ */
+export async function playAudio(req: AudioRequest, { volume = 1 } = {}) {
+  if (!audioPackage || (req.method ?? 'GET') !== 'GET') {
+    throw new Error('Audio playback is not available in this app build');
+  }
+  // Ask first: a 404 means "no voice for this line" and the player would only hang on it.
+  // The API keeps the audio it made, so the player's own request is quick.
+  const res = await fetch(req.url, { headers: req.headers });
+  if (!res.ok) throw await apiError(res);
+  playing?.stop();
+  const player = audioPackage.createAudioPlayer({ uri: req.url, headers: req.headers });
+  player.volume = volume;
+  await new Promise<void>((resolve) => {
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      sub.remove();
+      player.remove();
+      if (playing === me) playing = null;
+      resolve();
+    };
+    const me = { stop: finish };
+    playing = me;
+    const sub = player.addListener('playbackStatusUpdate', (s) => {
+      if (s.didJustFinish) finish();
+    });
+    // Never let the call hang on a player that does not report the end.
+    setTimeout(finish, 60_000);
+    player.play();
+  });
+}
 
 type RecognitionPackage = typeof import('expo-speech-recognition');
 
@@ -61,6 +114,7 @@ export async function speak(text: string, { lang = 'hi-IN', slow = false, volume
 }
 
 export function stopSpeaking() {
+  playing?.stop();
   void Speech.stop();
 }
 

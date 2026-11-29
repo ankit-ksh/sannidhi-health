@@ -1,11 +1,57 @@
 /**
  * Browser speech for the Round 2 app call: Web Speech recognition (hi-IN) and
- * speechSynthesis. No keys. The phone path (Pipecat) replaces this in the finale.
+ * speechSynthesis. No keys. When a voice is chosen on the admin page, the API makes each
+ * line as audio and playAudio plays it; speechSynthesis stays the fallback.
  */
 
-import type { Heard, ListenOptions } from './speech-types';
+import { apiError } from '@/lib/api';
 
-export type { AudioClip, Heard, ListenOptions } from './speech-types';
+import type { AudioRequest, Heard, ListenOptions } from './speech-types';
+
+export type { AudioClip, AudioRequest, Heard, ListenOptions } from './speech-types';
+
+let playing: { audio: HTMLAudioElement; done: () => void } | null = null;
+
+/**
+ * Fetch audio from the API and play it; resolves when it ends (or is stopped). Throws when
+ * there is no audio or it cannot play, so the caller can fall back to speak().
+ */
+export async function playAudio(req: AudioRequest, { volume = 1 } = {}) {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') {
+    throw new Error('Audio is not available here');
+  }
+  const res = await fetch(req.url, {
+    method: req.method ?? 'GET',
+    headers: req.headers,
+    body: req.body,
+  });
+  if (!res.ok) throw await apiError(res);
+  const url = URL.createObjectURL(await res.blob());
+  stopAudio();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const audio = new Audio(url);
+      audio.volume = volume;
+      const done = () => {
+        if (playing?.audio === audio) playing = null;
+        resolve();
+      };
+      playing = { audio, done };
+      audio.onended = done;
+      audio.onerror = () => reject(new Error('This audio could not be played'));
+      audio.play().catch(reject);
+    });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function stopAudio() {
+  if (!playing) return;
+  const { audio, done } = playing;
+  audio.pause();
+  done();
+}
 
 // Minimal typing for the Web Speech API (not in TypeScript's DOM lib everywhere).
 interface RecognitionResult {
@@ -83,6 +129,7 @@ export async function speak(text: string, { lang = 'hi-IN', slow = false, volume
 }
 
 export function stopSpeaking() {
+  stopAudio();
   if (canSpeak()) window.speechSynthesis.cancel();
 }
 

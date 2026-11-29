@@ -6,12 +6,14 @@ import {
   Body,
   Brand,
   Button,
+  Chip,
   color,
   ErrorText,
   FieldLabel,
   font,
   H1,
   Icon,
+  IconButton,
   Loading,
   Screen,
   Section,
@@ -22,20 +24,23 @@ import {
 } from '@sannidhi/ui';
 import { LanguageMenu } from '@/components/language-choice';
 import { useT } from '@/i18n';
-import type { AiProvider, AiSetup } from '@/lib/api';
-import { keys, useAdminAi, useSaveAdminAi, useTestAdminAi } from '@/lib/queries';
+import type { AiKeyName, AiKeyState, AiProvider, AiSetup, VoiceProvider } from '@/lib/api';
+import { keys, useAdminAi, useSaveAdminAi, useTestAdminAi, useVoicePreview } from '@/lib/queries';
 
-const NAMES: Record<AiProvider, string> = {
+const NAMES: Record<AiKeyName, string> = {
   anthropic: 'Anthropic',
   openai: 'OpenAI',
   gemini: 'Gemini',
   openrouter: 'OpenRouter',
+  sarvam: 'Sarvam',
 };
 
+const KEY_NAMES: AiKeyName[] = ['anthropic', 'openai', 'gemini', 'openrouter', 'sarvam'];
+
 /**
- * The AI setup, for the team running the app: provider, models and API keys. Off unless
- * the server has ADMIN_TOKEN; the token is asked for here, held in memory only, and sent
- * with each request. Not linked from the app: open /admin.
+ * The AI setup, for the team running the app: the language model, Sannidhi's voice in
+ * calls, and the API keys. Off unless the server has ADMIN_TOKEN; the token is asked for
+ * here, held in memory only, and sent with each request. Not linked from the app: open /admin.
  */
 export default function AdminPage() {
   const t = useT();
@@ -109,65 +114,89 @@ function SetupForm({
 }) {
   const t = useT();
   const save = useSaveAdminAi(token);
-  const test = useTestAdminAi(token);
+  const preview = useVoicePreview(token);
   const [provider, setProvider] = useState<AiProvider | ''>(setup.provider);
   const [model, setModel] = useState(setup.model);
   const [summaryModel, setSummaryModel] = useState(setup.summary_model);
-  const [newKeys, setNewKeys] = useState<Partial<Record<AiProvider, string>>>({});
+  const [voiceProvider, setVoiceProvider] = useState<VoiceProvider | ''>(setup.voice_provider);
+  const [voice, setVoice] = useState(setup.voice);
+  const [voiceModel, setVoiceModel] = useState(setup.voice_model);
+  const [newKeys, setNewKeys] = useState<Partial<Record<AiKeyName, string>>>({});
 
   // The defaults shown as placeholders: the chosen (or active) provider's own.
   const shown = setup.providers.find((p) => p.name === (provider || setup.active_provider));
+  const voiceInfo = setup.voice_providers.find((p) => p.name === voiceProvider);
+  const pickedVoice =
+    voiceInfo && voiceInfo.voices.some((v) => v.id === voice) ? voice : voiceInfo?.default_voice;
+  // A key for the chosen voice: saved, from .env, or typed just now.
+  const voiceKey = voiceInfo
+    ? (newKeys[voiceInfo.key] ?? '') !== ''
+      ? true
+      : newKeys[voiceInfo.key] === ''
+        ? false
+        : setup.keys[voiceInfo.key].set
+    : true;
   const changed =
     provider !== setup.provider ||
     model !== setup.model ||
     summaryModel !== setup.summary_model ||
+    voiceProvider !== setup.voice_provider ||
+    voice !== setup.voice ||
+    voiceModel !== setup.voice_model ||
     Object.keys(newKeys).length > 0;
+
+  const chooseVoiceProvider = (next: VoiceProvider | '') => {
+    setVoiceProvider(next);
+    // Characters belong to one provider: start from the new one's default.
+    setVoice(next === setup.voice_provider ? setup.voice : '');
+    setVoiceModel(next === setup.voice_provider ? setup.voice_model : '');
+    preview.reset();
+  };
+
+  const typedKeys = Object.fromEntries(Object.entries(newKeys).filter(([, v]) => v)) as Record<
+    string,
+    string
+  >;
 
   const submit = () =>
     save.mutate(
-      { provider, model, summary_model: summaryModel, keys: newKeys },
       {
-        onSuccess: () => {
-          setNewKeys({});
-          test.reset();
-        },
+        provider,
+        model,
+        summary_model: summaryModel,
+        voice_provider: voiceProvider,
+        voice,
+        voice_model: voiceModel,
+        keys: newKeys,
       },
+      { onSuccess: () => setNewKeys({}) },
     );
 
   return (
     <View style={{ gap: space.xxl }}>
       <Section title={t.admin.inUse}>
-        <View style={styles.status}>
-          <Icon
-            name={setup.live ? 'checkmark-circle' : 'pause-circle-outline'}
-            size={22}
-            color={setup.live ? color.primary : color.textMuted}
-          />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Body>
-              {setup.live && setup.active_provider
-                ? t.admin.live(NAMES[setup.active_provider], setup.active_model ?? '')
-                : t.admin.demo}
-            </Body>
-            {setup.live && setup.active_summary_model ? (
-              <Small>{t.admin.summaries(setup.active_summary_model)}</Small>
-            ) : null}
-          </View>
-          <Button
-            label={t.admin.test}
-            variant="secondary"
-            loading={test.isPending}
-            onPress={() => test.mutate()}
-          />
-        </View>
-        {test.data ? (
-          test.data.ok ? (
-            <Small style={{ color: color.primary }}>{t.admin.testOk(test.data.ms ?? 0)}</Small>
-          ) : (
-            <ErrorText>{test.data.error}</ErrorText>
-          )
-        ) : null}
-        <ErrorText>{test.error?.message}</ErrorText>
+        <StatusLine
+          on={setup.live}
+          text={
+            setup.live && setup.active_provider
+              ? t.admin.live(NAMES[setup.active_provider], setup.active_model ?? '')
+              : t.admin.demo
+          }
+          detail={
+            setup.live && setup.active_summary_model
+              ? t.admin.summaries(setup.active_summary_model)
+              : undefined
+          }
+        />
+        <StatusLine
+          on={!!setup.active_voice_provider}
+          icon="volume-high-outline"
+          text={
+            setup.active_voice_provider
+              ? t.admin.voiceLive(NAMES[setup.active_voice_provider], setup.active_voice ?? '')
+              : t.admin.voiceDevice
+          }
+        />
       </Section>
 
       <Section title={t.admin.provider} hint={t.admin.providerHint}>
@@ -207,46 +236,82 @@ function SetupForm({
         </View>
       </Section>
 
-      <Section title={t.admin.keys} hint={t.admin.keysHint}>
-        {setup.providers.map(({ name }) => {
-          const state = setup.keys[name];
-          const removing = newKeys[name] === '';
-          return (
-            <View key={name} style={styles.keyRow}>
-              <View style={styles.keyHead}>
-                <Text style={styles.keyName}>{NAMES[name]}</Text>
-                <Small>
-                  {removing
-                    ? t.admin.removing
-                    : state.set && state.hint
-                      ? state.source === 'admin'
-                        ? t.admin.keySaved(state.hint)
-                        : t.admin.keyEnv(state.hint)
-                      : t.admin.keyNone}
-                </Small>
-              </View>
-              <View style={styles.keyInput}>
-                <TextField
-                  accessibilityLabel={`${NAMES[name]} · ${t.admin.newKey}`}
-                  value={removing ? '' : (newKeys[name] ?? '')}
-                  onChangeText={(v) => setNewKeys((k) => ({ ...k, [name]: v }))}
-                  placeholder={t.admin.newKey}
-                  secureTextEntry
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  style={{ flex: 1 }}
-                />
-                {state.source === 'admin' ? (
-                  <Button
-                    label={t.admin.remove}
-                    variant="ghost"
-                    onPress={() => setNewKeys((k) => ({ ...k, [name]: '' }))}
+      <Section title={t.admin.voice} hint={t.admin.voiceHint}>
+        <Segmented
+          label={t.admin.voice}
+          value={voiceProvider}
+          onChange={chooseVoiceProvider}
+          options={[
+            { value: '' as const, label: t.admin.device },
+            ...setup.voice_providers.map((p) => ({ value: p.name, label: NAMES[p.name] })),
+          ]}
+        />
+        {voiceInfo ? (
+          <>
+            {!voiceKey ? (
+              <ErrorText>{t.admin.voiceNeedsKey(NAMES[voiceInfo.key])}</ErrorText>
+            ) : null}
+            <View style={styles.field}>
+              <FieldLabel>{t.admin.character}</FieldLabel>
+              <View accessibilityRole="radiogroup" style={styles.voices}>
+                {voiceInfo.voices.map((v) => (
+                  <Chip
+                    key={v.id}
+                    single
+                    label={v.label ? `${v.id} · ${v.label}` : v.id}
+                    selected={v.id === pickedVoice}
+                    onPress={() => {
+                      setVoice(v.id);
+                      preview.reset();
+                    }}
                   />
-                ) : null}
+                ))}
               </View>
             </View>
-          );
-        })}
+            <View style={styles.previewRow}>
+              <Button
+                label={t.admin.preview(pickedVoice ?? '')}
+                icon="play-outline"
+                variant="secondary"
+                disabled={!voiceKey}
+                loading={preview.isPending}
+                onPress={() =>
+                  preview.mutate({
+                    provider: voiceInfo.name,
+                    voice: pickedVoice ?? '',
+                    model: voiceModel,
+                    keys: typedKeys,
+                  })
+                }
+              />
+              <ErrorText>{preview.error?.message}</ErrorText>
+            </View>
+            <View style={styles.field}>
+              <FieldLabel>{t.admin.voiceModel}</FieldLabel>
+              <TextField
+                accessibilityLabel={t.admin.voiceModel}
+                value={voiceModel}
+                onChangeText={setVoiceModel}
+                placeholder={voiceInfo.model}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            </View>
+          </>
+        ) : null}
+      </Section>
+
+      <Section title={t.admin.keys} hint={t.admin.keysHint}>
+        {KEY_NAMES.map((name) => (
+          <KeyRow
+            key={name}
+            token={token}
+            name={name}
+            state={setup.keys[name]}
+            value={newKeys[name]}
+            onChange={(v) => setNewKeys((k) => ({ ...k, [name]: v }))}
+          />
+        ))}
       </Section>
 
       <View style={styles.actions}>
@@ -266,12 +331,113 @@ function SetupForm({
   );
 }
 
+function StatusLine({
+  on,
+  text,
+  detail,
+  icon,
+}: {
+  on: boolean;
+  text: string;
+  detail?: string;
+  icon?: 'volume-high-outline';
+}) {
+  return (
+    <View style={styles.status}>
+      <Icon
+        name={on ? (icon ?? 'checkmark-circle') : (icon ?? 'pause-circle-outline')}
+        size={22}
+        color={on ? color.primary : color.textMuted}
+      />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Body>{text}</Body>
+        {detail ? <Small>{detail}</Small> : null}
+      </View>
+    </View>
+  );
+}
+
+/** One API key: where it comes from, a field for a new one, and its own test. */
+function KeyRow({
+  token,
+  name,
+  state,
+  value,
+  onChange,
+}: {
+  token: string;
+  name: AiKeyName;
+  state: AiKeyState;
+  value: string | undefined;
+  onChange: (v: string) => void;
+}) {
+  const t = useT();
+  const test = useTestAdminAi(token);
+  const removing = value === '';
+  // Test the key typed in the field, else the one in use.
+  const canTest = !removing && (!!value || state.set);
+  const edit = (v: string) => {
+    onChange(v);
+    test.reset();
+  };
+  return (
+    <View style={styles.keyRow}>
+      <View style={styles.keyHead}>
+        <Text style={styles.keyName}>{NAMES[name]}</Text>
+        <Small>
+          {removing
+            ? t.admin.removing
+            : state.set && state.hint
+              ? state.source === 'admin'
+                ? t.admin.keySaved(state.hint)
+                : t.admin.keyEnv(state.hint)
+              : t.admin.keyNone}
+        </Small>
+      </View>
+      <View style={styles.keyInput}>
+        <TextField
+          accessibilityLabel={`${NAMES[name]} · ${t.admin.newKey}`}
+          value={removing ? '' : (value ?? '')}
+          onChangeText={edit}
+          placeholder={t.admin.newKey}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={{ flex: 1 }}
+        />
+        <IconButton
+          icon="flash-outline"
+          label={t.admin.testKey(NAMES[name])}
+          disabled={!canTest}
+          loading={test.isPending}
+          onPress={() => test.mutate({ key: name, value: value ?? '' })}
+        />
+        {state.source === 'admin' ? (
+          <Button label={t.admin.remove} variant="ghost" onPress={() => edit('')} />
+        ) : null}
+      </View>
+      {test.data ? (
+        test.data.ok ? (
+          <Small style={{ color: color.primary }}>
+            {t.admin.testOk(test.data.model ?? '', test.data.ms ?? 0)}
+          </Small>
+        ) : (
+          <ErrorText>{test.data.error}</ErrorText>
+        )
+      ) : null}
+      <ErrorText>{test.error?.message}</ErrorText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   head: { gap: space.xs },
   unlock: { gap: space.sm, maxWidth: 480 },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   field: { gap: space.xs },
+  voices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  previewRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' },
   keyRow: {
     gap: space.sm,
     paddingVertical: space.md,
