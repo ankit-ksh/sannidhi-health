@@ -533,6 +533,12 @@ export const en = {
     speakerOn: 'Speaker on: full volume',
     speakerOff: 'Speaker off: quieter voice',
     sannidhi: 'Sannidhi',
+    you: 'You',
+    hearing: 'Listening…',
+    micBlocked:
+      'The microphone is blocked. Allow it in the browser (the icon in the address bar) and start again, or type your answers.',
+    noRecogniser: 'This browser cannot turn speech into text, so please type your answers.',
+    talkOver: 'You can speak at any time, even while Sannidhi is talking.',
   },
 
   admin: {

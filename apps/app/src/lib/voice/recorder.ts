@@ -1,8 +1,13 @@
 import { downsample, encodeWav } from './wav';
 
 /**
- * Records the member's answers only (never Sannidhi's voice), one WAV per answer.
- * Web only: uses an AudioWorklet loaded from an inline module.
+ * The always-on microphone for a web call, with its own voice activity detection.
+ *
+ * It hears when the member starts talking (also while Sannidhi is speaking: that is an
+ * interruption), waits through the natural pauses of an elderly speaker, and hands over
+ * each finished answer as a 16 kHz WAV. The browser's echo cancellation keeps Sannidhi's
+ * own voice out; while she speaks, the bar for "the member is talking" is set higher still.
+ * Every answer is also kept for the speech analysis when the call ends.
  */
 const WORKLET = `
 class Tap extends AudioWorkletProcessor {
@@ -15,16 +20,64 @@ class Tap extends AudioWorkletProcessor {
 registerProcessor('sannidhi-tap', Tap);
 `;
 
-const MIN_ANSWER_S = 0.6;
+/**
+ * off: hear nothing (muted, or waiting for Sannidhi's reply).
+ * listen: the member's turn.
+ * interrupt: Sannidhi is speaking; only clear, sustained speech counts.
+ */
+export type MicMode = 'off' | 'listen' | 'interrupt';
+
+const WINDOW_MS = 20; // one detection step
+const PRE_ROLL_MS = 400; // kept from before speech is detected, so first syllables survive
+const MAX_ANSWER_MS = 28_000; // speech-to-text takes up to 30 s per request
+const MIN_VOICED_MS = 250; // shorter bursts are coughs, clicks or noise
+
+interface Tuning {
+  /** RMS below this is never speech. */
+  floor: number;
+  /** How far above the room's noise speech must be. */
+  ratio: number;
+  /** Voiced time needed to decide that the member is talking. */
+  startMs: number;
+}
+
+const TUNING: Record<Exclude<MicMode, 'off'>, Tuning> = {
+  listen: { floor: 0.012, ratio: 3, startMs: 180 },
+  interrupt: { floor: 0.03, ratio: 5, startMs: 350 },
+};
+
+export interface MicHandlers {
+  /** The member started talking. */
+  onSpeechStart?: () => void;
+  /** One finished answer. */
+  onAnswer?: (wav: Blob, seconds: number) => void;
+  /** It was only a cough or a click after all: no answer is coming. */
+  onFalseStart?: () => void;
+  /** Live loudness, 0..1, about every 80 ms while not off. */
+  onLevel?: (level: number) => void;
+}
 
 export class AnswerRecorder {
   private ctx: AudioContext | null = null;
   private stream: MediaStream | null = null;
-  private chunks: Float32Array[] = [];
-  private recording = false;
+  private rate = 48000;
   readonly segments: Blob[] = [];
-  /** Live loudness while recording, 0..1, at most every 80 ms. */
-  onLevel: ((level: number) => void) | null = null;
+  handlers: MicHandlers = {};
+  /** Pause after speech that ends an answer. Elders pause mid-thought, so not too short. */
+  endOfAnswerMs = 1400;
+  /** While Sannidhi uses the device's own voice, echo cancellation helps less: be stricter. */
+  strict = false;
+
+  private mode: MicMode = 'off';
+  private noise = 0.006; // the room's noise level, learnt while nobody talks
+  private pending = new Float32Array(0); // samples not yet in a full window
+  private preRoll: Float32Array[] = [];
+  private talking = false;
+  private voicedMs = 0; // evidence for speech, rises and decays
+  private answer: Float32Array[] = [];
+  private answerMs = 0;
+  private answerVoicedMs = 0;
+  private quietMs = 0;
   private lastLevelAt = 0;
 
   static supported() {
@@ -37,55 +90,134 @@ export class AnswerRecorder {
 
   async open() {
     this.stream = await navigator.mediaDevices.getUserMedia({
-      // Keep the voice natural for the measurements; echo cancellation stops Sannidhi's voice.
-      audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false },
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        channelCount: 1,
+      },
     });
     this.ctx = new AudioContext();
+    this.rate = this.ctx.sampleRate;
     const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
     await this.ctx.audioWorklet.addModule(url);
     URL.revokeObjectURL(url);
     const source = this.ctx.createMediaStreamSource(this.stream);
     const tap = new AudioWorkletNode(this.ctx, 'sannidhi-tap');
-    tap.port.onmessage = (e: MessageEvent<Float32Array>) => {
-      if (!this.recording) return;
-      this.chunks.push(e.data);
-      const now = performance.now();
-      if (this.onLevel && now - this.lastLevelAt > 80) {
-        this.lastLevelAt = now;
-        let sum = 0;
-        for (let i = 0; i < e.data.length; i++) sum += e.data[i] * e.data[i];
-        // RMS of normal speech sits around 0.02-0.2; spread that over 0..1.
-        this.onLevel(Math.min(1, Math.sqrt(sum / e.data.length) * 6));
-      }
-    };
+    tap.port.onmessage = (e: MessageEvent<Float32Array>) => this.feed(e.data);
     source.connect(tap);
   }
 
-  start() {
-    this.chunks = [];
-    this.recording = true;
+  /** What to listen for now. Leaving a mode drops any half-heard answer, except that
+   * an interruption carries on into the member's turn. */
+  setMode(mode: MicMode) {
+    if (mode === this.mode) return;
+    const carryOn = this.mode === 'interrupt' && mode === 'listen' && this.talking;
+    this.mode = mode;
     void this.ctx?.resume();
+    if (!carryOn) this.reset();
+    if (mode === 'off') this.handlers.onLevel?.(0);
   }
 
-  /** Ends the current answer and keeps it if it is long enough to measure. */
-  stop() {
-    this.recording = false;
-    if (!this.ctx || !this.chunks.length) return;
-    const length = this.chunks.reduce((n, c) => n + c.length, 0);
-    if (length >= this.ctx.sampleRate * MIN_ANSWER_S) {
-      const all = new Float32Array(length);
-      let offset = 0;
-      for (const c of this.chunks) {
-        all.set(c, offset);
-        offset += c.length;
-      }
-      this.segments.push(encodeWav(downsample(all, this.ctx.sampleRate)));
+  get isTalking() {
+    return this.talking;
+  }
+
+  private reset() {
+    this.talking = false;
+    this.voicedMs = 0;
+    this.answer = [];
+    this.answerMs = 0;
+    this.answerVoicedMs = 0;
+    this.quietMs = 0;
+  }
+
+  private feed(chunk: Float32Array) {
+    const size = Math.round((this.rate * WINDOW_MS) / 1000);
+    const all = new Float32Array(this.pending.length + chunk.length);
+    all.set(this.pending);
+    all.set(chunk, this.pending.length);
+    let at = 0;
+    for (; at + size <= all.length; at += size) this.step(all.slice(at, at + size));
+    this.pending = all.slice(at);
+  }
+
+  /** One 20 ms window. */
+  private step(win: Float32Array) {
+    let sum = 0;
+    for (let i = 0; i < win.length; i++) sum += win[i] * win[i];
+    const rms = Math.sqrt(sum / win.length);
+
+    this.preRoll.push(win);
+    if (this.preRoll.length > PRE_ROLL_MS / WINDOW_MS) this.preRoll.shift();
+    if (this.mode === 'off') return;
+
+    const now = performance.now();
+    if (this.handlers.onLevel && now - this.lastLevelAt > 80) {
+      this.lastLevelAt = now;
+      // RMS of normal speech sits around 0.02-0.2; spread that over 0..1.
+      this.handlers.onLevel(Math.min(1, rms * 6));
     }
-    this.chunks = [];
+
+    const tune = TUNING[this.mode];
+    const floor = this.strict && this.mode === 'interrupt' ? tune.floor * 1.8 : tune.floor;
+    const threshold = Math.max(floor, this.noise * tune.ratio);
+    // Once talking, softer sounds still count (the end of a word, a quiet voice).
+    const voiced = rms > (this.talking ? threshold * 0.6 : threshold);
+
+    if (!this.talking) {
+      // Learn the room only from quiet windows, slowly.
+      if (!voiced) this.noise = this.noise * 0.97 + Math.min(rms, 0.05) * 0.03;
+      this.voicedMs = voiced ? this.voicedMs + WINDOW_MS : Math.max(0, this.voicedMs - WINDOW_MS);
+      if (this.voicedMs >= tune.startMs) {
+        this.talking = true;
+        this.answer = [...this.preRoll];
+        this.answerMs = this.preRoll.length * WINDOW_MS;
+        this.answerVoicedMs = this.voicedMs;
+        this.quietMs = 0;
+        this.handlers.onSpeechStart?.();
+      }
+      return;
+    }
+
+    this.answer.push(win);
+    this.answerMs += WINDOW_MS;
+    if (voiced) {
+      this.answerVoicedMs += WINDOW_MS;
+      this.quietMs = 0;
+    } else {
+      this.quietMs += WINDOW_MS;
+    }
+    // An interruption is only finished once it is the member's turn (setMode('listen')).
+    if (this.mode !== 'listen') return;
+    if (this.quietMs >= this.endOfAnswerMs || this.answerMs >= MAX_ANSWER_MS) this.finish();
+  }
+
+  private finish() {
+    // Keep a little of the trailing quiet, drop the rest.
+    const keep = this.answer.length - Math.max(0, (this.quietMs - 300) / WINDOW_MS);
+    const parts = this.answer.slice(0, Math.max(0, Math.round(keep)));
+    const voicedMs = this.answerVoicedMs;
+    this.reset();
+    if (voicedMs < MIN_VOICED_MS || !parts.length) {
+      this.handlers.onFalseStart?.();
+      return;
+    }
+    const length = parts.reduce((n, p) => n + p.length, 0);
+    const samples = new Float32Array(length);
+    let offset = 0;
+    for (const p of parts) {
+      samples.set(p, offset);
+      offset += p.length;
+    }
+    const wav = encodeWav(downsample(samples, this.rate));
+    this.segments.push(wav);
+    this.handlers.onAnswer?.(wav, length / this.rate);
   }
 
   close() {
-    this.recording = false;
+    this.mode = 'off';
+    this.reset();
     this.stream?.getTracks().forEach((t) => t.stop());
     void this.ctx?.close();
     this.ctx = null;

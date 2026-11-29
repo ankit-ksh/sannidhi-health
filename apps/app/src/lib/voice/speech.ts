@@ -183,7 +183,11 @@ export function listenOnce(opts: ListenOptions = {}) {
     endTimer = setTimeout(finish, endOfAnswerMs);
   };
   rec.onerror = (e) => {
-    if (e.error !== 'no-speech' && e.error !== 'aborted') finish();
+    if (e.error === 'no-speech' || e.error === 'aborted') return;
+    if (settled) return;
+    // Never pass a broken recogniser off as silence: the call switches to typing instead.
+    halt();
+    resolveResult({ kind: 'error', error: e.error });
   };
   // Chrome ends sessions on its own; restart until we decide the answer is over.
   rec.onend = () => {

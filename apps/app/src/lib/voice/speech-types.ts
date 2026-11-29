@@ -11,7 +11,11 @@ export interface AudioRequest {
 /** A recorded answer: a Blob on web, a local file on phones (React Native FormData form). */
 export type AudioClip = Blob | { uri: string; name: string; type: string };
 
-export type Heard = { kind: 'speech'; text: string; audio?: AudioClip } | { kind: 'silence' };
+export type Heard =
+  | { kind: 'speech'; text: string; audio?: AudioClip }
+  | { kind: 'silence' }
+  /** The recogniser cannot work here (microphone blocked, no speech service). */
+  | { kind: 'error'; error: string };
 
 export interface ListenOptions {
   lang?: string;

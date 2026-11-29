@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   color,
+  Dots,
   font,
   layout,
   Page,
@@ -95,7 +96,7 @@ export default function CallScreen() {
             </Text>
           ) : null}
           <Body>{t.call.intro}</Body>
-          <Small>{call.voice ? t.call.micHint : t.call.typeHint}</Small>
+          <Small>{call.voice ? `${t.call.micHint} ${t.call.talkOver}` : t.call.typeHint}</Small>
         </Card>
       ) : null}
 
@@ -104,6 +105,12 @@ export default function CallScreen() {
           <StatusBadge value={call.result.status} size="lg" />
           <Body>{call.result.summary}</Body>
           <Small>{t.call.thanks}</Small>
+        </Card>
+      ) : null}
+
+      {call.notice && live ? (
+        <Card style={styles.card}>
+          <Body>{call.notice === 'mic-blocked' ? t.call.micBlocked : t.call.noRecogniser}</Body>
         </Card>
       ) : null}
 
@@ -117,7 +124,14 @@ export default function CallScreen() {
 
   const transcript = (
     <>
-      {call.lines.length ? <Captions lines={call.lines} interim={call.interim} /> : null}
+      {call.lines.length ? (
+        <Captions
+          lines={call.lines}
+          interim={call.interim}
+          hearing={call.hearing && !muted}
+          you={user?.role === 'member' || !member.data ? t.call.you : member.data.name}
+        />
+      ) : null}
       {live && !call.voice && call.phase === 'listening' ? (
         <TypedAnswer onSend={call.sendTyped} />
       ) : null}
@@ -203,21 +217,58 @@ export default function CallScreen() {
   );
 }
 
-function Captions({ lines, interim }: { lines: { who: string; text: string }[]; interim: string }) {
+/**
+ * The call as a chat: Sannidhi on the left, the member on the right, each run of lines
+ * under the speaker's name. While the member talks, a live bubble shows it is heard.
+ */
+function Captions({
+  lines,
+  interim,
+  hearing,
+  you,
+}: {
+  lines: { who: 'sannidhi' | 'member'; text: string }[];
+  interim: string;
+  hearing: boolean;
+  you: string;
+}) {
+  const t = useT();
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  const live = interim || hearing;
   useEffect(() => {
     ref.current?.scrollToEnd({ animated: true });
-  }, [lines.length, interim]);
+  }, [lines.length, interim, hearing]);
+  const name = (who: 'sannidhi' | 'member') => (who === 'member' ? you : t.call.sannidhi);
+  const lastWho = lines.at(-1)?.who;
   return (
-    <ScrollView ref={ref} style={styles.captions} contentContainerStyle={{ gap: space.md }}>
-      {lines.map((l, i) => (
-        <View key={i} style={[styles.bubble, l.who === 'member' ? styles.mine : styles.theirs]}>
-          <Text style={styles.bubbleText}>{l.text}</Text>
-        </View>
-      ))}
-      {interim ? (
-        <View style={[styles.bubble, styles.mine, { opacity: 0.6 }]}>
-          <Text style={styles.bubbleText}>{interim}</Text>
+    <ScrollView ref={ref} style={styles.captions} contentContainerStyle={{ gap: space.sm }}>
+      {lines.map((l, i) => {
+        const mine = l.who === 'member';
+        const first = i === 0 || lines[i - 1].who !== l.who;
+        return (
+          <View
+            key={i}
+            style={[styles.line, mine ? styles.lineMine : null, first && i ? styles.newRun : null]}>
+            {first ? <Text style={styles.speaker}>{name(l.who)}</Text> : null}
+            <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
+              <Text style={styles.bubbleText}>{l.text}</Text>
+            </View>
+          </View>
+        );
+      })}
+      {live ? (
+        <View style={[styles.line, styles.lineMine, lastWho !== 'member' ? styles.newRun : null]}>
+          {lastWho !== 'member' ? <Text style={styles.speaker}>{you}</Text> : null}
+          <View style={[styles.bubble, styles.mine, { opacity: 0.7 }]}>
+            {interim ? (
+              <Text style={styles.bubbleText}>{interim}</Text>
+            ) : (
+              <View style={styles.hearingRow}>
+                <Dots size="sm" tint={color.primary} />
+                <Text style={styles.hearingText}>{t.call.hearing}</Text>
+              </View>
+            )}
+          </View>
         </View>
       ) : null}
     </ScrollView>
@@ -274,6 +325,12 @@ const styles = StyleSheet.create({
   calling: { fontSize: font.large, fontWeight: '700', color: color.text },
   card: { width: '100%', gap: space.md },
   captions: { flex: 1, minHeight: 0 },
+  line: { alignItems: 'flex-start', gap: 4 },
+  lineMine: { alignItems: 'flex-end' },
+  newRun: { marginTop: space.md },
+  speaker: { fontSize: font.small, fontWeight: '700', color: color.textMuted, marginHorizontal: 4 },
+  hearingRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  hearingText: { fontSize: font.body, color: color.textMuted },
   bubble: { padding: space.md, borderRadius: radius.lg, maxWidth: '85%' },
   theirs: {
     alignSelf: 'flex-start',
