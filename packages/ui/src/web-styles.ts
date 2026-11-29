@@ -17,6 +17,13 @@ const CSS = `
 ::-webkit-scrollbar-thumb { background: ${scrollbar.thumb}; border-radius: 999px; }
 ::-webkit-scrollbar-thumb:hover { background: ${scrollbar.thumbHover}; }
 ::-webkit-scrollbar-corner { background: transparent; }
+/* Phones' browsers paint a grey square over whatever is tapped; our own pressed and
+   selected states (rounded) are the feedback instead. */
+* { -webkit-tap-highlight-color: transparent; }
+/* The focus ring only for the keyboard, and rounded like the control it is on. */
+:focus:not(:focus-visible) { outline: none; }
+:focus-visible { outline: 2px solid ${color.primary}; outline-offset: 2px; border-radius: 12px; }
+[role="tab"]:focus-visible { outline-offset: -4px; border-radius: 999px; }
 `;
 
 /** Adds the design system's page-wide CSS on the web once (no effect on phones). */

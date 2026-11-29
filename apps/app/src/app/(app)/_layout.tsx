@@ -35,7 +35,8 @@ export default function SignedInLayout() {
     tab: link.tab,
     bar: link.bar,
     active: [...link.match, ...(wide ? [] : (link.matchNarrow ?? []))].some((p) =>
-      pathname.startsWith(p),
+      // Whole path segments: '/me' must not match '/messages', nor '/call' match '/calls'.
+      pathname === p || pathname.startsWith(`${p}/`),
     ),
     onPress: () => router.navigate(link.href),
   }));

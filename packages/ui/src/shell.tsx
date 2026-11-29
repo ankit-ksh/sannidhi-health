@@ -305,15 +305,24 @@ function TabItem({ item }: { item: NavItem }) {
       accessibilityLabel={item.badge ? text.newCount(item.label, item.badge) : item.label}
       onPress={item.onPress}
       style={styles.tab}>
-      <View style={[styles.tabIcon, item.active && styles.tabIconActive]}>
-        <Icon name={item.icon} size={24} color={tint} />
-        <View style={styles.dotAnchor}>
-          <Badge n={item.badge} dot />
-        </View>
-      </View>
-      <Text style={[styles.tabLabel, { color: tint }]} numberOfLines={1}>
-        {item.label}
-      </Text>
+      {({ pressed }: { pressed: boolean }) => (
+        <>
+          <View
+            style={[
+              styles.tabIcon,
+              item.active && styles.tabIconActive,
+              pressed && !item.active && styles.tabIconPressed,
+            ]}>
+            <Icon name={item.icon} size={24} color={tint} />
+            <View style={styles.dotAnchor}>
+              <Badge n={item.badge} dot />
+            </View>
+          </View>
+          <Text style={[styles.tabLabel, { color: tint }]} numberOfLines={1}>
+            {item.label}
+          </Text>
+        </>
+      )}
     </Pressable>
   );
 }
@@ -473,5 +482,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tabIconActive: { backgroundColor: color.primarySoft },
+  tabIconPressed: { backgroundColor: color.bg },
   tabLabel: { fontSize: 13, fontWeight: '700' },
 });
