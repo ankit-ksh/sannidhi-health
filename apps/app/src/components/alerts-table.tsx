@@ -6,7 +6,7 @@ import {
   color,
   DataTable,
   ErrorState,
-  FilterChips,
+  FilterMenu,
   font,
   ListToolbar,
   SearchField,
@@ -71,25 +71,27 @@ export function AlertsTable({ memberId }: { memberId?: string }) {
         {memberId ? null : (
           <SearchField value={list.search} onChange={list.setSearch} placeholder={t.tables.searchAlerts} />
         )}
-        <View style={styles.filters}>
-          <FilterChips
-            showLabel
-            label={t.tables.statusFilter}
-            value={list.filters.level}
-            onChange={(v) => list.setFilter('level', v)}
-            options={(['red', 'amber'] as const).map((s) => ({ value: s, label: t.status[s] }))}
-          />
-          <FilterChips
-            showLabel
-            label={t.tables.stateFilter}
-            value={list.filters.state}
-            onChange={(v) => list.setFilter('state', v)}
-            options={[
-              { value: 'new', label: t.alerts.isNew },
-              { value: 'seen', label: t.alerts.seen },
-            ]}
-          />
-        </View>
+        <FilterMenu
+          groups={[
+            {
+              id: 'level',
+              label: t.tables.statusFilter,
+              value: list.filters.level,
+              onChange: (v) => list.setFilter('level', v),
+              options: (['red', 'amber'] as const).map((s) => ({ value: s, label: t.status[s] })),
+            },
+            {
+              id: 'state',
+              label: t.tables.stateFilter,
+              value: list.filters.state,
+              onChange: (v) => list.setFilter('state', v),
+              options: [
+                { value: 'new', label: t.alerts.isNew },
+                { value: 'seen', label: t.alerts.seen },
+              ],
+            },
+          ]}
+        />
       </ListToolbar>
       {alerts.isError ? (
         <ErrorState onRetry={() => void alerts.refetch()} />
@@ -127,7 +129,6 @@ export function AlertsTable({ memberId }: { memberId?: string }) {
 }
 
 const styles = StyleSheet.create({
-  filters: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xl, rowGap: space.xs },
   compactTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   reason: { fontSize: font.body, color: color.text },
   newMark: { flexDirection: 'row', alignItems: 'center', gap: space.xs },

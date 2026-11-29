@@ -100,6 +100,9 @@ export const hi: Dict = {
   list: {
     search: 'खोजें',
     clearSearch: 'खोज हटाएँ',
+    filter: 'छाँटें',
+    filtersOn: (n: number) => `छाँटें, ${n} चुने हुए`,
+    clearFilters: 'सब हटाएँ',
     all: 'सभी',
     range: (from, to, total) => `${total} में से ${from}–${to}`,
     previousPage: 'पिछला पेज',

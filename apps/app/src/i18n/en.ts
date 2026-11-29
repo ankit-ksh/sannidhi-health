@@ -101,6 +101,9 @@ export const en = {
   list: {
     search: 'Search',
     clearSearch: 'Clear search',
+    filter: 'Filter',
+    filtersOn: (n: number) => `Filter, ${n} on`,
+    clearFilters: 'Clear filters',
     all: 'All',
     range: (from: number, to: number, total: number) => `${from}–${to} of ${total}`,
     previousPage: 'Previous page',

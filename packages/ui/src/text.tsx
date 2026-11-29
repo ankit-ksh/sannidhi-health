@@ -22,6 +22,9 @@ export interface UiText {
   search: string;
   clearSearch: string;
   all: string;
+  filter: string;
+  filtersOn: (n: number) => string;
+  clearFilters: string;
   range: (from: number, to: number, total: number) => string;
   previousPage: string;
   nextPage: string;
@@ -45,6 +48,9 @@ const english: UiText = {
   search: 'Search',
   clearSearch: 'Clear search',
   all: 'All',
+  filter: 'Filter',
+  filtersOn: (n) => `Filter, ${n} on`,
+  clearFilters: 'Clear filters',
   range: (from, to, total) => `${from}–${to} of ${total}`,
   previousPage: 'Previous page',
   nextPage: 'Next page',

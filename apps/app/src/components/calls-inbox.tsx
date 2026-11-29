@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   color,
   ErrorState,
-  FilterChips,
+  FilterMenu,
   font,
   Icon,
   ListToolbar,
@@ -41,11 +41,19 @@ export function CallsInbox({ memberId, memberName }: { memberId: string; memberN
     <View style={styles.pane}>
       <ListToolbar>
         <SearchField value={list.search} onChange={list.setSearch} placeholder={t.tables.searchCalls} />
-        <FilterChips
-          label={t.tables.statusFilter}
-          value={list.filters.status}
-          onChange={(v) => list.setFilter('status', v)}
-          options={(['red', 'amber', 'green'] as const).map((s) => ({ value: s, label: t.status[s] }))}
+        <FilterMenu
+          groups={[
+            {
+              id: 'status',
+              label: t.tables.statusFilter,
+              value: list.filters.status,
+              onChange: (v) => list.setFilter('status', v),
+              options: (['red', 'amber', 'green'] as const).map((s) => ({
+                value: s,
+                label: t.status[s],
+              })),
+            },
+          ]}
         />
       </ListToolbar>
       {calls.isError ? (
