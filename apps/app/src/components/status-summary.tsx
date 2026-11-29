@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { color, font, Icon, space, status, type Status } from '@sannidhi/ui';
+import { color, font, Icon, radius, space, status, type Status, usePhoneFrame } from '@sannidhi/ui';
 import { useT } from '@/i18n';
 
 const ORDER: Status[] = ['red', 'amber', 'green'];
@@ -12,8 +12,10 @@ const ORDER: Status[] = ['red', 'amber', 'green'];
 export function StatusSummary({ counts }: { counts: Record<Status, number> }) {
   const t = useT();
   const count = (s: Status) => counts[s];
+  // Phones: a white panel like the sections below it.
+  const phone = !!usePhoneFrame();
   return (
-    <View style={styles.panel}>
+    <View style={[styles.panel, phone && styles.phonePanel]}>
       {ORDER.map((s, i) => {
         const n = count(s);
         return (
@@ -43,6 +45,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: color.border,
     paddingVertical: space.lg,
+  },
+  phonePanel: {
+    borderTopWidth: 0,
+    borderBottomWidth: 0,
+    borderRadius: radius.lg,
+    backgroundColor: color.surface,
   },
   cell: { flex: 1, minWidth: 0, paddingHorizontal: space.lg, gap: space.xs },
   divider: { borderLeftWidth: 1, borderLeftColor: color.border },

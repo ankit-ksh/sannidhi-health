@@ -11,6 +11,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Icon } from './icon';
 import { Dots } from './loader';
+import { usePhoneFrame } from './shell';
 import { useUiText } from './text';
 import { color, font, radius, space, touch } from './tokens';
 
@@ -189,6 +190,8 @@ export function DataTable<T>({
   const text = useUiText();
   const [width, setWidth] = useState(0);
   const narrow = width > 0 && width < 640;
+  // Phones: the list is a white rounded panel on the warm page.
+  const panel = !!usePhoneFrame();
 
   const defs: ColumnDef<T>[] = columns.map((c) => ({
     id: c.id,
@@ -223,7 +226,9 @@ export function DataTable<T>({
   const byId = new Map(columns.map((c) => [c.id, c]));
 
   return (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={styles.table}>
+    <View
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      style={[styles.table, panel && styles.tablePanel]}>
       {!narrow
         ? table.getHeaderGroups().map((group) => (
             <View key={group.id} style={[styles.headRow, onRowPress && styles.headRowWithChevron]}>
@@ -425,6 +430,13 @@ const styles = StyleSheet.create({
     marginHorizontal: -space.lg,
     borderBottomWidth: 1,
     borderBottomColor: color.border,
+  },
+  tablePanel: {
+    marginHorizontal: 0,
+    borderBottomWidth: 0,
+    borderRadius: radius.lg,
+    backgroundColor: color.surface,
+    overflow: 'hidden',
   },
   headRow: {
     flexDirection: 'row',

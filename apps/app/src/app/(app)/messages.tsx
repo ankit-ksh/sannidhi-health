@@ -17,6 +17,7 @@ export default function MessagesPage() {
   const heading = useChatHeading(thread ? id : undefined);
   return (
     <Page
+      plain={!!thread}
       title={t.chat.title}
       subtitle={thread ? heading?.people : t.chat.subtitle}
       crumbs={

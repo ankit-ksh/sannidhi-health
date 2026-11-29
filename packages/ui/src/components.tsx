@@ -1,7 +1,8 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import {
   Animated,
   Easing,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -15,7 +16,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from './icon';
 import { Dots } from './loader';
@@ -48,6 +49,7 @@ export function Page({
   home,
   back,
   fab,
+  plain,
   children,
   scroll = true,
 }: {
@@ -62,10 +64,13 @@ export function Page({
   back?: () => void;
   /** The page's main "new" action: a floating round button on phones, a button otherwise. */
   fab?: FabAction;
+  /** Phones: a white page instead of the warm one, for a screen that is one surface (an open chat). */
+  plain?: boolean;
   children: ReactNode;
   scroll?: boolean;
 }) {
   const phone = usePhoneFrame();
+  const insets = useSafeAreaInsets();
   if (phone) {
     // Chat-app style: the title (or back and where you are) in the green bar; the
     // frame's icons only on top-level pages; no breadcrumbs, and tab pages lose the
@@ -91,8 +96,15 @@ export function Page({
         {actions ? <Row>{actions}</Row> : null}
       </View>
     ) : null;
+    // Android draws edge to edge, so the system no longer resizes the screen for the
+    // keyboard: lift the page ourselves, so the text bar stays above it. The page starts
+    // below the status bar (the shell's safe area), hence the offset.
     return (
-      <View style={styles.screen}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
+        keyboardVerticalOffset={insets.top}
+        enabled={Platform.OS !== 'web'}
+        style={[styles.screen, !plain && styles.phoneScreen]}>
         <PhoneBar
           title={home ? undefined : barTitle}
           onBack={up}
@@ -103,7 +115,7 @@ export function Page({
           {children}
         </Content>
         {fab ? <Fab {...fab} /> : null}
-      </View>
+      </KeyboardAvoidingView>
     );
   }
   return (
@@ -179,7 +191,14 @@ function Content({
       </Animated.View>
     </View>
   );
-  return scroll ? <ScrollView contentContainerStyle={styles.scroll}>{body}</ScrollView> : body;
+  // Taps on buttons work while the keyboard is open (the first tap does not just close it).
+  return scroll ? (
+    <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      {body}
+    </ScrollView>
+  ) : (
+    body
+  );
 }
 
 export interface FabAction {
@@ -324,8 +343,12 @@ export function LinkRow({
 }
 
 export function LinkList({ children }: { children: ReactNode }) {
-  return <View style={styles.linkList}>{children}</View>;
+  const inPanel = useContext(PanelContext);
+  return <View style={[styles.linkList, inPanel && styles.linkListInPanel]}>{children}</View>;
 }
+
+/** Inside a phone panel: a list runs to the panel's bottom edge. */
+const PanelContext = createContext(false);
 
 /** Where you are, and one tap back to any level above. */
 export function Breadcrumbs({ items }: { items: Crumb[] }) {
@@ -395,8 +418,10 @@ export function Section({
   action?: { label: string; onPress: () => void };
   children: ReactNode;
 }) {
+  // Phones: each section is a white rounded panel on the warm page, like an app's cards.
+  const panel = !!usePhoneFrame();
   return (
-    <View style={styles.section}>
+    <View style={[styles.section, panel && styles.panel]}>
       <View style={styles.sectionHead}>
         <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
           <H2>{title}</H2>
@@ -416,7 +441,7 @@ export function Section({
           </Pressable>
         ) : null}
       </View>
-      {children}
+      <PanelContext.Provider value={panel}>{children}</PanelContext.Provider>
     </View>
   );
 }
@@ -466,7 +491,9 @@ export function Small({
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+  // In a phone panel the panel's edge closes the block: no rule of its own.
+  const inPanel = useContext(PanelContext);
+  return <View style={[styles.card, inPanel && styles.cardInPanel, style]}>{children}</View>;
 }
 
 export function Button({
@@ -721,6 +748,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: color.border,
   },
+  // Hides the last row's rule under the panel's rounded edge.
+  linkListInPanel: { marginBottom: -space.lg - 1 },
   linkRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -803,6 +832,13 @@ const styles = StyleSheet.create({
     paddingBottom: space.sm,
   },
   section: { gap: space.md },
+  panel: {
+    padding: space.lg,
+    borderRadius: radius.lg,
+    backgroundColor: color.surface,
+    overflow: 'hidden',
+  },
+  phoneScreen: { backgroundColor: color.bg },
   sectionHead: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md },
   sectionAction: {
     flexDirection: 'row',
@@ -840,6 +876,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: color.border,
   },
+  cardInPanel: { paddingBottom: 0, borderBottomWidth: 0 },
   formActionsWide: {
     flexDirection: 'row',
     flexWrap: 'wrap',

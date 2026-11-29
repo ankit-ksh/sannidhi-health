@@ -79,7 +79,7 @@ export function ChatInbox({ openId }: { openId?: number }) {
           />
         ) : null}
       </View>
-      <View style={styles.box}>
+      <View style={[styles.box, !wide && styles.listPanel]}>
         {chats.isError ? (
           <ErrorState onRetry={() => void chats.refetch()} />
         ) : !chats.data ? (
@@ -87,7 +87,7 @@ export function ChatInbox({ openId }: { openId?: number }) {
             <Dots />
           </View>
         ) : items.length ? (
-          <ScrollView>
+          <ScrollView style={{ flexGrow: 0 }}>
             {items.map((c, i) => (
               <ChatRow
                 key={c.id}
@@ -240,7 +240,7 @@ function ChatThreadView({ id }: { id: number }) {
   };
 
   return (
-    <View style={styles.box}>
+    <View style={[styles.box, !wide && styles.threadPhone]}>
       {wide && data ? (
         <View style={styles.head}>
           <Text style={styles.headTitle} numberOfLines={1}>
@@ -259,7 +259,13 @@ function ChatThreadView({ id }: { id: number }) {
           <Dots />
         </View>
       ) : (
-        <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={styles.messages}>
+        <ScrollView
+          ref={scroll}
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.messages}
+          keyboardShouldPersistTaps="handled"
+          // The keyboard opening shrinks the list: keep the newest message in view.
+          onLayout={() => scroll.current?.scrollToEnd({ animated: false })}>
           {data.chat.kind === 'group' ? (
             <View style={styles.safety}>
               <Icon name="shield-checkmark-outline" size={18} color={color.textMuted} />
@@ -440,6 +446,17 @@ const styles = StyleSheet.create({
     borderTopColor: color.border,
     overflow: 'hidden',
   },
+  // Phones: the chat list is a white rounded panel on the warm page, as tall as its rows.
+  listPanel: {
+    flexGrow: 0,
+    flexShrink: 1,
+    flexBasis: 'auto',
+    borderTopWidth: 0,
+    borderRadius: radius.lg,
+    backgroundColor: color.surface,
+  },
+  // Phones: an open chat is on a plain white page (see Page `plain`).
+  threadPhone: { borderTopWidth: 0 },
   center: { alignItems: 'center', justifyContent: 'center', padding: space.xl },
   empty: { padding: space.xl, textAlign: 'center', color: color.textMuted, fontSize: font.body },
   foot: {

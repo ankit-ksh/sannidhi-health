@@ -174,7 +174,12 @@ export function AppShell({
           </View>
         </View>
       ) : null}
-      <View style={styles.column}>
+      {/* Phones without tabs (an open chat): keep the page clear of the gesture bar. */}
+      <View
+        style={[
+          styles.column,
+          phoneFrame && focus && { paddingBottom: insets.bottom, backgroundColor: color.surface },
+        ]}>
         {/* Phones: each page draws its own top bar (title or back), like a chat app. */}
         <PhoneFrameContext.Provider value={frame}>
           <View style={[styles.main, phoneFrame && styles.body]}>{children}</View>
