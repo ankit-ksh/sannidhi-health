@@ -8,6 +8,7 @@ import {
   Card,
   color,
   font,
+  layout,
   Page,
   radius,
   Small,
@@ -40,6 +41,7 @@ export default function CallScreen() {
   const muted = call.muted && call.phase === 'listening';
   const home = user ? homeFor(user.role) : '/';
   const clock = useClock(live ? call.connectedAt : null);
+  const [width, setWidth] = useState(0);
 
   const crumbs =
     user?.role === 'care_lead'
@@ -57,90 +59,133 @@ export default function CallScreen() {
         ]
       : [{ label: t.nav.home, onPress: () => router.navigate(home) }, { label: t.call.title }];
 
+  const head = (
+    <View style={styles.head}>
+      <CallOrb phase={call.phase} level={muted ? 0 : call.level} label={t.call.phase[call.phase]} />
+      <Text style={styles.name}>{t.call.sannidhi}</Text>
+      <Text style={styles.status} accessibilityLiveRegion="polite">
+        {muted ? t.call.muted : t.call.phase[call.phase]}
+        {clock ? `  ·  ${clock}` : ''}
+      </Text>
+    </View>
+  );
+
+  const cards = (
+    <>
+      {call.phase === 'idle' ? (
+        <Card style={styles.card}>
+          {member.data ? (
+            <Text style={styles.calling}>
+              {t.call.calling(
+                member.data.name,
+                f.callLanguage(member.data.plan?.language ?? member.data.language),
+              )}
+            </Text>
+          ) : null}
+          <Body>{t.call.intro}</Body>
+          <Small>{call.voice ? t.call.micHint : t.call.typeHint}</Small>
+        </Card>
+      ) : null}
+
+      {call.phase === 'ended' && call.result ? (
+        <Card style={styles.card}>
+          <StatusBadge value={call.result.status} size="lg" />
+          <Body>{call.result.summary}</Body>
+          <Small>{t.call.thanks}</Small>
+        </Card>
+      ) : null}
+
+      {call.phase === 'error' ? (
+        <Card style={styles.card}>
+          <Body>{t.common.error}</Body>
+        </Card>
+      ) : null}
+    </>
+  );
+
+  const transcript = (
+    <>
+      {call.lines.length ? <Captions lines={call.lines} interim={call.interim} /> : null}
+      {live && !call.voice && call.phase === 'listening' ? (
+        <TypedAnswer onSend={call.sendTyped} />
+      ) : null}
+    </>
+  );
+
+  const controls = (
+    <View style={styles.controls}>
+      {live ? (
+        <>
+          <CallControl
+            icon={call.muted ? 'mic-off' : 'mic'}
+            label={call.muted ? t.call.unmute : t.call.mute}
+            on={call.muted}
+            onPress={call.toggleMute}
+            disabled={!call.voice}
+          />
+          <CallControl
+            icon={call.speaker ? 'volume-high' : 'volume-low'}
+            label={t.call.speaker}
+            hint={call.speaker ? t.call.speakerOn : t.call.speakerOff}
+            on={call.speaker}
+            onPress={call.toggleSpeaker}
+          />
+          <CallControl
+            icon="call"
+            label={t.call.end}
+            tone="end"
+            onPress={call.end}
+            busy={call.phase === 'finishing'}
+          />
+        </>
+      ) : call.phase === 'idle' ? (
+        <CallControl
+          icon="call"
+          label={t.call.start}
+          tone="start"
+          onPress={call.start}
+          disabled={!id}
+        />
+      ) : (
+        <Button
+          label={t.call.back}
+          variant="secondary"
+          onPress={() => (router.canGoBack() ? router.back() : router.navigate(home))}
+        />
+      )}
+    </View>
+  );
+
+  // Wide screens: the call (who, time, controls) on the left, the live transcript on the right.
+  const split = width >= layout.columns && call.phase !== 'idle';
+
   return (
     <Page crumbs={crumbs} scroll={false}>
-      <View style={styles.screen}>
-        <View style={styles.head}>
-          <CallOrb phase={call.phase} level={muted ? 0 : call.level} label={t.call.phase[call.phase]} />
-          <Text style={styles.name}>{t.call.sannidhi}</Text>
-          <Text style={styles.status} accessibilityLiveRegion="polite">
-            {muted ? t.call.muted : t.call.phase[call.phase]}
-            {clock ? `  ·  ${clock}` : ''}
-          </Text>
-        </View>
-
-        <View style={styles.middle}>
-          {call.phase === 'idle' ? (
-            <Card style={styles.card}>
-              {member.data ? (
-                <Text style={styles.calling}>
-                  {t.call.calling(
-                    member.data.name,
-                    f.callLanguage(member.data.plan?.language ?? member.data.language),
-                  )}
-                </Text>
-              ) : null}
-              <Body>{t.call.intro}</Body>
-              <Small>{call.voice ? t.call.micHint : t.call.typeHint}</Small>
-            </Card>
-          ) : null}
-
-          {call.phase === 'ended' && call.result ? (
-            <Card style={styles.card}>
-              <StatusBadge value={call.result.status} size="lg" />
-              <Body>{call.result.summary}</Body>
-              <Small>{t.call.thanks}</Small>
-            </Card>
-          ) : null}
-
-          {call.phase === 'error' ? (
-            <Card style={styles.card}>
-              <Body>{t.common.error}</Body>
-            </Card>
-          ) : null}
-
-          {call.lines.length ? <Captions lines={call.lines} interim={call.interim} /> : null}
-
-          {live && !call.voice && call.phase === 'listening' ? (
-            <TypedAnswer onSend={call.sendTyped} />
-          ) : null}
-        </View>
-
-        <View style={styles.controls}>
-          {live ? (
-            <>
-              <CallControl
-                icon={call.muted ? 'mic-off' : 'mic'}
-                label={call.muted ? t.call.unmute : t.call.mute}
-                on={call.muted}
-                onPress={call.toggleMute}
-                disabled={!call.voice}
-              />
-              <CallControl
-                icon={call.speaker ? 'volume-high' : 'volume-low'}
-                label={t.call.speaker}
-                hint={call.speaker ? t.call.speakerOn : t.call.speakerOff}
-                on={call.speaker}
-                onPress={call.toggleSpeaker}
-              />
-              <CallControl
-                icon="call"
-                label={t.call.end}
-                tone="end"
-                onPress={call.end}
-                busy={call.phase === 'finishing'}
-              />
-            </>
-          ) : call.phase === 'idle' ? (
-            <CallControl icon="call" label={t.call.start} tone="start" onPress={call.start} disabled={!id} />
-          ) : (
-            <Button
-              label={t.call.back}
-              variant="secondary"
-              onPress={() => (router.canGoBack() ? router.back() : router.navigate(home))}
-            />
-          )}
-        </View>
+      <View
+        style={split ? styles.split : styles.screen}
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {split ? (
+          <>
+            <View style={styles.side}>
+              {head}
+              {cards}
+              {controls}
+            </View>
+            <View style={styles.transcript}>
+              <Text style={styles.transcriptTitle}>{t.call.transcript}</Text>
+              {transcript}
+            </View>
+          </>
+        ) : (
+          <>
+            {head}
+            <View style={styles.middle}>
+              {cards}
+              {transcript}
+            </View>
+            {controls}
+          </>
+        )}
       </View>
     </Page>
   );
@@ -193,6 +238,25 @@ function TypedAnswer({ onSend }: { onSend: (text: string) => void }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, minHeight: 0, alignItems: 'center', gap: space.lg },
+  split: { flex: 1, minHeight: 0, flexDirection: 'row', gap: space.xl },
+  side: {
+    width: 360,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.lg,
+  },
+  transcript: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 0,
+    gap: space.md,
+    padding: space.lg,
+    backgroundColor: color.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: color.border,
+  },
+  transcriptTitle: { fontSize: font.small, fontWeight: '700', color: color.textMuted },
   head: { alignItems: 'center', gap: space.xs },
   name: { fontSize: font.title, fontWeight: '700', color: color.text, marginTop: space.sm },
   status: { fontSize: font.body, color: color.textMuted, textAlign: 'center' },

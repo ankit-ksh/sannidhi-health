@@ -494,6 +494,7 @@ export const en = {
     start: 'Start',
     end: 'End call',
     back: 'Go back',
+    transcript: 'Live transcript',
     thanks: 'Thank you. Your Care Lead has this update.',
     answerPlaceholder: 'Type your answer',
     answerA11y: 'Your answer',

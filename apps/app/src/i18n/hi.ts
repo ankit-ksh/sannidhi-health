@@ -493,6 +493,7 @@ export const hi: Dict = {
     start: 'शुरू करें',
     end: 'कॉल खत्म करें',
     back: 'वापस जाएँ',
+    transcript: 'बातचीत',
     thanks: 'धन्यवाद। आपके देखभाल प्रमुख को यह जानकारी मिल गई है।',
     answerPlaceholder: 'अपना जवाब लिखिए',
     answerA11y: 'आपका जवाब',

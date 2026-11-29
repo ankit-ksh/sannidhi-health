@@ -1,6 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { createContext, type ReactNode, useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { Button, color, Dialog, font, space } from '@sannidhi/ui';
@@ -46,7 +53,15 @@ export function TalkProvider({ children }: { children: ReactNode }) {
   const state = useTalkState(session);
   const busy = !!state && state.phase !== 'ended';
   const inApp = canTalkInApp();
-  const incoming = useIncomingCalls(inApp && !busy).data?.[0] ?? null;
+  // Calls already answered or declined here. The incoming list is cached while a call is on,
+  // so without this the call just finished would ring again for a moment once it ends.
+  const [handled, setHandled] = useState<number[]>([]);
+  const incoming =
+    useIncomingCalls(inApp && !busy).data?.find((c) => !handled.includes(c.id)) ?? null;
+  const forget = (id: number) => {
+    setHandled((h) => [...h, id]);
+    qc.setQueryData<TalkCall[]>(['incoming-calls'], (list) => list?.filter((c) => c.id !== id));
+  };
   const phone = usePhoneCall();
 
   const refresh = () => void qc.invalidateQueries({ queryKey: ['call-log'] });
@@ -66,37 +81,50 @@ export function TalkProvider({ children }: { children: ReactNode }) {
   };
 
   const pickUp = (c: TalkCall) => {
+    forget(c.id);
     setSession(TalkSession.pickUp(c, refresh));
-    void qc.invalidateQueries({ queryKey: ['incoming-calls'] });
     router.push('/talk');
   };
 
   return (
     <TalkContext.Provider value={{ session, call, inApp }}>
       {children}
-      {incoming && !busy ? <IncomingCall call={incoming} onAccept={() => pickUp(incoming)} /> : null}
+      {incoming && !busy ? (
+        <IncomingCall
+          call={incoming}
+          onAccept={() => pickUp(incoming)}
+          onDecline={() => forget(incoming.id)}
+        />
+      ) : null}
     </TalkContext.Provider>
   );
 }
 
 /** Someone is calling: ring until they answer, decline, or the caller gives up. */
-function IncomingCall({ call, onAccept }: { call: TalkCall; onAccept: () => void }) {
+function IncomingCall({
+  call,
+  onAccept,
+  onDecline,
+}: {
+  call: TalkCall;
+  onAccept: () => void;
+  onDecline: () => void;
+}) {
   const t = useT();
-  const decline = useDeclineCall();
+  const declineCall = useDeclineCall();
+  const decline = () => {
+    onDecline();
+    declineCall.mutate(call.id);
+  };
   useEffect(() => ring(), [call.id]);
   return (
     <Dialog
       visible
       title={t.talk.incomingTitle}
-      onClose={() => decline.mutate(call.id)}
+      onClose={decline}
       actions={
         <>
-          <Button
-            label={t.talk.decline}
-            icon="call"
-            variant="danger"
-            onPress={() => decline.mutate(call.id)}
-          />
+          <Button label={t.talk.decline} icon="call" variant="danger" onPress={decline} />
           <Button label={t.talk.accept} icon="call" onPress={onAccept} />
         </>
       }>
