@@ -32,7 +32,7 @@ log = logging.getLogger("sannidhi.ai_setup")
 
 PROVIDER_NAMES = ("anthropic", "openai", "gemini", "openrouter")  # language models
 VOICE_NAMES = ("openai", "gemini", "sarvam")  # Sannidhi's voice (app.tts)
-KEY_NAMES = (*PROVIDER_NAMES, "sarvam")
+KEY_NAMES = ("wispr", *PROVIDER_NAMES, "sarvam")
 MIN_TOKEN = 16  # shorter tokens are too easy to guess; the admin page stays off
 CACHE_SECONDS = 30
 
@@ -58,7 +58,8 @@ def _env() -> AiConfig:
     s = get_settings()
     keys = {"anthropic": s.anthropic_api_key, "openai": s.openai_api_key,
             "gemini": s.gemini_api_key, "openrouter": s.openrouter_api_key,
-            "sarvam": getattr(s, "sarvam_api_key", "")}
+            "sarvam": getattr(s, "sarvam_api_key", ""),
+            "wispr": getattr(s, "wispr_api_key", "")}
     keys = {k: v for k, v in keys.items() if v}
     return AiConfig(provider=s.llm_provider.strip().lower(), model=s.llm_model,
                     summary_model=s.llm_summary_model,
@@ -209,6 +210,7 @@ class AiSetupOut(BaseModel):
     active_summary_model: str | None
     active_voice_provider: str | None  # None = the device's own voice
     active_voice: str | None
+    active_hearing: str | None  # who writes call transcripts; None = the device
     providers: list[ProviderInfo]
     voice_providers: list[VoiceProviderInfo]
     saved_at: datetime | None
@@ -246,10 +248,11 @@ class VoicePreviewIn(BaseModel):
 
 
 def _out(row: AiSetup | None) -> AiSetupOut:
-    from app import llm, tts
+    from app import llm, stt, tts
 
     config = current()
     p = llm.active()
+    hearer = stt.active()
     voice = tts.choice()
     return AiSetupOut(
         provider=row.provider if row else "",
@@ -270,6 +273,7 @@ def _out(row: AiSetup | None) -> AiSetupOut:
         active_summary_model=llm.model_for(p, True) if p else None,
         active_voice_provider=voice.provider.name if voice else None,
         active_voice=voice.voice if voice else None,
+        active_hearing=hearer.name if hearer else None,
         providers=[ProviderInfo(name=v.name, fast=v.fast, smart=v.smart)
                    for v in llm.PROVIDERS.values()],
         voice_providers=[
@@ -330,8 +334,9 @@ def test_key(body: AiTestIn, _: str = Depends(require_admin)) -> AiTestOut:
     """One tiny request with one API key (saved, or typed and not saved yet).
 
     A language model key asks its model for one word: the model in use when this is the
-    provider in use, else the provider's default. The Sarvam key makes one spoken word."""
-    from app import llm, tts
+    provider in use, else the provider's default. The Sarvam key makes one spoken word;
+    the Wispr key transcribes half a second of silence."""
+    from app import llm, stt, tts
 
     if body.key not in KEY_NAMES:
         raise HTTPException(422, f"Key must be one of {', '.join(KEY_NAMES)}.")
@@ -340,7 +345,9 @@ def test_key(body: AiTestIn, _: str = Depends(require_admin)) -> AiTestOut:
             return AiTestOut(ok=False, provider=body.key, model=None,
                              error="No key to test. Paste one first.")
         started = time.monotonic()
-        if body.key in llm.PROVIDERS:
+        if body.key == "wispr":
+            model, error = "Wispr Flow", stt.check("wispr")
+        elif body.key in llm.PROVIDERS:
             p = llm.PROVIDERS[body.key]
             active = llm.active()
             model = llm.model_for(p, False) if active and active.name == p.name else p.fast

@@ -193,11 +193,14 @@ async def hear(call_id: str, audio: UploadFile = File(...),
                user: User = Depends(current_user)) -> HeardOut:
     """One recorded answer (WAV) as text. 502 when the provider failed: the app says it
     could not hear and listens again."""
-    _session(call_id, user)
+    s = _session(call_id, user)
     wav = await audio.read(stt.MAX_BYTES + 1)
     if len(wav) > stt.MAX_BYTES:
         raise HTTPException(413, "The answer is too long")
-    text = stt.transcribe(wav)
+    # The names that may come up and the last few lines help the words come out right.
+    names = [n for n in (s.ctx.member_name, s.ctx.care_lead, s.ctx.circle_name,
+                         "सन्निधि", "Sannidhi") if n]
+    text = stt.transcribe(wav, stt.Context(call_id=s.id, names=names, turns=s.turns[-6:]))
     if text is None:
         raise HTTPException(502, "Could not turn the answer into text")
     return HeardOut(text=text)

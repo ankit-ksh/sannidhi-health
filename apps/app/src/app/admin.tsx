@@ -28,6 +28,7 @@ import type { AiKeyName, AiKeyState, AiProvider, AiSetup, VoiceProvider } from '
 import { keys, useAdminAi, useSaveAdminAi, useTestAdminAi, useVoicePreview } from '@/lib/queries';
 
 const NAMES: Record<AiKeyName, string> = {
+  wispr: 'Wispr Flow',
   anthropic: 'Anthropic',
   openai: 'OpenAI',
   gemini: 'Gemini',
@@ -35,7 +36,7 @@ const NAMES: Record<AiKeyName, string> = {
   sarvam: 'Sarvam',
 };
 
-const KEY_NAMES: AiKeyName[] = ['anthropic', 'openai', 'gemini', 'openrouter', 'sarvam'];
+const KEY_NAMES: AiKeyName[] = ['wispr', 'anthropic', 'openai', 'gemini', 'openrouter', 'sarvam'];
 
 /**
  * The AI setup, for the team running the app: the language model, Sannidhi's voice in
@@ -197,6 +198,15 @@ function SetupForm({
               : t.admin.voiceDevice
           }
         />
+        <StatusLine
+          on={!!setup.active_hearing}
+          icon="mic-outline"
+          text={
+            setup.active_hearing
+              ? t.admin.hearingLive(NAMES[setup.active_hearing])
+              : t.admin.hearingDevice
+          }
+        />
       </Section>
 
       <Section title={t.admin.provider} hint={t.admin.providerHint}>
@@ -340,7 +350,7 @@ function StatusLine({
   on: boolean;
   text: string;
   detail?: string;
-  icon?: 'volume-high-outline';
+  icon?: 'volume-high-outline' | 'mic-outline';
 }) {
   return (
     <View style={styles.status}>

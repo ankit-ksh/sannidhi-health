@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     voice_name: str = ""
     voice_model: str = ""
     sarvam_api_key: str = ""
+    # Wispr Flow writes call transcripts first (app.stt); Sarvam, OpenAI, Gemini follow.
+    wispr_api_key: str = ""
     # Turns on the admin page for the AI setup (keys, provider, models). Empty = off.
     # At least 16 characters; it also encrypts keys saved from that page.
     admin_token: str = ""

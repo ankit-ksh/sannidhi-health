@@ -560,6 +560,9 @@ export const hi: Dict = {
       `काम कर रहा है: ${model} ने ${(ms / 1000).toFixed(1)} सेकंड में जवाब दिया।`,
     voiceLive: (provider: string, voice: string) => `आवाज़: ${provider} · ${voice}`,
     voiceDevice: 'आवाज़: फ़ोन या ब्राउज़र की अपनी (key की ज़रूरत नहीं)।',
+    hearingLive: (provider: string) => `कॉल की लिखत: ${provider}`,
+    hearingDevice:
+      'कॉल की लिखत: ब्राउज़र या फ़ोन का अपना पहचानने वाला। सबसे अच्छी लिखत के लिए Wispr Flow की key जोड़ें।',
     voice: 'कॉल में आवाज़',
     voiceHint:
       'सन्निधि कैसी सुनाई दे। डिवाइस: फ़ोन या ब्राउज़र की अपनी आवाज़; बाकी के लिए नीचे उस provider की key चाहिए।',
@@ -576,7 +579,8 @@ export const hi: Dict = {
     model: 'कॉल और नोट्स के लिए',
     summaryModel: 'सारांश के लिए',
     keys: 'API keys',
-    keysHint: 'Keys एन्क्रिप्ट करके रखी जाती हैं और फिर पूरी नहीं दिखतीं।',
+    keysHint:
+      'Keys एन्क्रिप्ट करके रखी जाती हैं और फिर पूरी नहीं दिखतीं। कॉल की लिखत Wispr Flow करता है; वह न हो तो Sarvam, OpenAI या Gemini।',
     keySaved: (hint: string) => `यहाँ सेव · ${hint}`,
     keyEnv: (hint: string) => `सर्वर की .env से · ${hint}`,
     keyNone: 'सेट नहीं',

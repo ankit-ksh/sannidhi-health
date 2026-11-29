@@ -563,6 +563,9 @@ export const en = {
       `Working: ${model} answered in ${(ms / 1000).toFixed(1)} s.`,
     voiceLive: (provider: string, voice: string) => `Voice: ${provider} · ${voice}`,
     voiceDevice: "Voice: the phone's or browser's own (no key needed).",
+    hearingLive: (provider: string) => `Call transcripts: ${provider}`,
+    hearingDevice:
+      "Call transcripts: the browser's or phone's own recogniser. Add a Wispr Flow key for the best transcripts.",
     voice: 'Voice in calls',
     voiceHint:
       "How Sannidhi sounds. Device uses the phone's or browser's own voice; the others need that provider's key below.",
@@ -579,7 +582,8 @@ export const en = {
     model: 'For calls and notes',
     summaryModel: 'For summaries',
     keys: 'API keys',
-    keysHint: 'Keys are stored encrypted and never shown again in full.',
+    keysHint:
+      'Keys are stored encrypted and never shown again in full. Wispr Flow writes call transcripts; Sarvam, OpenAI or Gemini take over if it is not set.',
     keySaved: (hint: string) => `Saved here · ${hint}`,
     keyEnv: (hint: string) => `From the server's .env · ${hint}`,
     keyNone: 'Not set',

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import ai_setup, llm, tts
+from app import ai_setup, llm, stt, tts
 from app.db import SessionLocal
 from app.models import AiSetup
 
@@ -130,6 +130,10 @@ def test_each_key_is_tested_on_its_own(client, env, monkeypatch):
     out = client.post("/api/admin/ai/test", headers=admin(),
                       json={"key": "sarvam", "value": "sv-1"}).json()
     assert out["ok"] is True and out["model"] == "bulbul:v3"
+    monkeypatch.setattr(stt, "check", lambda name: None)
+    out = client.post("/api/admin/ai/test", headers=admin(),
+                      json={"key": "wispr", "value": "w-1"}).json()
+    assert out["ok"] is True and out["model"] == "Wispr Flow"
     assert client.post("/api/admin/ai/test", headers=admin(),
                        json={"key": "nope"}).status_code == 422
 

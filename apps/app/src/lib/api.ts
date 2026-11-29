@@ -330,7 +330,7 @@ export interface Reach {
 export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'openrouter';
 /** Sannidhi's voice in calls (services/api/app/tts.py). */
 export type VoiceProvider = 'openai' | 'gemini' | 'sarvam';
-export type AiKeyName = AiProvider | 'sarvam';
+export type AiKeyName = AiProvider | 'sarvam' | 'wispr';
 
 export interface VoiceProviderInfo {
   name: VoiceProvider;
@@ -361,6 +361,8 @@ export interface AiSetup {
   /** null = the device's own voice */
   active_voice_provider: VoiceProvider | null;
   active_voice: string | null;
+  /** Who writes call transcripts; null = the device's own recogniser. */
+  active_hearing: AiKeyName | null;
   providers: { name: AiProvider; fast: string; smart: string }[];
   voice_providers: VoiceProviderInfo[];
   saved_at: string | null;
