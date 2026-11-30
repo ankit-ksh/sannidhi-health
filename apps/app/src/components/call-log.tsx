@@ -55,7 +55,7 @@ export function CallLog() {
   };
   // The row's action: call them back, or (a member's Sannidhi check-in) read how it went.
   const action = (item: CallLogItem) =>
-    item.kind === 'sannidhi' ? (
+    item.kind === 'sannidhi' && item.outcome === 'answered' ? (
       <RowButton
         icon="document-text-outline"
         label={t.talk.openSummary}

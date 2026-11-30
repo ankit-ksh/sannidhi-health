@@ -21,8 +21,9 @@ from app.access import Level, Role
 from app.auth import access_level, current_user
 from app.db import get_db
 from app.i18n import Lang, LocalText, localize, request_lang
-from app.models import Call, Member, PersonCall, User
+from app.models import Call, Member, PersonCall, ScheduledRing, User
 from app.paging import Page, PageParams, page_params
+from app.schedule import sweep
 from app.schemas import UtcDateTime
 
 router = APIRouter(prefix="/api/talk", tags=["talk"])
@@ -305,6 +306,15 @@ def call_log(q: str | None = None, direction: str | None = None, result: str | N
                 other_id=None, other_name="Sannidhi", channel=c.channel, outcome="answered",
                 duration_s=c.duration_s, check_in_status=c.status,
                 summary=(c.summary_hi or c.summary) if lang == "hi" else c.summary))
+        # Scheduled check-ins they declined or missed (answered ones are the calls above).
+        for m in db.scalars(select(Member).where(Member.id.in_(mine))):
+            sweep(db, m)
+        for r in db.scalars(select(ScheduledRing).where(
+                ScheduledRing.member_id.in_(mine),
+                ScheduledRing.outcome.in_(("missed", "declined")))):
+            items.append(LogItem(
+                kind="sannidhi", id=-r.id, at=r.slot, direction="incoming", other_id=None,
+                other_name="Sannidhi", channel="app", outcome=r.outcome))
     items = [i for i in items if _keep(i, q, direction, result, kind)]
     items.sort(key=lambda i: _aware(i.at), reverse=True)
     start = (p.page - 1) * p.size

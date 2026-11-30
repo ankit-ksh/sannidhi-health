@@ -248,8 +248,7 @@ export const en = {
     callHint: (name: string) =>
       `Calls ${name} in the app, or on their phone if that is how they are reached`,
     phoneTitle: (name: string) => `Call ${name} on their phone`,
-    phoneHint: (name: string) =>
-      `${name} does not use the app. Dial this number from your phone.`,
+    phoneHint: (name: string) => `${name} does not use the app. Dial this number from your phone.`,
     dialNow: 'Call from this device',
     close: 'Close',
     nextCall: (when: string) => `Next call: ${when}`,
@@ -478,6 +477,10 @@ export const en = {
     stop: 'To stop calls, say “stop calling” on any call.',
   },
 
+  schedule: {
+    title: 'Check-in call',
+    calling: 'is calling for your check-in',
+  },
   talk: {
     title: 'Call',
     subtitle: 'Your calls: with Sannidhi and with the people around you.',

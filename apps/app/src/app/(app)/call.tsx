@@ -35,11 +35,11 @@ import { homeFor, useSession } from '@/lib/session';
  */
 export default function CallScreen() {
   const t = useT();
-  const { id = '' } = useLocalSearchParams<{ id?: string }>();
+  const { id = '', scheduled } = useLocalSearchParams<{ id?: string; scheduled?: string }>();
   const { user } = useSession();
   const member = useMember(id);
   const f = useFormat();
-  const call = useCheckInCall(id);
+  const call = useCheckInCall(id, scheduled === '1');
 
   const live = !['idle', 'ended', 'error'].includes(call.phase);
   const muted = call.muted && call.phase === 'listening';
@@ -57,6 +57,14 @@ export default function CallScreen() {
     if (saved) cue('saved');
   }, [saved]);
   const [width, setWidth] = useState(0);
+  // Answered a scheduled check-in: the call is already on, so start without another tap.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (scheduled === '1' && !autoStarted.current && call.phase === 'idle') {
+      autoStarted.current = true;
+      void call.start();
+    }
+  }, [scheduled, call]);
 
   // Only members call Sannidhi themselves.
   const crumbs = [

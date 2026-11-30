@@ -2,7 +2,17 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -232,3 +242,19 @@ class AiSetup(Base):
     voice: Mapped[str] = mapped_column(String(100), default="")
     voice_model: Mapped[str] = mapped_column(String(200), default="")
     saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ScheduledRing(Base):
+    """Sannidhi ringing the member in the app at the care plan's time (one per slot).
+
+    ringing → answered (they took it, or rang Sannidhi themselves around then),
+    declined, or missed (nobody answered within the ring window)."""
+
+    __tablename__ = "scheduled_rings"
+    __table_args__ = (UniqueConstraint("member_id", "slot", name="uq_scheduled_ring_slot"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    member_id: Mapped[str] = mapped_column(ForeignKey("members.id"), index=True)
+    slot: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)  # the plan's time
+    outcome: Mapped[str] = mapped_column(String(10), default="ringing")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

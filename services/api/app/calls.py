@@ -93,6 +93,8 @@ class HeardOut(BaseModel):
 
 class StartIn(BaseModel):
     member_id: str
+    # Answering a scheduled check-in: Sannidhi rang them, so she opens as the caller.
+    scheduled: bool = False
 
 
 class TurnIn(BaseModel):
@@ -151,7 +153,7 @@ def start_call(body: StartIn, user: User = Depends(current_user),
     name_hi = localize(member.preferred_name, "hi")
     lead_hi = localize(lead.name, "hi") if lead else "आपके डॉक्टर"
     engine = ScriptedCall(name_hi, lead_hi, topics, member.needs, circle)
-    member_called = level == Level.SELF  # the member rang Sannidhi themselves
+    member_called = not body.scheduled  # the member rang Sannidhi themselves
     last = db.scalars(select(Call).where(Call.member_id == member.id)
                       .order_by(Call.started_at.desc()).limit(1)).first()
     ctx = live.CallContext(member_name=name_hi, care_lead=lead_hi, topics=topics,

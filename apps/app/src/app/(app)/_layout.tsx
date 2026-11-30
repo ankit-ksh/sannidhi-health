@@ -3,6 +3,7 @@ import { Redirect, router, Stack, useGlobalSearchParams, usePathname } from 'exp
 import { AppShell, color, type NavItem, useIsWide } from '@sannidhi/ui';
 import { Account } from '@/components/account';
 import { SoundCues } from '@/components/sound-cues';
+import { ScheduledRing } from '@/components/scheduled-ring';
 import { TalkProvider } from '@/components/talk';
 import { useT } from '@/i18n';
 import { navFor } from '@/lib/nav';
@@ -34,9 +35,10 @@ export default function SignedInLayout() {
     sidebar: link.sidebar,
     tab: link.tab,
     bar: link.bar,
-    active: [...link.match, ...(wide ? [] : (link.matchNarrow ?? []))].some((p) =>
-      // Whole path segments: '/me' must not match '/messages', nor '/call' match '/calls'.
-      pathname === p || pathname.startsWith(`${p}/`),
+    active: [...link.match, ...(wide ? [] : (link.matchNarrow ?? []))].some(
+      (p) =>
+        // Whole path segments: '/me' must not match '/messages', nor '/call' match '/calls'.
+        pathname === p || pathname.startsWith(`${p}/`),
     ),
     onPress: () => router.navigate(link.href),
   }));
@@ -44,6 +46,7 @@ export default function SignedInLayout() {
   return (
     <TalkProvider>
       <SoundCues />
+      <ScheduledRing />
       <AppShell
         nav={nav}
         onHome={() => router.navigate(homeFor(user.role))}

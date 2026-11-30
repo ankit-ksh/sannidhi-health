@@ -15,6 +15,7 @@ import {
   type ChatPerson,
   type ChatThread,
   type Contact,
+  type DueRing,
   type AccessLevel,
   type CirclePerson,
   type MemberDetail,
@@ -156,6 +157,33 @@ export function useIncomingCalls(on: boolean) {
     enabled: useSignedIn() && on,
     refetchInterval: 2500,
     refetchIntervalInBackground: true,
+  });
+}
+
+/**
+ * For a member: the scheduled check-in ringing now (null most of the time). Checked every
+ * few seconds, in background tabs too, so it rings wherever they are in the app.
+ */
+export function useDueRing(on: boolean) {
+  return useQuery({
+    queryKey: ['due-ring'],
+    queryFn: () => api<DueRing | null>('/api/schedule/due'),
+    enabled: useSignedIn() && on,
+    refetchInterval: 5000,
+    refetchIntervalInBackground: true,
+  });
+}
+
+/** Answer or decline the scheduled check-in that is ringing. */
+export function useRingReply() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reply }: { id: number; reply: 'answer' | 'decline' }) =>
+      api<void>(`/api/schedule/${id}/${reply}`, { method: 'POST' }),
+    onSuccess: () => {
+      qc.setQueryData(['due-ring'], null);
+      void qc.invalidateQueries({ queryKey: ['call-log'] });
+    },
   });
 }
 

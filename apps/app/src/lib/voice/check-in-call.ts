@@ -107,6 +107,8 @@ export class CheckInCall {
   constructor(
     private readonly memberId: string,
     private readonly onFinished?: () => void,
+    /** Answering a scheduled check-in: Sannidhi rang them, so she opens as the caller. */
+    private readonly scheduled = false,
   ) {}
 
   // ---------- store ----------
@@ -166,7 +168,7 @@ export class CheckInCall {
     try {
       const begin = await api<CallStart>('/api/calls/start', {
         method: 'POST',
-        body: JSON.stringify({ member_id: this.memberId }),
+        body: JSON.stringify({ member_id: this.memberId, scheduled: this.scheduled }),
       });
       this.id = begin.call_id;
       this.slow = begin.slow_voice;

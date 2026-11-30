@@ -287,6 +287,15 @@ export interface CallResult {
   reasons: string[];
 }
 
+// ---------- scheduled check-ins ----------
+
+/** Sannidhi ringing the member at the care plan's time. */
+export interface DueRing {
+  id: number;
+  member_id: string;
+  slot: string;
+}
+
 // ---------- calls between people ----------
 
 export interface TalkCall {

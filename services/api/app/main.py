@@ -26,6 +26,7 @@ from app.i18n import Lang, current_lang, localize, parse_lang, request_lang
 from app.models import Alert, Call, CarePlan, CircleLink, Member, Observation, User
 from app.paging import Page, PageParams, list_page, matches, page_params, split, sql_page
 from app.plan_parser import DAY_ORDER, parse_plan
+from app.schedule import router as schedule_router
 from app.schemas import (
     AlertOut,
     CallOut,
@@ -55,6 +56,7 @@ app.add_middleware(
 app.include_router(calls_router)
 app.include_router(chat_router)
 app.include_router(talk_router)
+app.include_router(schedule_router)
 app.include_router(admin_ai_router)
 
 
