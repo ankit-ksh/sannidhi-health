@@ -8,6 +8,8 @@ Built for the Scaler × Wispr Flow hackathon *India Runs on Voice* (Healthcare a
 
 **Demo video:** https://www.youtube.com/watch?v=IypZ-O4ma-8
 
+**Pitch deck (PDF):** [docs/sannidhi-deck.pdf](docs/sannidhi-deck.pdf)
+
 ## Who uses it
 
 | Role | Who | What they do |
