@@ -28,6 +28,32 @@ Without a `.env` file everything runs in **demo mode** with seeded data (Dr. Mee
 
 **AI setup.** Put a key in `.env` (for example `LLM_PROVIDER=openrouter` and `OPENROUTER_API_KEY=…`) and restart the API; `/api/health` then says `"mode": "live"`. Or open `/admin` in the app: there you can pick the provider and models, paste keys (stored encrypted, shown only as `…last4`) and test them. For now the admin page asks for no token, so anyone with the link can change the setup; a token check comes back in a later version. `ADMIN_TOKEN` in `.env` sets the secret saved keys are encrypted with, and `.env` stays the base the page overrides.
 
+### Environment variables and API keys
+
+All are optional. With none set, `docker compose up` runs in demo mode. Copy `.env.example` to `.env` to set them; never commit `.env`.
+
+| Variable | What it does | Where to get it |
+|---|---|---|
+| `LLM_PROVIDER` | Language model for the live call, plan dictation, call notes and summaries: `anthropic`, `openai`, `gemini` or `openrouter`. Empty = the first provider with a key | |
+| `LLM_MODEL` | Model for live calls and call notes. Empty = the provider's default (`claude-haiku-5-5`, `gpt-5-mini`, `gemini-flash-lite-latest`, `openai/gpt-5-mini`) | |
+| `LLM_SUMMARY_MODEL` | Model for summaries over weeks of calls. Empty = `LLM_MODEL` | |
+| `ANTHROPIC_API_KEY` | Claude models | console.anthropic.com |
+| `OPENAI_API_KEY` | OpenAI models; also hearing and voice | platform.openai.com |
+| `GEMINI_API_KEY` | Gemini models (free key); also hearing and voice | aistudio.google.com |
+| `OPENROUTER_API_KEY` | Any model through OpenRouter | openrouter.ai |
+| `WISPR_API_KEY` | Wispr Flow writes call transcripts first; Sarvam, OpenAI or Gemini follow | platform.wisprflow.ai → API Keys |
+| `SARVAM_API_KEY` | Indian-language hearing and Sannidhi's voice | dashboard.sarvam.ai |
+| `VOICE_PROVIDER` | Sannidhi's voice: `sarvam`, `openai` or `gemini`. Empty = the phone's or browser's own voice | |
+| `VOICE_NAME`, `VOICE_MODEL` | The voice character and model, e.g. `priya` (Sarvam). Empty = default | |
+| `ADMIN_TOKEN` | Secret that encrypts keys saved on the `/admin` page. Empty = a built-in one; set it on a real server | `python -c "import secrets; print(secrets.token_urlsafe(32))"` |
+| `SEED_DEMO_DATA` | Load the demo people and 30 days of calls into an empty database (default `true`) | |
+| `CORS_ORIGINS` | Origins allowed to call the API from a browser (default `*`) | |
+| `WEB_PORT`, `HTTPS_PORT`, `API_PORT` | Docker ports (default 8080, 8443, 8000) | |
+| `LAN_HOST` | This machine's address on the Wi-Fi, for the HTTPS certificate other devices see (default `localhost`) | |
+| `DATABASE_URL` | Set by Docker; only needed when running the API on its own | |
+
+One language-model key is enough for the live AI call. Hearing and voice fall back to the browser's or phone's own speech when no speech key is set.
+
 ### Without Docker (development)
 
 Requirements: Node 20+, pnpm, and [uv](https://docs.astral.sh/uv/).
@@ -56,7 +82,7 @@ Member's voice ──► voice service (Pipecat) ───┘   (next build)
 
 - **Alert rules** compare each member with **their own** recent normal: mood, medicines, unanswered calls, and how fast they speak. A single low call is not enough; two in a row is.
 - **Who sees what:** the Care Lead sees everything for their members. Family sees only what the member chose (Alerts / Updates / Primary caregiver), and alerts never quote the member.
-- **Wispr Flow** is how the team builds and how Care Leads dictate care plans.
+- **Wispr Flow** is how the team builds and how Care Leads dictate care plans; with `WISPR_API_KEY` set, it also writes the call transcripts.
 
 More in [docs/](docs/README.md): [Round 2 scope](docs/round-2.md), [product](docs/product.md), [architecture](docs/architecture.md), [decisions](docs/decisions.md), [roadmap](docs/roadmap.md).
 
