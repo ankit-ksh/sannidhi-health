@@ -100,6 +100,7 @@ export class CheckInCall {
   private active = false;
   private mic: AnswerRecorder | null = null;
   private cancelListen: (() => void) | null = null;
+  private finishListen: (() => void) | null = null;
   private silenceTimer: ReturnType<typeof setTimeout> | undefined;
   /** Bumped on every new line or interruption, so stale awaits do nothing. */
   private turnNo = 0;
@@ -288,6 +289,16 @@ export class CheckInCall {
     if (!spoke && !this.state.noVoice && this.active) this.set({ noVoice: true });
   }
 
+  /**
+   * The member is done: send the answer now instead of waiting for a pause, which
+   * background noise (a fan, a TV) can keep from coming.
+   */
+  sendNow = () => {
+    if (!this.active || this.state.phase !== 'listening') return;
+    if (this.hears) this.mic?.finishNow();
+    else this.finishListen?.();
+  };
+
   /** The member's turn. */
   private listen() {
     this.set({ phase: 'listening' });
@@ -381,6 +392,7 @@ export class CheckInCall {
     } catch {
       return this.toTyping('no-recogniser');
     }
+    this.finishListen = handle.finish;
     const cancelled = new Promise<null>((resolve) => {
       this.cancelListen = () => {
         handle.cancel();
@@ -388,6 +400,7 @@ export class CheckInCall {
       };
     });
     const heard = await Promise.race([handle.result, cancelled]);
+    this.finishListen = null;
     if (!heard || !this.active || no !== this.turnNo) return;
     this.cancelListen = null;
     clearTimeout(this.silenceTimer);

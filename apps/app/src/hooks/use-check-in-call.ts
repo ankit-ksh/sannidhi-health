@@ -19,6 +19,7 @@ export function useCheckInCall(memberId: string, scheduled = false) {
     start: call.start,
     end: call.end,
     sendTyped: call.sendTyped,
+    sendNow: call.sendNow,
     toggleMute: call.toggleMute,
     toggleSpeaker: call.toggleSpeaker,
     setMic: call.setMic,

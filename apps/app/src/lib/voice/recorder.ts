@@ -203,6 +203,11 @@ export class AnswerRecorder {
     if (this.quietMs >= this.endOfAnswerMs || this.answerMs >= MAX_ANSWER_MS) this.finish();
   }
 
+  /** The member pressed Send: the answer ends here, even if noise keeps it "talking". */
+  finishNow() {
+    if (this.mode === 'listen' && this.talking) this.finish();
+  }
+
   private finish() {
     // Keep a little of the trailing quiet, drop the rest.
     const keep = this.answer.length - Math.max(0, (this.quietMs - 300) / WINDOW_MS);

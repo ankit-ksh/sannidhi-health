@@ -201,6 +201,8 @@ export function listenOnce(opts: ListenOptions = {}) {
 
   return {
     result,
+    /** End the answer now with what was heard so far. */
+    finish: stop,
     cancel: () => {
       settled = true;
       cleanup();

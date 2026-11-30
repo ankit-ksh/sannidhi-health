@@ -153,7 +153,10 @@ export function stopSpeaking() {
   if (canSpeak()) window.speechSynthesis.cancel();
 }
 
-/** Listen for one answer. `result` settles once; `cancel` stops without a result. */
+/**
+ * Listen for one answer. `result` settles once; `finish` ends the answer now with what was
+ * heard so far; `cancel` stops without a result.
+ */
 export function listenOnce(opts: ListenOptions = {}) {
   const Ctor = recognitionCtor();
   if (!Ctor) throw new Error('Speech recognition is not available in this browser');
@@ -222,6 +225,7 @@ export function listenOnce(opts: ListenOptions = {}) {
 
   return {
     result,
+    finish,
     cancel: () => {
       halt();
       try {

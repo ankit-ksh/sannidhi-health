@@ -589,6 +589,8 @@ export const en = {
     sannidhi: 'Sannidhi',
     you: 'You',
     hearing: 'Listening…',
+    sendNow: 'Send',
+    sendNowA11y: 'Done talking: send my answer now',
     micBlocked:
       'The microphone is blocked. Allow it in the browser (the icon in the address bar) and start again, or type your answers.',
     noVoice:

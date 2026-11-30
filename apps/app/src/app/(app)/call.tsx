@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
   Body,
@@ -8,6 +8,7 @@ import {
   Card,
   color,
   Dots,
+  Icon,
   font,
   layout,
   Page,
@@ -137,6 +138,7 @@ export default function CallScreen() {
           lines={call.lines}
           interim={call.interim}
           hearing={call.hearing && !muted}
+          onSend={call.sendNow}
           you={t.call.you}
         />
       ) : null}
@@ -250,11 +252,14 @@ function Captions({
   interim,
   hearing,
   you,
+  onSend,
 }: {
   lines: { who: 'sannidhi' | 'member'; text: string }[];
   interim: string;
   hearing: boolean;
   you: string;
+  /** Send the answer now, without waiting for a pause. */
+  onSend: () => void;
 }) {
   const t = useT();
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -293,6 +298,15 @@ function Captions({
               </View>
             )}
           </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.call.sendNowA11y}
+            onPress={onSend}
+            hitSlop={8}
+            style={({ pressed }) => [styles.sendNow, pressed && { opacity: 0.8 }]}>
+            <Icon name="send" size={16} color={color.primaryText} />
+            <Text style={styles.sendNowText}>{t.call.sendNow}</Text>
+          </Pressable>
         </View>
       ) : null}
     </ScrollView>
@@ -355,6 +369,18 @@ const styles = StyleSheet.create({
   speaker: { fontSize: font.small, fontWeight: '700', color: color.textMuted, marginHorizontal: 4 },
   hearingRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   hearingText: { fontSize: font.body, color: color.textMuted },
+  sendNow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    alignSelf: 'flex-end',
+    marginTop: space.xs,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+    borderRadius: 999,
+    backgroundColor: color.primary,
+  },
+  sendNowText: { fontSize: font.small, fontWeight: '700', color: color.primaryText },
   bubble: { padding: space.md, borderRadius: radius.lg, maxWidth: '85%' },
   theirs: {
     alignSelf: 'flex-start',
