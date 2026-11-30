@@ -1,6 +1,6 @@
 # Sannidhi: product
 
-> **Sannidhi** (सान्निध्य, "being near"): an AI that calls elders and people with mental health conditions on a schedule their doctor sets, listens closely, tracks wellbeing over time, and quietly alerts family and doctors before a crisis.
+> **Sannidhi** (सन्निधि, "being near"): an AI that calls elders and people with mental health conditions on a schedule their doctor sets, listens closely, tracks wellbeing over time, and quietly alerts family and doctors before a crisis.
 
 Hackathon tracks: **Healthcare** and **Everyday access** (Scaler × Wispr Flow, "India Runs on Voice").
 
