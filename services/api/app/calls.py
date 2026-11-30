@@ -54,7 +54,8 @@ class CallSession:
     engine: ScriptedCall
     started_at: datetime
     ctx: live.CallContext
-    lang: str = "hi-IN"  # the plan's call language: what Sannidhi speaks and hears
+    lang: str = "hi-IN"  # the code Sannidhi's voice and hearing use
+    spoken: str = ""  # a language the plan typed in by name ("Bhojpuri"); "" for a known one
     # Claude writes the lines while this is true; the first failure hands over to the script.
     live: bool = False
     done: bool = False
@@ -150,9 +151,12 @@ def start_call(body: StartIn, user: User = Depends(current_user),
         raise HTTPException(403, "Only the member can call Sannidhi")
     _gc()
     lead = db.get(User, member.care_lead_id)
-    # The plan's language; names go into the call in its script (Devanagari or English).
-    lang = language.code(member.plan.language if member.plan else member.language)
-    fixed = language.fixed(lang)
+    # The plan's language (a code, or a language typed in by name) and its notes on dialect.
+    # Names go into the call in Devanagari or English, like the fixed lines.
+    chosen = member.plan.language if member.plan else member.language
+    notes = member.plan.language_notes if member.plan else ""
+    lang = language.code(chosen)
+    fixed = language.fixed(chosen)
     circle = next((localize(c.user.name, fixed).split()[0] for c in member.circle
                    if c.access_level in ("primary", "alerts")), None)
     topics = member.plan.topics if member.plan else ["sleep", "medicines", "mood"]
@@ -166,9 +170,11 @@ def start_call(body: StartIn, user: User = Depends(current_user),
     ctx = live.CallContext(member_name=name, care_lead=lead_name, topics=topics,
                            needs=member.needs, circle_name=circle,
                            last_call=last.summary if last else None,
-                           member_called=member_called, language=lang)
+                           member_called=member_called, language=chosen,
+                           language_notes=notes)
     s = CallSession(id=uuid.uuid4().hex, member_id=member.id, started_by=user.id,
                     engine=engine, started_at=datetime.now(UTC), ctx=ctx, lang=lang,
+                    spoken="" if chosen in language.NAMES else language.name(chosen),
                     live=llm.live(), slow="hard_of_hearing" in member.needs)
     _sessions[s.id] = s
     log.info("call %s started for %s (%s)", s.id, member.id, "live" if s.live else "script")
@@ -180,9 +186,9 @@ def start_call(body: StartIn, user: User = Depends(current_user),
 
 
 def _opening(s: CallSession, name: str, member_called: bool) -> Line:
-    """Sannidhi's first words. Hindi and English are fixed lines; in another language the
-    model says hello (the fixed Hindi or English line if it cannot)."""
-    if language.fixed(s.lang) != s.lang[:2] and s.live:
+    """Sannidhi's first words. Hindi and English are fixed lines; in another language, or
+    with notes on dialect, the model says hello (the fixed line if it cannot)."""
+    if s.live and (s.ctx.language not in ("hi-IN", "en-IN") or s.ctx.language_notes):
         first = live.next_line(s.ctx, [])
         if first is not None:
             return Line(first.reply)
@@ -226,7 +232,7 @@ async def hear(call_id: str, audio: UploadFile = File(...),
     names = [n for n in (s.ctx.member_name, s.ctx.care_lead, s.ctx.circle_name,
                          "सन्निधि", "Sannidhi") if n]
     text = stt.transcribe(wav, stt.Context(call_id=s.id, names=names, turns=s.turns[-6:],
-                                           lang=s.lang))
+                                           lang=s.lang, spoken=s.spoken))
     if text is None:
         raise HTTPException(502, "Could not turn the answer into text")
     return HeardOut(text=text)

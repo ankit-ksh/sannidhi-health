@@ -43,3 +43,46 @@ def test_every_scripted_line_has_english():
         said.append(c.reply(answer).text)
     assert c.done
     assert not any("ऀ" <= ch <= "ॿ" for line in said for ch in line), said
+
+
+@pytest.fixture
+def restore_ravi_plan(client):
+    before = client.get("/api/members/ravi", headers=as_user("dr-meera")).json()["plan"]
+    yield
+    client.put("/api/members/ravi/plan", headers=as_user("dr-meera"),
+               json={**before, "language_notes": before.get("language_notes", "")})
+
+
+def test_any_language_by_name_with_notes_on_dialect(client, restore_ravi_plan):
+    plan = client.get("/api/members/ravi", headers=as_user("dr-meera")).json()["plan"]
+    res = client.put("/api/members/ravi/plan", headers=as_user("dr-meera"),
+                     json={**plan, "language": "Bhojpuri",
+                           "language_notes": "  Speaks Bhojpuri from Ballia; says 'rauwa'.  "})
+    assert res.status_code == 200
+    assert res.json()["language"] == "Bhojpuri"
+    assert res.json()["language_notes"] == "Speaks Bhojpuri from Ballia; says 'rauwa'."
+    start = client.post("/api/calls/start", headers=as_user("ravi"),
+                        json={"member_id": "ravi", "scheduled": True}).json()
+    # Voice and hearing need a code they know; the fixed lines fall back to Hindi.
+    assert start["language"] == "hi-IN" and "सन्निधि" in start["reply"]["text"]
+    assert client.put("/api/members/ravi/plan", headers=as_user("dr-meera"),
+                      json={**plan, "language": ""}).status_code == 422
+
+
+def test_the_model_is_told_the_language_and_the_notes():
+    from app.voice import live
+
+    ctx = live.CallContext(member_name="Ravi", care_lead="Dr. Meera", topics=["sleep"],
+                           needs=[], circle_name=None, last_call=None, member_called=False,
+                           language="Bhojpuri", language_notes="From Ballia; says 'rauwa'.")
+    system = live._system(ctx)
+    assert "This call is in Bhojpuri" in system and "says 'rauwa'" in system
+    gujarati = live._system(live.CallContext(**{**ctx.__dict__, "language": "gu-IN",
+                                                "language_notes": ""}))
+    assert "Gujarati in Gujarati script" in gujarati and "Notes from" not in gujarati
+
+
+def test_gujarati_from_a_spoken_plan():
+    from app.plan_parser import parse_plan
+
+    assert parse_plan("Call every Monday at 10 am in Gujarati").language == "gu-IN"

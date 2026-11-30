@@ -46,7 +46,8 @@ class CallContext:
     circle_name: str | None
     last_call: str | None  # last call's summary, for continuity
     member_called: bool  # the member rang Sannidhi, rather than a scheduled check-in
-    language: str = "hi-IN"  # the plan's call language
+    language: str = "hi-IN"  # the plan's call language: a code, or a name typed in
+    language_notes: str = ""  # the Care Lead's notes on dialect and way of speaking
 
 
 class NextLine(BaseModel):
@@ -81,9 +82,11 @@ def _system(ctx: CallContext) -> str:
     )
     last = f"Last check-in: {ctx.last_call}" if ctx.last_call else "This may be an early call."
     family = f"Their family contact is {ctx.circle_name}." if ctx.circle_name else ""
-    lang = language.NAMES.get(ctx.language, "Hindi")
-    script = language.SCRIPTS.get(ctx.language, "Devanagari")
+    lang = language.name(ctx.language)
+    script = language.script(ctx.language)
     hindi = ctx.language == "hi-IN"
+    notes = (f"\n- Notes from their care team on how to speak with them (dialect, words "
+             f"they use): {ctx.language_notes.strip()}" if ctx.language_notes.strip() else "")
     return f"""You are Sannidhi, a warm voice companion who phones older people in India to see \
 how they are. You call as yourself, like a friend who cares: never say you are calling for, \
 from or on behalf of anyone, and never say you will pass on or report what they tell you. \
@@ -99,8 +102,8 @@ Topics to cover gently, one at a time, in any natural order:
 How to talk:
 - Every reply is spoken aloud on a phone call. One or two short sentences, at most about \
 30 words. Ask one question at a time. No lists, markdown, emoji or stage directions.
-- This call is in {lang}. Speak simple, everyday {lang} in {script} script, the way \
-family talks. If they answer in another language, reply in that language.
+- This call is in {lang}. Speak simple, everyday {lang} in {script}, the way \
+family talks. If they answer in another language, reply in that language.{notes}
 - Be warm and patient. Acknowledge what they said before moving on. Never rush, scold or \
 correct them.
 - You are not a doctor: never diagnose, give medical advice or change medicines. If they \

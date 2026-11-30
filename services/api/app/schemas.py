@@ -6,7 +6,7 @@ Optional fields are left empty when the viewer may not see them.
 from datetime import UTC, datetime
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, field_validator
+from pydantic import AfterValidator, BaseModel, Field, field_validator
 
 from app.i18n import LocalText
 
@@ -39,6 +39,7 @@ class PlanOut(BaseModel):
     days: list[str]
     time: str
     language: str
+    language_notes: str = ""
     topics: list[str]
     alert_rule: LocalText
     no_calls_to_lead: list[str] = []
@@ -49,7 +50,8 @@ class PlanIn(BaseModel):
     dictation: str = ""
     days: list[str]
     time: str
-    language: str
+    language: str = Field(min_length=1, max_length=40)
+    language_notes: str = Field(default="", max_length=300)
     # Known topics ("sleep", "mood", ...) and the Care Lead's own questions, as written.
     topics: list[str]
     alert_rule: str = ""

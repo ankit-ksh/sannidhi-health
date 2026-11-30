@@ -84,7 +84,10 @@ class CarePlan(Base):
     dictation: Mapped[str] = mapped_column(Text, default="")  # what the Care Lead said
     days: Mapped[list[str]] = mapped_column(JSON, default=list)  # ["mon", "thu"]
     time: Mapped[str] = mapped_column(String(5), default="10:00")  # 24h HH:MM
-    language: Mapped[str] = mapped_column(String(10), default="hi-IN")
+    # A code ("hi-IN", "gu-IN", ...) or any other language by name ("Bhojpuri").
+    language: Mapped[str] = mapped_column(String(40), default="hi-IN")
+    # How to speak with them: dialect, words they use ("Marwari-flavoured Hindi").
+    language_notes: Mapped[str] = mapped_column(Text, default="")
     topics: Mapped[list[str]] = mapped_column(JSON, default=list)  # sleep, medicines, mood...
     alert_rule: Mapped[str] = mapped_column(Text, default="")
     # People (the member, someone in their circle) the Care Lead chose not to take calls

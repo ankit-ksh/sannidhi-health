@@ -50,7 +50,8 @@ class Context:
     names: list[str] = field(default_factory=list)
     # The last few lines: {"who": "sannidhi" | "member", "text": ...}
     turns: list[dict] = field(default_factory=list)
-    lang: str = "hi-IN"  # the call's language
+    lang: str = "hi-IN"  # the call's language code
+    spoken: str = ""  # a language typed into the plan by name; lang is then only a guess
 
 
 def available() -> list[Hearer]:
@@ -104,6 +105,10 @@ def silence_wav(seconds: float, rate: int = 16000) -> bytes:
     return buf.getvalue()
 
 
+def _said_in(ctx: Context) -> str:
+    return ctx.spoken or language.name(ctx.lang)
+
+
 def _transcribe(h: Hearer, wav: bytes, ctx: Context) -> str:
     key = ai_setup.key(h.name)
     with httpx.Client(timeout=TIMEOUT_S) as http:
@@ -143,10 +148,10 @@ def _transcribe(h: Hearer, wav: bytes, ctx: Context) -> str:
                 headers={"Authorization": f"Bearer {key}"},
                 files={"file": ("answer.wav", wav, "audio/wav")},
                 data={"model": h.model,
-                      "language": ctx.lang[:2],
+                      **({} if ctx.spoken else {"language": ctx.lang[:2]}),
                       "prompt": "An elderly person answering a health check-in call, in "
-                                f"{language.NAMES[ctx.lang]}, perhaps with English words. "
-                                f"Write it in {language.SCRIPTS[ctx.lang]} script."})
+                                f"{_said_in(ctx)}, perhaps with English words. "
+                                f"Write it in {language.script(ctx.lang)}."})
             res.raise_for_status()
             return res.json().get("text") or ""
 
@@ -156,8 +161,8 @@ def _transcribe(h: Hearer, wav: bytes, ctx: Context) -> str:
             json={"model": h.model, "messages": [{"role": "user", "content": [
                 {"type": "text",
                  "text": "Write down exactly what is said in this audio, in the language "
-                         f"spoken (most likely {language.NAMES[ctx.lang]}, in "
-                         f"{language.SCRIPTS[ctx.lang]} script). Only the words, nothing else. "
+                         f"spoken (most likely {_said_in(ctx)}, in "
+                         f"{language.script(ctx.lang)}). Only the words, nothing else. "
                          "If nobody speaks, reply with nothing."},
                 {"type": "input_audio",
                  "input_audio": {"data": base64.b64encode(wav).decode(), "format": "wav"}},

@@ -33,6 +33,7 @@ TOPICS = {
 }
 
 LANGUAGES = {"hi-IN": ["hindi", "हिंदी"], "en-IN": ["english"], "mr-IN": ["marathi"],
+             "gu-IN": ["gujarati", "ગુજરાતી"],
              "ta-IN": ["tamil"], "bn-IN": ["bengali", "bangla"]}
 
 
