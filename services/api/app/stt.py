@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 import httpx
 
 from app import ai_setup
+from app.voice import language
 
 log = logging.getLogger("sannidhi.stt")
 
@@ -49,6 +50,7 @@ class Context:
     names: list[str] = field(default_factory=list)
     # The last few lines: {"who": "sannidhi" | "member", "text": ...}
     turns: list[dict] = field(default_factory=list)
+    lang: str = "hi-IN"  # the call's language
 
 
 def available() -> list[Hearer]:
@@ -121,7 +123,8 @@ def _transcribe(h: Hearer, wav: bytes, ctx: Context) -> str:
                 }
             res = http.post(WISPR_URL, headers={"Authorization": f"Bearer {key}"},
                             json={"audio": base64.b64encode(wav).decode(),
-                                  "language": ["hi", "en"], "context": context})
+                                  "language": list(dict.fromkeys([ctx.lang[:2], "en"])),
+                                  "context": context})
             res.raise_for_status()
             return res.json().get("text") or ""
 
@@ -130,7 +133,7 @@ def _transcribe(h: Hearer, wav: bytes, ctx: Context) -> str:
                 "https://api.sarvam.ai/speech-to-text",
                 headers={"api-subscription-key": key},
                 files={"file": ("answer.wav", wav, "audio/wav")},
-                data={"model": h.model, "language_code": "hi-IN", "mode": "transcribe"})
+                data={"model": h.model, "language_code": ctx.lang, "mode": "transcribe"})
             res.raise_for_status()
             return res.json().get("transcript") or ""
 
@@ -140,8 +143,10 @@ def _transcribe(h: Hearer, wav: bytes, ctx: Context) -> str:
                 headers={"Authorization": f"Bearer {key}"},
                 files={"file": ("answer.wav", wav, "audio/wav")},
                 data={"model": h.model,
-                      "prompt": "An elderly person answering a health check-in call, "
-                                "mostly in Hindi. Write Hindi in Devanagari."})
+                      "language": ctx.lang[:2],
+                      "prompt": "An elderly person answering a health check-in call, in "
+                                f"{language.NAMES[ctx.lang]}, perhaps with English words. "
+                                f"Write it in {language.SCRIPTS[ctx.lang]} script."})
             res.raise_for_status()
             return res.json().get("text") or ""
 
@@ -151,7 +156,8 @@ def _transcribe(h: Hearer, wav: bytes, ctx: Context) -> str:
             json={"model": h.model, "messages": [{"role": "user", "content": [
                 {"type": "text",
                  "text": "Write down exactly what is said in this audio, in the language "
-                         "spoken (Hindi in Devanagari). Only the words, nothing else. "
+                         f"spoken (most likely {language.NAMES[ctx.lang]}, in "
+                         f"{language.SCRIPTS[ctx.lang]} script). Only the words, nothing else. "
                          "If nobody speaks, reply with nothing."},
                 {"type": "input_audio",
                  "input_audio": {"data": base64.b64encode(wav).decode(), "format": "wav"}},

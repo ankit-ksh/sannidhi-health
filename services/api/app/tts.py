@@ -111,20 +111,22 @@ class Audio:
     mime: str
 
 
-def speak(text: str, *, slow: bool = False, ch: Choice | None = None) -> Audio | None:
-    """Audio for one line, or None (no voice chosen, or the provider failed)."""
+def speak(text: str, *, slow: bool = False, ch: Choice | None = None,
+          lang: str = "hi-IN") -> Audio | None:
+    """Audio for one line in `lang` (e.g. "hi-IN", "en-IN"), or None (no voice chosen, or
+    the provider failed)."""
     ch = ch or choice()
     text = text.strip()[:MAX_CHARS]
     if not ch or not text:
         return None
     try:
-        return synthesize(ch, text, slow)
+        return synthesize(ch, text, slow, lang)
     except Exception as e:  # noqa: BLE001 - any failure means "use the device's voice"
         log.warning("%s voice failed: %s", ch.provider.name, e)
         return None
 
 
-def synthesize(ch: Choice, text: str, slow: bool) -> Audio:
+def synthesize(ch: Choice, text: str, slow: bool, lang: str = "hi-IN") -> Audio:
     """Raises on failure (httpx.HTTPStatusError carries the provider's message)."""
     key = ai_setup.key(ch.provider.key)
     with httpx.Client(timeout=TIMEOUT_S) as http:
@@ -142,7 +144,7 @@ def synthesize(ch: Choice, text: str, slow: bool) -> Audio:
             res = http.post(
                 "https://api.sarvam.ai/text-to-speech",
                 headers={"api-subscription-key": key},
-                json={"text": text, "language_code": "hi-IN", "speaker": ch.voice,
+                json={"text": text, "language_code": lang, "speaker": ch.voice,
                       "model": ch.model, "pace": 0.85 if slow else 1.0,
                       "speech_sample_rate": 24000, "output_audio_codec": "mp3"})
             res.raise_for_status()

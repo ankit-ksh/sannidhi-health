@@ -90,6 +90,7 @@ export class CheckInCall {
   private listeners = new Set<() => void>();
   private id: string | null = null;
   private slow = false;
+  private lang = 'hi-IN';
   /** The server turns recorded answers into text. */
   private hears = false;
   private startedAt = 0;
@@ -172,6 +173,7 @@ export class CheckInCall {
       });
       this.id = begin.call_id;
       this.slow = begin.slow_voice;
+      this.lang = begin.language ?? 'hi-IN';
       this.hears = !!begin.hears && !!this.mic;
       // With the server hearing, any browser with a microphone can do voice.
       if (this.hears) this.voice = true;
@@ -279,7 +281,7 @@ export class CheckInCall {
         if (!this.active || no !== this.turnNo) return; // stopped while loading
       }
     }
-    await speak(turn.reply.text, { slow: this.slow, volume });
+    await speak(turn.reply.text, { lang: this.lang, slow: this.slow, volume });
   }
 
   /** The member's turn. */
@@ -362,6 +364,7 @@ export class CheckInCall {
     let handle: ReturnType<typeof listenOnce>;
     try {
       handle = listenOnce({
+        lang: this.lang,
         onInterim: (interim) => {
           clearTimeout(this.silenceTimer);
           this.set({ interim, hearing: !!interim });

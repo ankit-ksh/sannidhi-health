@@ -267,6 +267,8 @@ export interface CallStart extends CallTurn {
   call_id: string;
   member_name: string;
   slow_voice: boolean;
+  /** The care plan's call language ("hi-IN", "en-IN", ...): the device's voice and ears. */
+  language?: string;
   /** The server turns recorded answers into text (POST /api/calls/{id}/hear). */
   hears?: boolean;
 }

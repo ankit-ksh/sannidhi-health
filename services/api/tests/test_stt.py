@@ -97,7 +97,7 @@ def test_an_unclear_answer_is_asked_again(client):
                         json={"member_id": "ravi"}).json()
     turn = client.post(f"/api/calls/{start['call_id']}/turn", headers=as_user("ravi"),
                        json={"event": "unclear"}).json()
-    assert turn["done"] is False and turn["reply"]["text"] == calls.UNCLEAR.text
+    assert turn["done"] is False and turn["reply"]["text"] == calls.UNCLEAR["hi"].text
 
 
 def test_wispr_first_with_the_call_as_context(use, monkeypatch):

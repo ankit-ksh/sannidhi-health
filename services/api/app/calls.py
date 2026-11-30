@@ -27,7 +27,7 @@ from app.auth import current_user, member_access
 from app.db import get_db
 from app.i18n import Lang, localize, request_lang
 from app.models import Alert, Call, Member, User
-from app.voice import live
+from app.voice import language, live
 from app.voice import understand as u
 from app.voice.analysis import speech_markers
 from app.voice.script import Line, ScriptedCall
@@ -39,9 +39,11 @@ SESSION_TTL_S = 60 * 60
 MAX_SEGMENT_BYTES = 5 * 1024 * 1024
 # A live call wraps up after this many answers, however the conversation is going.
 MAX_LIVE_TURNS = 16
-GOODBYE = Line("आपसे बात करके बहुत अच्छा लगा। अपना ख्याल रखिए। नमस्ते।")
+GOODBYE = {"hi": Line("आपसे बात करके बहुत अच्छा लगा। अपना ख्याल रखिए। नमस्ते।"),
+           "en": Line("It was lovely talking to you. Take care. Namaste.")}
 # The member spoke but the words could not be made out (noise, a failed transcription).
-UNCLEAR = Line("माफ़ कीजिए, ठीक से सुनाई नहीं दिया। एक बार फिर बताइए?")
+UNCLEAR = {"hi": Line("माफ़ कीजिए, ठीक से सुनाई नहीं दिया। एक बार फिर बताइए?"),
+           "en": Line("Sorry, I couldn't hear that well. Could you say it once more?")}
 
 
 @dataclass
@@ -52,6 +54,7 @@ class CallSession:
     engine: ScriptedCall
     started_at: datetime
     ctx: live.CallContext
+    lang: str = "hi-IN"  # the plan's call language: what Sannidhi speaks and hears
     # Claude writes the lines while this is true; the first failure hands over to the script.
     live: bool = False
     done: bool = False
@@ -80,6 +83,7 @@ class TurnOut(BaseModel):
 
 class StartOut(TurnOut):
     call_id: str
+    language: str = "hi-IN"  # for the device's own voice and recogniser
     member_name: str
     slow_voice: bool
     # The server can turn recorded answers into text (POST /{call_id}/hear); otherwise the
@@ -146,31 +150,48 @@ def start_call(body: StartIn, user: User = Depends(current_user),
         raise HTTPException(403, "Only the member can call Sannidhi")
     _gc()
     lead = db.get(User, member.care_lead_id)
-    # The call speaks Hindi, so names go into it in Devanagari.
-    circle = next((localize(c.user.name, "hi").split()[0] for c in member.circle
+    # The plan's language; names go into the call in its script (Devanagari or English).
+    lang = language.code(member.plan.language if member.plan else member.language)
+    fixed = language.fixed(lang)
+    circle = next((localize(c.user.name, fixed).split()[0] for c in member.circle
                    if c.access_level in ("primary", "alerts")), None)
     topics = member.plan.topics if member.plan else ["sleep", "medicines", "mood"]
-    name_hi = localize(member.preferred_name, "hi")
-    lead_hi = localize(lead.name, "hi") if lead else "आपके डॉक्टर"
-    engine = ScriptedCall(name_hi, lead_hi, topics, member.needs, circle)
+    name = localize(member.preferred_name, fixed)
+    lead_name = (localize(lead.name, fixed) if lead
+                 else ("आपके डॉक्टर" if fixed == "hi" else "your doctor"))
+    engine = ScriptedCall(name, lead_name, topics, member.needs, circle, lang=fixed)
     member_called = not body.scheduled  # the member rang Sannidhi themselves
     last = db.scalars(select(Call).where(Call.member_id == member.id)
                       .order_by(Call.started_at.desc()).limit(1)).first()
-    ctx = live.CallContext(member_name=name_hi, care_lead=lead_hi, topics=topics,
+    ctx = live.CallContext(member_name=name, care_lead=lead_name, topics=topics,
                            needs=member.needs, circle_name=circle,
                            last_call=last.summary if last else None,
-                           member_called=member_called)
+                           member_called=member_called, language=lang)
     s = CallSession(id=uuid.uuid4().hex, member_id=member.id, started_by=user.id,
-                    engine=engine, started_at=datetime.now(UTC), ctx=ctx,
+                    engine=engine, started_at=datetime.now(UTC), ctx=ctx, lang=lang,
                     live=llm.live(), slow="hard_of_hearing" in member.needs)
     _sessions[s.id] = s
     log.info("call %s started for %s (%s)", s.id, member.id, "live" if s.live else "script")
-    opening = (Line(f"नमस्ते {name_hi}, मैं सन्निधि। आपने फ़ोन किया, बहुत अच्छा लगा। "
-                    "बताइए, कैसे हैं?") if member_called else engine.opening())
-    return StartOut(call_id=s.id, member_name=localize(member.preferred_name),
+    opening = _opening(s, name, member_called)
+    return StartOut(call_id=s.id, member_name=localize(member.preferred_name), language=lang,
                     slow_voice="hard_of_hearing" in member.needs,
                     hears=stt.active() is not None,
                     reply=_say(s, opening), done=False, step=engine.step)
+
+
+def _opening(s: CallSession, name: str, member_called: bool) -> Line:
+    """Sannidhi's first words. Hindi and English are fixed lines; in another language the
+    model says hello (the fixed Hindi or English line if it cannot)."""
+    if language.fixed(s.lang) != s.lang[:2] and s.live:
+        first = live.next_line(s.ctx, [])
+        if first is not None:
+            return Line(first.reply)
+    if not member_called:
+        return s.engine.opening()
+    if s.engine.lang == "en":
+        return Line(f"Namaste {name}, this is Sannidhi. So nice of you to call. "
+                    "Tell me, how are you?")
+    return Line(f"नमस्ते {name}, मैं सन्निधि। आपने फ़ोन किया, बहुत अच्छा लगा। बताइए, कैसे हैं?")
 
 
 @router.post("/{call_id}/turn", response_model=TurnOut)
@@ -183,7 +204,7 @@ def take_turn(call_id: str, body: TurnIn, user: User = Depends(current_user)):
         line = s.engine.silence()
         s.done = s.engine.done
     elif body.event == "unclear":
-        line = UNCLEAR  # asks again; does not count as silence
+        line = UNCLEAR[s.engine.lang]  # asks again; does not count as silence
     elif text:
         s.turns.append({"who": "member", "text": text})
         line, s.done = _next(s, text)
@@ -204,7 +225,8 @@ async def hear(call_id: str, audio: UploadFile = File(...),
     # The names that may come up and the last few lines help the words come out right.
     names = [n for n in (s.ctx.member_name, s.ctx.care_lead, s.ctx.circle_name,
                          "सन्निधि", "Sannidhi") if n]
-    text = stt.transcribe(wav, stt.Context(call_id=s.id, names=names, turns=s.turns[-6:]))
+    text = stt.transcribe(wav, stt.Context(call_id=s.id, names=names, turns=s.turns[-6:],
+                                           lang=s.lang))
     if text is None:
         raise HTTPException(502, "Could not turn the answer into text")
     return HeardOut(text=text)
@@ -217,7 +239,7 @@ def line_voice(call_id: str, n: int, user: User = Depends(current_user)) -> Resp
     s = _session(call_id, user)
     if not 0 <= n < len(s.said):
         raise HTTPException(404, "No such line")
-    audio = s.audio.get(n) or tts.speak(s.said[n], slow=s.slow)
+    audio = s.audio.get(n) or tts.speak(s.said[n], slow=s.slow, lang=s.lang)
     if not audio:
         raise HTTPException(404, "No voice for this line; use the device's own")
     s.audio[n] = audio
@@ -235,11 +257,11 @@ def _next(s: CallSession, text: str) -> tuple[Line, bool]:
         # lines and flags still work.
         s.engine.done, s.engine.i = False, s.engine.steps.index("open_space")
     # The script hears every answer, so its notes are complete and it can take over.
-    scripted = s.engine.reply(text) if not s.engine.done else GOODBYE
+    scripted = s.engine.reply(text) if not s.engine.done else GOODBYE[s.engine.lang]
     if safety or not s.live:
         return scripted, s.engine.done
     if sum(t["who"] == "member" for t in s.turns) >= MAX_LIVE_TURNS:
-        return GOODBYE, True
+        return GOODBYE[s.engine.lang], True
     nxt = live.next_line(s.ctx, s.turns)
     if nxt is None:
         s.live = False  # stay on the script for the rest of this call

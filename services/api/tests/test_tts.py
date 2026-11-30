@@ -88,7 +88,7 @@ def test_a_failure_falls_back(use, monkeypatch):
 def test_a_call_offers_each_line_as_audio(client, monkeypatch):
     monkeypatch.setattr(calls.tts, "choice", lambda *a, **k: object())
     made = []
-    monkeypatch.setattr(calls.tts, "speak", lambda text, slow=False: made.append(text)
+    monkeypatch.setattr(calls.tts, "speak", lambda text, slow=False, **k: made.append(text)
                         or tts.Audio(b"ID3", "audio/mpeg"))
     start = client.post("/api/calls/start", headers=as_user("ravi"),
                         json={"member_id": "ravi"}).json()
@@ -101,7 +101,7 @@ def test_a_call_offers_each_line_as_audio(client, monkeypatch):
     assert client.get(f"/api/calls/{cid}/voice/5", headers=as_user("ravi")).status_code == 404
     assert client.get(f"/api/calls/{cid}/voice/0", headers=as_user("arjun")).status_code == 404
     # The provider failed: 404, and the app uses the device's voice.
-    monkeypatch.setattr(calls.tts, "speak", lambda text, slow=False: None)
+    monkeypatch.setattr(calls.tts, "speak", lambda text, slow=False, **k: None)
     turn = client.post(f"/api/calls/{cid}/turn", headers=as_user("ravi"),
                        json={"text": "ठीक हूँ"}).json()
     assert client.get(f"/api/calls/{cid}/voice/{turn['reply']['voice']}",

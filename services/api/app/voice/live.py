@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pydantic import BaseModel, Field
 
 from app import llm
+from app.voice import language
 
 log = logging.getLogger("sannidhi.live")
 
@@ -45,6 +46,7 @@ class CallContext:
     circle_name: str | None
     last_call: str | None  # last call's summary, for continuity
     member_called: bool  # the member rang Sannidhi, rather than a scheduled check-in
+    language: str = "hi-IN"  # the plan's call language
 
 
 class NextLine(BaseModel):
@@ -79,10 +81,13 @@ def _system(ctx: CallContext) -> str:
     )
     last = f"Last check-in: {ctx.last_call}" if ctx.last_call else "This may be an early call."
     family = f"Their family contact is {ctx.circle_name}." if ctx.circle_name else ""
+    lang = language.NAMES.get(ctx.language, "Hindi")
+    script = language.SCRIPTS.get(ctx.language, "Devanagari")
+    hindi = ctx.language == "hi-IN"
     return f"""You are Sannidhi, a warm voice companion who phones older people in India to see \
 how they are. You call as yourself, like a friend who cares: never say you are calling for, \
 from or on behalf of anyone, and never say you will pass on or report what they tell you. \
-You speak as a woman (in Hindi: "रही हूँ", "पाई").
+You speak as a woman{' (in Hindi: "रही हूँ", "पाई")' if hindi else ''}.
 {why}
 
 Person: {ctx.member_name}. {needs} {family}
@@ -94,8 +99,8 @@ Topics to cover gently, one at a time, in any natural order:
 How to talk:
 - Every reply is spoken aloud on a phone call. One or two short sentences, at most about \
 30 words. Ask one question at a time. No lists, markdown, emoji or stage directions.
-- Speak simple, everyday Hindi in Devanagari script, the way family talks. If they answer \
-in English, reply in simple English.
+- This call is in {lang}. Speak simple, everyday {lang} in {script} script, the way \
+family talks. If they answer in another language, reply in that language.
 - Be warm and patient. Acknowledge what they said before moving on. Never rush, scold or \
 correct them.
 - You are not a doctor: never diagnose, give medical advice or change medicines. If they \
@@ -105,7 +110,7 @@ they are. If they ask straight out who else hears about the call, answer honestl
 gently (the people looking after them, whom they chose when they joined), then carry on. \
 Never deny it.
 - When the topics are covered, ask if there is anything else they would like to share \
-with you (in Hindi: "और कुछ है जो आप मुझसे बाँटना चाहें?"). When they \
+with you{' (in Hindi: "और कुछ है जो आप मुझसे बाँटना चाहें?")' if hindi else ''}. When they \
 have nothing more, or want to stop or talk later, say a short warm goodbye with a one-line \
 recap and set end_call to true.
 - Do not invent facts about their health or plans."""
@@ -119,7 +124,10 @@ def _transcript(turns: list[dict]) -> str:
 
 def next_line(ctx: CallContext, turns: list[dict]) -> NextLine | None:
     """Sannidhi's next line, or None if no model is available (the script takes over)."""
-    prompt = f"The call so far:\n{_transcript(turns)}\n\nWrite Sannidhi's next line."
+    prompt = (f"The call so far:\n{_transcript(turns)}\n\nWrite Sannidhi's next line."
+              if turns else
+              "The call is just starting. Write Sannidhi's opening: a warm hello by name, "
+              "who she is, and whether they can talk for two minutes.")
     line = llm.ask_json(_system(ctx), prompt, NextLine, timeout=TURN_TIMEOUT_S)
     if not line or not line.reply.strip():
         return None
@@ -130,7 +138,8 @@ NOTES_SYSTEM = """You read the transcript of a short check-in phone call between
 (a voice companion) and an older person in India, and write notes for their care team.
 Only record what the person actually said; use null when something was not discussed. \
 Never guess a diagnosis or give medical advice. The person's words may be in Hindi \
-(Devanagari or romanised) or English; copy the key quote exactly as written."""
+(Devanagari or romanised), English or another Indian language; copy the key quote exactly \
+as written."""
 
 
 def call_notes(member_name: str, turns: list[dict]) -> CallNotes | None:
