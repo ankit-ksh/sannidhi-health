@@ -110,9 +110,16 @@ function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
   );
 }
 
-/** Speak and resolve when done. Chrome loads voices late, so wait for them once. */
-export async function speak(text: string, { lang = 'hi-IN', slow = false, volume = 1 } = {}) {
-  if (!canSpeak() || !text) return;
+/**
+ * Speak and resolve when done; false when this device has no voice for the language (many
+ * computers have none for Tamil or Gujarati). Then nothing is said in a wrong voice: the
+ * words stay on screen, with time to read them. Chrome loads voices late, so wait once.
+ */
+export async function speak(
+  text: string,
+  { lang = 'hi-IN', slow = false, volume = 1 } = {},
+): Promise<boolean> {
+  if (!canSpeak() || !text) return false;
   const synth = window.speechSynthesis;
   if (!synth.getVoices().length) {
     await new Promise<void>((resolve) => {
@@ -121,11 +128,15 @@ export async function speak(text: string, { lang = 'hi-IN', slow = false, volume
     });
   }
   synth.cancel();
+  const voice = pickVoice(lang);
+  if (!voice) {
+    await new Promise((resolve) => setTimeout(resolve, Math.min(8000, 1500 + text.length * 50)));
+    return false;
+  }
   await new Promise<void>((resolve) => {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang;
-    const voice = pickVoice(lang);
-    if (voice) u.voice = voice;
+    u.voice = voice;
     u.rate = slow ? 0.8 : 0.92;
     u.volume = volume;
     u.onend = () => resolve();
@@ -134,6 +145,7 @@ export async function speak(text: string, { lang = 'hi-IN', slow = false, volume
     setTimeout(resolve, 2000 + text.length * 110);
     synth.speak(u);
   });
+  return true;
 }
 
 export function stopSpeaking() {

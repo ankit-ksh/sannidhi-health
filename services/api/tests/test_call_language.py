@@ -86,3 +86,24 @@ def test_gujarati_from_a_spoken_plan():
     from app.plan_parser import parse_plan
 
     assert parse_plan("Call every Monday at 10 am in Gujarati").language == "gu-IN"
+
+
+def test_in_another_language_names_go_to_the_model_plainly():
+    from app import calls
+
+    assert calls._plain("Kamla ji") == "Kamla" and calls._plain("Ravi") == "Ravi"
+    from app.voice import live
+
+    ctx = live.CallContext(member_name="Kamla", care_lead="Dr. Meera", topics=["sleep"],
+                           needs=[], circle_name=None, last_call=None, member_called=False,
+                           language="ta-IN")
+    assert "respectful form Tamil speakers use" in live._system(ctx)
+    hindi = live.CallContext(**{**ctx.__dict__, "language": "hi-IN"})
+    assert "respectful form" not in live._system(hindi)
+
+
+def test_the_voice_is_told_the_language():
+    from app import tts
+
+    assert "unhurried Tamil" in tts.style("ta-IN")
+    assert "unhurried Bhojpuri" in tts.style("hi-IN", "Bhojpuri")

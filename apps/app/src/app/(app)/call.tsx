@@ -116,6 +116,12 @@ export default function CallScreen() {
         </Card>
       ) : null}
 
+      {call.noVoice && live ? (
+        <Card style={styles.card}>
+          <Body>{t.call.noVoice}</Body>
+        </Card>
+      ) : null}
+
       {call.phase === 'error' ? (
         <Card style={styles.card}>
           <Body>{t.common.error}</Body>

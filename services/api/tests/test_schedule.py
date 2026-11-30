@@ -19,7 +19,6 @@ def plan(client):
     with SessionLocal() as db:
         p = db.get(CarePlan, "kamla")
         before = (list(p.days), p.time, p.updated_at)
-    started = datetime.now(UTC)
 
     def set_(days: list[str], time: str, saved: datetime) -> None:
         with SessionLocal() as db:
@@ -32,8 +31,7 @@ def plan(client):
         p = db.get(CarePlan, "kamla")
         p.days, p.time, p.updated_at = before
         db.execute(delete(ScheduledRing).where(ScheduledRing.member_id == "kamla"))
-        db.execute(delete(Call).where(Call.member_id == "kamla", Call.started_at >= started,
-                                      Call.summary == "test"))
+        db.execute(delete(Call).where(Call.member_id == "kamla", Call.summary == "test"))
         db.commit()
 
 
@@ -45,7 +43,7 @@ def test_slots_are_india_time():
 
 
 def test_rings_in_its_window_then_counts_as_missed(plan):
-    slot = datetime(2026, 11, 30, 14, 30, tzinfo=UTC)  # Monday, 8 pm India time
+    slot = datetime(2026, 11, 2, 14, 30, tzinfo=UTC)  # a Monday, 8 pm India time
     plan(["mon"], "20:00", slot - timedelta(days=1))
     with SessionLocal() as db:
         member = db.get(Member, "kamla")
@@ -58,7 +56,7 @@ def test_rings_in_its_window_then_counts_as_missed(plan):
 
 
 def test_missed_even_when_the_app_was_closed_but_not_before_the_plan(plan):
-    slot = datetime(2026, 11, 30, 14, 30, tzinfo=UTC)
+    slot = datetime(2026, 11, 2, 14, 30, tzinfo=UTC)  # a past Monday, clear of real calls
     plan(["mon", "thu"], "20:00", slot - timedelta(days=1))  # saved on Sunday
     with SessionLocal() as db:
         member = db.get(Member, "kamla")
@@ -69,7 +67,7 @@ def test_missed_even_when_the_app_was_closed_but_not_before_the_plan(plan):
 
 
 def test_calling_sannidhi_around_then_counts_as_answered(plan):
-    slot = datetime(2026, 11, 30, 14, 30, tzinfo=UTC)
+    slot = datetime(2026, 11, 2, 14, 30, tzinfo=UTC)  # a past Monday, clear of real calls
     plan(["mon"], "20:00", slot - timedelta(days=1))
     with SessionLocal() as db:
         db.add(Call(member_id="kamla", started_at=slot - timedelta(minutes=3), summary="test"))
@@ -118,7 +116,7 @@ def test_a_declined_check_in_shows_in_their_calls(client, plan):
 
 
 def test_changing_the_plan_while_it_rings_stops_the_ring(plan):
-    slot = datetime(2026, 11, 30, 14, 30, tzinfo=UTC)
+    slot = datetime(2026, 11, 2, 14, 30, tzinfo=UTC)  # a past Monday, clear of real calls
     plan(["mon"], "20:00", slot - timedelta(days=1))
     with SessionLocal() as db:
         member = db.get(Member, "kamla")

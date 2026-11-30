@@ -22,8 +22,8 @@ def claude(monkeypatch):
         last_alert = db.scalar(select(func.max(Alert.id))) or 0
     monkeypatch.setattr(calls.llm, "live", lambda: True)
 
-    def next_line(ctx, turns):
-        state.asked.append((ctx, list(turns)))
+    def next_line(ctx, turns, cue=""):
+        state.asked.append((ctx, list(turns), cue))
         return state.lines.pop(0) if state.lines else None
 
     monkeypatch.setattr(live, "next_line", next_line)
@@ -69,7 +69,7 @@ def test_live_call_speaks_claudes_lines_and_saves_its_notes(client, claude):
     assert "आपने फ़ोन किया" in start["reply"]["text"]  # the member rang Sannidhi
     turn = _say(client, start["call_id"], "ravi", "हाँ ठीक हूँ, कल बेटी आई थी")
     assert turn["reply"]["text"] == "अच्छा लगा सुनकर। नींद कैसी आई?" and not turn["done"]
-    ctx, turns = claude.asked[0]
+    ctx, turns, _ = claude.asked[0]
     assert ctx.member_called and turns[-1] == {"who": "member", "text": "हाँ ठीक हूँ, कल बेटी आई थी"}
     turn = _say(client, start["call_id"], "ravi", "छह घंटे")
     assert turn["done"]
@@ -108,8 +108,35 @@ def test_risk_gets_the_fixed_safety_line_and_an_alert(client, claude):
 
 def test_a_long_live_call_wraps_up(client, claude, monkeypatch):
     monkeypatch.setattr(calls, "MAX_LIVE_TURNS", 2)
-    claude.lines = [live.NextLine(reply="और बताइए?", end_call=False)] * 5
+    claude.lines = [live.NextLine(reply="और बताइए?", end_call=False)]
     start = _start(client, "ravi", "ravi")
     assert not _say(client, start["call_id"], "ravi", "ठीक हूँ")["done"]
+    # The model says the goodbye, in the call's language, and the call ends either way.
+    claude.lines = [live.NextLine(reply="अच्छा लगा बात करके, फिर मिलेंगे।", end_call=False)]
+    last = _say(client, start["call_id"], "ravi", "सब ठीक है")
+    assert last["done"] and last["reply"]["text"] == "अच्छा लगा बात करके, फिर मिलेंगे।"
+    assert "goodbye" in claude.asked[-1][2]
+
+
+def test_with_no_model_line_the_fixed_goodbye_is_used(client, claude, monkeypatch):
+    monkeypatch.setattr(calls, "MAX_LIVE_TURNS", 2)
+    claude.lines = [live.NextLine(reply="और बताइए?", end_call=False)]
+    start = _start(client, "ravi", "ravi")
+    _say(client, start["call_id"], "ravi", "ठीक हूँ")
     last = _say(client, start["call_id"], "ravi", "सब ठीक है")
     assert last["done"] and "नमस्ते" in last["reply"]["text"]
+
+
+def test_silence_and_noise_lines_come_from_the_model(client, claude):
+    claude.lines = []
+    start = _start(client, "ravi", "ravi")
+    claude.lines = [live.NextLine(reply="आप हैं वहाँ? नींद कैसी आई?", end_call=False),
+                    live.NextLine(reply="माफ़ कीजिए, फिर से बताइए?", end_call=False)]
+    quiet = client.post(f"/api/calls/{start['call_id']}/turn", headers=as_user("ravi"),
+                        json={"event": "silence"}).json()
+    assert quiet["reply"]["text"] == "आप हैं वहाँ? नींद कैसी आई?"
+    assert claude.asked[-1][2] == live.CUE_SILENT
+    noise = client.post(f"/api/calls/{start['call_id']}/turn", headers=as_user("ravi"),
+                        json={"event": "unclear"}).json()
+    assert noise["reply"]["text"] == "माफ़ कीजिए, फिर से बताइए?"
+    assert claude.asked[-1][2] == live.CUE_UNCLEAR

@@ -95,8 +95,12 @@ export async function prepareListening() {
   return granted;
 }
 
-export async function speak(text: string, { lang = 'hi-IN', slow = false, volume = 1 } = {}) {
-  if (!text) return;
+/** Phones have voices for most Indian languages, and pick the nearest one themselves. */
+export async function speak(
+  text: string,
+  { lang = 'hi-IN', slow = false, volume = 1 } = {},
+): Promise<boolean> {
+  if (!text) return false;
   await Speech.stop();
   await new Promise<void>((resolve) => {
     const done = () => resolve();
@@ -111,6 +115,7 @@ export async function speak(text: string, { lang = 'hi-IN', slow = false, volume
     // Some engines never report completion; never let the call hang on it.
     setTimeout(done, 2000 + text.length * 110);
   });
+  return true;
 }
 
 export function stopSpeaking() {

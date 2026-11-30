@@ -85,6 +85,11 @@ def _system(ctx: CallContext) -> str:
     lang = language.name(ctx.language)
     script = language.script(ctx.language)
     hindi = ctx.language == "hi-IN"
+    other = ctx.language not in ("hi-IN", "en-IN")
+    names = (f"\n- Names are given here in English letters: write them in {script}, and "
+             f"address people with the respectful form {lang} speakers use (not the Hindi "
+             '"ji" unless that is natural in it). Greet the way people do in that language.'
+             if other else "")
     notes = (f"\n- Notes from their care team on how to speak with them (dialect, words "
              f"they use): {ctx.language_notes.strip()}" if ctx.language_notes.strip() else "")
     return f"""You are Sannidhi, a warm voice companion who phones older people in India to see \
@@ -103,7 +108,7 @@ How to talk:
 - Every reply is spoken aloud on a phone call. One or two short sentences, at most about \
 30 words. Ask one question at a time. No lists, markdown, emoji or stage directions.
 - This call is in {lang}. Speak simple, everyday {lang} in {script}, the way \
-family talks. If they answer in another language, reply in that language.{notes}
+family talks. If they answer in another language, reply in that language.{names}{notes}
 - Be warm and patient. Acknowledge what they said before moving on. Never rush, scold or \
 correct them.
 - You are not a doctor: never diagnose, give medical advice or change medicines. If they \
@@ -125,9 +130,22 @@ def _transcript(turns: list[dict]) -> str:
     )
 
 
-def next_line(ctx: CallContext, turns: list[dict]) -> NextLine | None:
-    """Sannidhi's next line, or None if no model is available (the script takes over)."""
-    prompt = (f"The call so far:\n{_transcript(turns)}\n\nWrite Sannidhi's next line."
+# What just happened, for the lines the model writes outside a normal answer.
+CUE_SILENT = ("They have not said anything for a while. Gently check they are still there "
+              "and can hear you, then ask your last question again in a few words.")
+CUE_GONE = ("They have stayed silent several times. Say kindly that it seems you can't talk "
+            "just now, that you will try again a little later, and goodbye.")
+CUE_UNCLEAR = ("Their last answer could not be heard clearly. Say sorry, you didn't catch "
+               "that, and ask them to say it once more.")
+CUE_WRAP_UP = ("The call has gone on long enough. Say a short, warm goodbye with a one-line "
+               "recap.")
+
+
+def next_line(ctx: CallContext, turns: list[dict], cue: str = "") -> NextLine | None:
+    """Sannidhi's next line, or None if no model is available (the script takes over).
+    `cue` says what just happened when it is not a normal answer (silence, noise)."""
+    prompt = (f"The call so far:\n{_transcript(turns)}\n\n{cue + chr(10) if cue else ''}"
+              "Write Sannidhi's next line."
               if turns else
               "The call is just starting. Write Sannidhi's opening: a warm hello by name, "
               "who she is, and whether they can talk for two minutes.")

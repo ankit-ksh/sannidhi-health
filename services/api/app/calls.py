@@ -10,6 +10,7 @@ and takes over if Claude is unavailable. Sessions live in memory: fine for one A
 
 import json
 import logging
+import re
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -167,8 +168,15 @@ def start_call(body: StartIn, user: User = Depends(current_user),
     member_called = not body.scheduled  # the member rang Sannidhi themselves
     last = db.scalars(select(Call).where(Call.member_id == member.id)
                       .order_by(Call.started_at.desc()).limit(1)).first()
-    ctx = live.CallContext(member_name=name, care_lead=lead_name, topics=topics,
-                           needs=member.needs, circle_name=circle,
+    if chosen in ("hi-IN", "en-IN"):
+        ai_name, ai_lead, ai_circle = name, lead_name, circle
+    else:
+        ai_name = _plain(localize(member.preferred_name, "en"))
+        ai_lead = localize(lead.name, "en") if lead else "their doctor"
+        ai_circle = next((localize(c.user.name, "en").split()[0] for c in member.circle
+                          if c.access_level in ("primary", "alerts")), None)
+    ctx = live.CallContext(member_name=ai_name, care_lead=ai_lead, topics=topics,
+                           needs=member.needs, circle_name=ai_circle,
                            last_call=last.summary if last else None,
                            member_called=member_called, language=chosen,
                            language_notes=notes)
@@ -183,6 +191,21 @@ def start_call(body: StartIn, user: User = Depends(current_user),
                     slow_voice="hard_of_hearing" in member.needs,
                     hears=stt.active() is not None,
                     reply=_say(s, opening), done=False, step=engine.step)
+
+
+def _plain(name: str) -> str:
+    """"Kamla ji" -> "Kamla": the model adds the respectful form the call's language uses."""
+    return re.sub(r"\s+ji$", "", name.strip(), flags=re.IGNORECASE)
+
+
+def _ai_or(s: CallSession, cue: str, fixed: Line) -> Line:
+    """In a call the model is leading, it says this moment's line in the call's language
+    (and dialect); otherwise, or if it cannot, the fixed Hindi or English line."""
+    if s.live:
+        line = live.next_line(s.ctx, s.turns, cue)
+        if line is not None:
+            return Line(line.reply)
+    return fixed
 
 
 def _opening(s: CallSession, name: str, member_called: bool) -> Line:
@@ -207,10 +230,12 @@ def take_turn(call_id: str, body: TurnIn, user: User = Depends(current_user)):
         raise HTTPException(409, "The call has ended")
     text = (body.text or "").strip()
     if body.event == "silence":
-        line = s.engine.silence()
+        line = s.engine.silence()  # counts the silences; the third ends the call
         s.done = s.engine.done
+        line = _ai_or(s, live.CUE_GONE if s.done else live.CUE_SILENT, line)
     elif body.event == "unclear":
-        line = UNCLEAR[s.engine.lang]  # asks again; does not count as silence
+        # Asks again; does not count as silence.
+        line = _ai_or(s, live.CUE_UNCLEAR, UNCLEAR[s.engine.lang])
     elif text:
         s.turns.append({"who": "member", "text": text})
         line, s.done = _next(s, text)
@@ -245,7 +270,8 @@ def line_voice(call_id: str, n: int, user: User = Depends(current_user)) -> Resp
     s = _session(call_id, user)
     if not 0 <= n < len(s.said):
         raise HTTPException(404, "No such line")
-    audio = s.audio.get(n) or tts.speak(s.said[n], slow=s.slow, lang=s.lang)
+    audio = s.audio.get(n) or tts.speak(s.said[n], slow=s.slow, lang=s.lang,
+                                        spoken=s.spoken)
     if not audio:
         raise HTTPException(404, "No voice for this line; use the device's own")
     s.audio[n] = audio
@@ -267,7 +293,7 @@ def _next(s: CallSession, text: str) -> tuple[Line, bool]:
     if safety or not s.live:
         return scripted, s.engine.done
     if sum(t["who"] == "member" for t in s.turns) >= MAX_LIVE_TURNS:
-        return GOODBYE[s.engine.lang], True
+        return _ai_or(s, live.CUE_WRAP_UP, GOODBYE[s.engine.lang]), True
     nxt = live.next_line(s.ctx, s.turns)
     if nxt is None:
         s.live = False  # stay on the script for the rest of this call

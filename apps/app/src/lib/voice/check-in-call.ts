@@ -51,6 +51,8 @@ export interface CallState {
   result: CallResult | null;
   error: string | null;
   notice: VoiceNotice;
+  /** This device has no voice for the call's language: Sannidhi's words are shown only. */
+  noVoice: boolean;
 }
 
 const INITIAL: CallState = {
@@ -65,6 +67,7 @@ const INITIAL: CallState = {
   result: null,
   error: null,
   notice: null,
+  noVoice: false,
 };
 
 /** No answer for this long while it is the member's turn: Sannidhi checks in. */
@@ -281,7 +284,8 @@ export class CheckInCall {
         if (!this.active || no !== this.turnNo) return; // stopped while loading
       }
     }
-    await speak(turn.reply.text, { lang: this.lang, slow: this.slow, volume });
+    const spoke = await speak(turn.reply.text, { lang: this.lang, slow: this.slow, volume });
+    if (!spoke && !this.state.noVoice && this.active) this.set({ noVoice: true });
   }
 
   /** The member's turn. */

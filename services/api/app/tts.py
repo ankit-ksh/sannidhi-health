@@ -15,6 +15,7 @@ from dataclasses import dataclass
 import httpx
 
 from app import ai_setup
+from app.voice import language
 
 log = logging.getLogger("sannidhi.tts")
 
@@ -23,8 +24,10 @@ TIMEOUT_S = 25.0
 SAMPLE = "नमस्ते, मैं सन्निधि हूँ। आज आप कैसा महसूस कर रहे हैं?"
 
 # The way Sannidhi speaks, for the models that take directions (OpenAI, Gemini).
-STYLE = ("Speak in warm, gentle, unhurried Hindi, like a caring nurse on a phone call "
-         "with an elderly person. Clear words, a kind smile in the voice.")
+def style(lang: str = "hi-IN", spoken: str = "") -> str:
+    return (f"Speak in warm, gentle, unhurried {spoken or language.name(lang)}, like a caring "
+            "nurse on a phone call with an elderly person. Clear words, a kind smile in the "
+            "voice.")
 SLOW = " Speak slowly, with short pauses: the listener is hard of hearing."
 
 
@@ -112,7 +115,7 @@ class Audio:
 
 
 def speak(text: str, *, slow: bool = False, ch: Choice | None = None,
-          lang: str = "hi-IN") -> Audio | None:
+          lang: str = "hi-IN", spoken: str = "") -> Audio | None:
     """Audio for one line in `lang` (e.g. "hi-IN", "en-IN"), or None (no voice chosen, or
     the provider failed)."""
     ch = ch or choice()
@@ -120,14 +123,16 @@ def speak(text: str, *, slow: bool = False, ch: Choice | None = None,
     if not ch or not text:
         return None
     try:
-        return synthesize(ch, text, slow, lang)
+        return synthesize(ch, text, slow, lang, spoken)
     except Exception as e:  # noqa: BLE001 - any failure means "use the device's voice"
         log.warning("%s voice failed: %s", ch.provider.name, e)
         return None
 
 
-def synthesize(ch: Choice, text: str, slow: bool, lang: str = "hi-IN") -> Audio:
-    """Raises on failure (httpx.HTTPStatusError carries the provider's message)."""
+def synthesize(ch: Choice, text: str, slow: bool, lang: str = "hi-IN",
+               spoken: str = "") -> Audio:
+    """Raises on failure (httpx.HTTPStatusError carries the provider's message). `lang` is
+    the language code; `spoken` a language typed in by name, if any."""
     key = ai_setup.key(ch.provider.key)
     with httpx.Client(timeout=TIMEOUT_S) as http:
         if ch.provider.name == "openai":
@@ -135,7 +140,7 @@ def synthesize(ch: Choice, text: str, slow: bool, lang: str = "hi-IN") -> Audio:
                 "https://api.openai.com/v1/audio/speech",
                 headers={"Authorization": f"Bearer {key}"},
                 json={"model": ch.model, "voice": ch.voice, "input": text,
-                      "instructions": STYLE + (SLOW if slow else ""),
+                      "instructions": style(lang, spoken) + (SLOW if slow else ""),
                       "response_format": "mp3", "speed": 0.9 if slow else 1.0})
             res.raise_for_status()
             return Audio(res.content, "audio/mpeg")
@@ -158,7 +163,7 @@ def synthesize(ch: Choice, text: str, slow: bool, lang: str = "hi-IN") -> Audio:
                   "input": [{"type": "user_input", "content": [{
                       "type": "text", "text": text,
                       "annotations": [{"type": "speech_metadata",
-                                       "style": STYLE + (SLOW if slow else "")}]}]}],
+                                       "style": style(lang, spoken) + (SLOW if slow else "")}]}]}],
                   "response_format": {"type": "audio"},
                   "generation_config": {"speech_config": [{"voice": ch.voice}]}})
         res.raise_for_status()

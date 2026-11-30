@@ -591,6 +591,8 @@ export const en = {
     hearing: 'Listening…',
     micBlocked:
       'The microphone is blocked. Allow it in the browser (the icon in the address bar) and start again, or type your answers.',
+    noVoice:
+      'This device has no voice for this language, so Sannidhi’s words are shown here. Read them and answer.',
     noRecogniser: 'This browser cannot turn speech into text, so please type your answers.',
     micLabel: 'Microphone',
     speakerLabel: 'Speaker',
