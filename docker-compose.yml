@@ -1,5 +1,8 @@
 # Sannidhi, one command: `docker compose up --build` → http://localhost:8080
 # Works with no .env (demo mode). Add keys to .env for live voice AI (see .env.example).
+# Other devices on the network: https://<this machine's IP>:8443 (a certificate warning on
+# the first visit; browsers only allow the microphone on https). Ports: WEB_PORT,
+# HTTPS_PORT and API_PORT in .env.
 name: sannidhi
 
 services:
@@ -28,7 +31,7 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "8000:8000"
+      - "${API_PORT:-8000}:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
       interval: 5s
@@ -39,11 +42,19 @@ services:
     build:
       context: .
       dockerfile: apps/app/Dockerfile
+    environment:
+      # Only this setting (never the API keys): the address others type, for the certificate.
+      LAN_HOST: ${LAN_HOST:-localhost}
     depends_on:
       api:
         condition: service_healthy
     ports:
-      - "8080:80"
+      - "${WEB_PORT:-8080}:80"
+      - "${HTTPS_PORT:-8443}:443"
+    volumes:
+      # Caddy's own certificate authority: kept, so devices accept the warning only once.
+      - caddydata:/data
 
 volumes:
   pgdata:
+  caddydata:

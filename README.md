@@ -38,7 +38,11 @@ pnpm install
 powershell -File scripts/dev-api.ps1
 # terminal 2: app on :8081 (web), or scan the QR code with Expo Go
 pnpm --filter app exec expo start --web
+# terminal 3 (optional): HTTPS for other devices on the Wi-Fi → https://<your IP>:8443
+node scripts/dev-https.mjs
 ```
+
+Browsers only allow the microphone on `https://` or on `localhost`, so another laptop or phone opening `http://<your IP>:8081` gets the app but no voice. `scripts/dev-https.mjs` puts HTTPS in front of the API and the app with a self-signed certificate (made once into `.data/https`): each device shows a certificate warning on the first visit; continue past it. Expo Go needs none of this.
 
 Tests: `cd services/api && uv run pytest`. Typecheck: `pnpm --filter app typecheck`.
 

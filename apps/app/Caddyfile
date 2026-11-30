@@ -1,4 +1,11 @@
-:80 {
+{
+	# People on the local network open https://<this machine's IP>:8443. A browser sends no
+	# server name for an IP address, so this one picks the certificate. LAN_HOST in .env;
+	# the certificate's name only changes the wording of the warning, not whether it works.
+	default_sni {$LAN_HOST:localhost}
+}
+
+(app) {
 	encode gzip
 
 	# API on the same origin, so the app needs no configuration.
@@ -12,4 +19,18 @@
 		try_files {path} /index.html
 		file_server
 	}
+}
+
+# Plain HTTP: this machine (localhost), where browsers allow the microphone anyway.
+:80 {
+	import app
+}
+
+# HTTPS with Caddy's own certificate, for other devices on the network: browsers only allow
+# the microphone on https. The first visit shows a certificate warning; continue past it.
+https:// {
+	tls internal {
+		on_demand
+	}
+	import app
 }
