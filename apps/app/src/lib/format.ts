@@ -1,61 +1,39 @@
-import { useMemo } from "react";
+import { useMemo } from 'react';
 
-import { LOCALE, useLanguage } from "@/i18n";
+import { LOCALE, useLanguage } from '@/i18n';
 
-export const DAY_KEYS = [
-  "mon",
-  "tue",
-  "wed",
-  "thu",
-  "fri",
-  "sat",
-  "sun",
-] as const;
+export const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 export const TOPIC_KEYS = [
-  "sleep",
-  "medicines",
-  "mood",
-  "anxiety",
-  "memory",
-  "appetite",
-  "loneliness",
+  'sleep',
+  'medicines',
+  'mood',
+  'anxiety',
+  'memory',
+  'appetite',
+  'loneliness',
 ] as const;
-export const CALL_LANGUAGES = [
-  "hi-IN",
-  "en-IN",
-  "mr-IN",
-  "gu-IN",
-  "ta-IN",
-  "bn-IN",
-] as const;
+export const CALL_LANGUAGES = ['hi-IN', 'en-IN', 'mr-IN', 'gu-IN', 'ta-IN', 'bn-IN'] as const;
 
 /** A language typed in by name ("Bhojpuri") rather than one of the list. */
 export const isOtherLanguage = (code: string) =>
   !(CALL_LANGUAGES as readonly string[]).includes(code);
 
 /** Calls are planned in Indian time, so times show in IST whatever the device is set to. */
-const TZ = "Asia/Kolkata";
-const istParts = new Intl.DateTimeFormat("en-CA", {
+const TZ = 'Asia/Kolkata';
+const istParts = new Intl.DateTimeFormat('en-CA', {
   timeZone: TZ,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
 });
 function ist(d: Date) {
-  const p = Object.fromEntries(
-    istParts.formatToParts(d).map((x) => [x.type, x.value]),
-  );
-  return {
-    day: `${p.year}-${p.month}-${p.day}`,
-    hour: Number(p.hour),
-    minute: Number(p.minute),
-  };
+  const p = Object.fromEntries(istParts.formatToParts(d).map((x) => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour), minute: Number(p.minute) };
 }
-const dayNumber = (d: Date) =>
-  Date.parse(`${ist(d).day}T00:00:00Z`) / 86_400_000;
+const dayNumber = (d: Date) => Date.parse(`${ist(d).day}T00:00:00Z`) / 86_400_000;
 
 /** A calendar day in India as YYYY-MM-DD, `back` days before today. */
 export function istDay(back = 0): string {
@@ -70,45 +48,28 @@ export function useFormat() {
   return useMemo(() => {
     const locale = LOCALE[lang];
     // Hindi's short months ("नव॰") read like a degree sign, so Hindi uses full month names.
-    const month = lang === "hi" ? "long" : "short";
-    const dateFmt = new Intl.DateTimeFormat(locale, {
-      day: "numeric",
-      month,
-      timeZone: TZ,
-    });
+    const month = lang === 'hi' ? 'long' : 'short';
+    const dateFmt = new Intl.DateTimeFormat(locale, { day: 'numeric', month, timeZone: TZ });
     const timeFmt = new Intl.DateTimeFormat(locale, {
-      hour: "numeric",
-      minute: "2-digit",
+      hour: 'numeric',
+      minute: '2-digit',
       timeZone: TZ,
     });
     // Hindi says the part of the day ("शाम 8:00"), not am/pm.
     const clock = (d: Date) => {
-      if (lang !== "hi") return timeFmt.format(d);
+      if (lang !== 'hi') return timeFmt.format(d);
       const { hour: h, minute } = ist(d);
       const part =
-        h >= 4 && h < 12
-          ? "सुबह"
-          : h >= 12 && h < 16
-            ? "दोपहर"
-            : h >= 16 && h < 20
-              ? "शाम"
-              : "रात";
-      return `${part} ${h % 12 || 12}:${String(minute).padStart(2, "0")} बजे`;
+        h >= 4 && h < 12 ? 'सुबह' : h >= 12 && h < 16 ? 'दोपहर' : h >= 16 && h < 20 ? 'शाम' : 'रात';
+      return `${part} ${h % 12 || 12}:${String(minute).padStart(2, '0')} बजे`;
     };
-    const weekdayFmt = new Intl.DateTimeFormat(locale, {
-      weekday: "long",
-      timeZone: TZ,
-    });
+    const weekdayFmt = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: TZ });
     const monthFmt = new Intl.DateTimeFormat(locale, { month, timeZone: TZ });
-    const monthYearFmt = new Intl.DateTimeFormat(locale, {
-      month,
-      year: "numeric",
-      timeZone: TZ,
-    });
+    const monthYearFmt = new Intl.DateTimeFormat(locale, { month, year: 'numeric', timeZone: TZ });
     const fullDateFmt = new Intl.DateTimeFormat(locale, {
-      day: "numeric",
+      day: 'numeric',
       month,
-      year: "numeric",
+      year: 'numeric',
       timeZone: TZ,
     });
 
@@ -124,8 +85,7 @@ export function useFormat() {
     };
 
     // A plan time like "20:00" is already IST: build that instant in IST.
-    const time12 = (hhmm: string) =>
-      clock(new Date(`2026-01-01T${hhmm}:00+05:30`));
+    const time12 = (hhmm: string) => clock(new Date(`2026-01-01T${hhmm}:00+05:30`));
 
     return {
       relativeDay,

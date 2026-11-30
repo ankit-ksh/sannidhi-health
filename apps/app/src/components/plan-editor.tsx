@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
 import {
   Body,
@@ -17,17 +17,11 @@ import {
   space,
   TextField,
   FormActions,
-} from "@sannidhi/ui";
-import { type Plan } from "@/lib/api";
-import { useT } from "@/i18n";
-import {
-  CALL_LANGUAGES,
-  DAY_KEYS,
-  isOtherLanguage,
-  TOPIC_KEYS,
-  useFormat,
-} from "@/lib/format";
-import { useSavePlan } from "@/lib/queries";
+} from '@sannidhi/ui';
+import { type Plan } from '@/lib/api';
+import { useT } from '@/i18n';
+import { CALL_LANGUAGES, DAY_KEYS, isOtherLanguage, TOPIC_KEYS, useFormat } from '@/lib/format';
+import { useSavePlan } from '@/lib/queries';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -43,25 +37,21 @@ function PlanSummary({ plan }: { plan: Plan }) {
           f.callLanguage(plan.language),
         )}
       </Body>
-      {plan.language_notes ? (
-        <Small>{t.plan.languageNotesShown(plan.language_notes)}</Small>
-      ) : null}
-      <Small>
-        {t.plan.asks(plan.topics.map(f.topic).join(t.plan.listJoin))}
-      </Small>
+      {plan.language_notes ? <Small>{t.plan.languageNotesShown(plan.language_notes)}</Small> : null}
+      <Small>{t.plan.asks(plan.topics.map(f.topic).join(t.plan.listJoin))}</Small>
       {plan.alert_rule ? <Small>{t.plan.rule(plan.alert_rule)}</Small> : null}
     </View>
   );
 }
 
 const EMPTY: Plan = {
-  dictation: "",
+  dictation: '',
   days: [],
-  time: "10:00",
-  language: "hi-IN",
-  language_notes: "",
+  time: '10:00',
+  language: 'hi-IN',
+  language_notes: '',
   topics: [],
-  alert_rule: "",
+  alert_rule: '',
   no_calls_to_lead: [],
 };
 
@@ -75,12 +65,11 @@ export interface PlanPerson {
 const same = (a: Plan, b: Plan) =>
   a.time === b.time &&
   a.language === b.language &&
-  (a.language_notes ?? "") === (b.language_notes ?? "") &&
+  (a.language_notes ?? '') === (b.language_notes ?? '') &&
   a.alert_rule === b.alert_rule &&
   [...a.days].sort().join() === [...b.days].sort().join() &&
-  a.topics.join("|") === b.topics.join("|") &&
-  [...(a.no_calls_to_lead ?? [])].sort().join() ===
-    [...(b.no_calls_to_lead ?? [])].sort().join();
+  a.topics.join('|') === b.topics.join('|') &&
+  [...(a.no_calls_to_lead ?? [])].sort().join() === [...(b.no_calls_to_lead ?? [])].sort().join();
 
 const isKnown = (k: string) => (TOPIC_KEYS as readonly string[]).includes(k);
 
@@ -105,17 +94,13 @@ export function PlanEditor({
   const f = useFormat();
   const base = plan ?? EMPTY;
   const [draft, setDraft] = useState<Plan>(base);
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const save = useSavePlan(memberId);
 
   if (!canEdit) {
-    return (
-      <Card>
-        {plan ? <PlanSummary plan={plan} /> : <Body muted>{t.plan.none}</Body>}
-      </Card>
-    );
+    return <Card>{plan ? <PlanSummary plan={plan} /> : <Body muted>{t.plan.none}</Body>}</Card>;
   }
 
   const dirty = !same(draft, base);
@@ -127,11 +112,10 @@ export function PlanEditor({
   const own = draft.topics.filter((k) => !isKnown(k));
   const other = isOtherLanguage(draft.language);
   const addQuestion = () => {
-    const q = question.trim().replace(/\s+/g, " ");
+    const q = question.trim().replace(/\s+/g, ' ');
     if (!q) return;
-    if (!draft.topics.includes(q))
-      change({ ...draft, topics: [...draft.topics, q] });
-    setQuestion("");
+    if (!draft.topics.includes(q)) change({ ...draft, topics: [...draft.topics, q] });
+    setQuestion('');
   };
   const toggle = (list: string[], key: string): string[] =>
     list.includes(key) ? list.filter((k) => k !== key) : [...list, key];
@@ -174,9 +158,7 @@ export function PlanEditor({
         style={{ maxWidth: 140 }}
         inputMode="numeric"
       />
-      {TIME_RE.test(draft.time) ? (
-        <Small>{t.plan.timeIs(f.time12(draft.time))}</Small>
-      ) : null}
+      {TIME_RE.test(draft.time) ? <Small>{t.plan.timeIs(f.time12(draft.time))}</Small> : null}
 
       <FieldLabel>{t.plan.language}</FieldLabel>
       <Row>
@@ -193,7 +175,7 @@ export function PlanEditor({
           single
           label={t.plan.languageOther}
           selected={other}
-          onPress={() => (other ? null : change({ ...draft, language: "" }))}
+          onPress={() => (other ? null : change({ ...draft, language: '' }))}
         />
       </Row>
       {other ? (
@@ -213,7 +195,7 @@ export function PlanEditor({
       <FieldLabel>{t.plan.languageNotes}</FieldLabel>
       <TextField
         accessibilityLabel={t.plan.languageNotes}
-        value={draft.language_notes ?? ""}
+        value={draft.language_notes ?? ''}
         onChangeText={(language_notes) => change({ ...draft, language_notes })}
         placeholder={t.plan.languageNotesPlaceholder}
         maxLength={300}
@@ -227,9 +209,7 @@ export function PlanEditor({
             key={k}
             label={f.topic(k)}
             selected={draft.topics.includes(k)}
-            onPress={() =>
-              change({ ...draft, topics: toggle(draft.topics, k) })
-            }
+            onPress={() => change({ ...draft, topics: toggle(draft.topics, k) })}
           />
         ))}
       </Row>
@@ -242,9 +222,7 @@ export function PlanEditor({
           <IconButton
             icon="close"
             label={t.plan.ownRemove(q)}
-            onPress={() =>
-              change({ ...draft, topics: draft.topics.filter((k) => k !== q) })
-            }
+            onPress={() => change({ ...draft, topics: draft.topics.filter((k) => k !== q) })}
           />
         </View>
       ))}
@@ -275,10 +253,7 @@ export function PlanEditor({
                   onPress={() =>
                     change({
                       ...draft,
-                      no_calls_to_lead: toggle(
-                        draft.no_calls_to_lead ?? [],
-                        p.user_id,
-                      ),
+                      no_calls_to_lead: toggle(draft.no_calls_to_lead ?? [], p.user_id),
                     })
                   }
                 />
@@ -326,18 +301,13 @@ export function PlanEditor({
 
 const styles = StyleSheet.create({
   question: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: space.sm,
     paddingLeft: space.md,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: color.border,
   },
-  questionText: {
-    flex: 1,
-    fontSize: font.body,
-    color: color.text,
-    paddingVertical: space.sm,
-  },
+  questionText: { flex: 1, fontSize: font.body, color: color.text, paddingVertical: space.sm },
 });

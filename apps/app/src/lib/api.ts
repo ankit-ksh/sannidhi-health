@@ -1,5 +1,5 @@
-import Constants from "expo-constants";
-import { Platform } from "react-native";
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 /**
  * Where the API lives, with zero configuration:
@@ -10,12 +10,12 @@ import { Platform } from "react-native";
  */
 function resolveBaseUrl(): string {
   const fromEnv = process.env.EXPO_PUBLIC_API_URL;
-  if (fromEnv) return fromEnv.replace(/\/$/, "");
-  if (Platform.OS === "web" && typeof window !== "undefined") {
+  if (fromEnv) return fromEnv.replace(/\/$/, '');
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
     const { protocol, hostname, port } = window.location;
-    return port === "8081" ? `${protocol}//${hostname}:8000` : "";
+    return port === '8081' ? `${protocol}//${hostname}:8000` : '';
   }
-  const host = Constants.expoConfig?.hostUri?.split(":")[0] ?? "localhost";
+  const host = Constants.expoConfig?.hostUri?.split(':')[0] ?? 'localhost';
   return `http://${host}:8000`;
 }
 
@@ -27,7 +27,7 @@ export function setDemoUser(id: string | null) {
 }
 
 /** The viewer's language; the API answers reasons, alerts and summaries in it. */
-let language = "en";
+let language = 'en';
 export function setApiLanguage(lang: string) {
   language = lang;
 }
@@ -43,10 +43,7 @@ export class ApiError extends Error {
 
 /** Who is asking and in which language: sent with every request. */
 export function authHeaders(): Record<string, string> {
-  return {
-    "Accept-Language": language,
-    ...(demoUser ? { "X-Demo-User": demoUser } : {}),
-  };
+  return { 'Accept-Language': language, ...(demoUser ? { 'X-Demo-User': demoUser } : {}) };
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -54,9 +51,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...init,
     headers: {
       // FormData sets its own multipart boundary.
-      ...(init.body instanceof FormData
-        ? {}
-        : { "Content-Type": "application/json" }),
+      ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       ...authHeaders(),
       ...(init.headers ?? {}),
     },
@@ -70,7 +65,7 @@ export async function apiError(res: Response): Promise<ApiError> {
   let message = `Request failed (${res.status})`;
   try {
     const body = await res.json();
-    if (typeof body?.detail === "string") message = body.detail;
+    if (typeof body?.detail === 'string') message = body.detail;
   } catch {
     /* keep default message */
   }
@@ -79,8 +74,8 @@ export async function apiError(res: Response): Promise<ApiError> {
 
 // ---------- types (mirror services/api/app/schemas.py) ----------
 
-export type Role = "care_lead" | "care_circle" | "member";
-export type StatusValue = "green" | "amber" | "red";
+export type Role = 'care_lead' | 'care_circle' | 'member';
+export type StatusValue = 'green' | 'amber' | 'red';
 
 export interface User {
   id: string;
@@ -149,7 +144,7 @@ export interface SummaryPoint {
 export interface RangeSummary {
   start: string | null;
   end: string;
-  bucket: "day" | "week" | "month";
+  bucket: 'day' | 'week' | 'month';
   points: SummaryPoint[];
   stats: {
     calls: number;
@@ -163,7 +158,7 @@ export interface RangeSummary {
     watch: number;
   };
   text: string | null;
-  source: "ai" | "template" | null;
+  source: 'ai' | 'template' | null;
   /** When the model wrote it; it is saved, so opening the period again reuses it. */
   made_at: string | null;
   /** A model is set up, so the summary can be written again. */
@@ -175,7 +170,7 @@ export interface ChatItem {
   id: number;
   member_id: string;
   member_name: string;
-  kind: "group" | "direct";
+  kind: 'group' | 'direct';
   other_id: string | null;
   other_name: string | null;
   last: { text: string; author: string; at: string } | null;
@@ -188,12 +183,7 @@ export interface ChatMessage {
   author: string;
   mine: boolean;
   text: string;
-  call: {
-    id: number;
-    at: string;
-    status: StatusValue | null;
-    summary: string | null;
-  } | null;
+  call: { id: number; at: string; status: StatusValue | null; summary: string | null } | null;
   at: string;
 }
 
@@ -210,7 +200,7 @@ export interface ChatPerson {
   role: Role;
 }
 
-export type AccessLevel = "alerts" | "updates" | "primary";
+export type AccessLevel = 'alerts' | 'updates' | 'primary';
 
 export interface CirclePerson {
   user_id: string;
@@ -227,7 +217,7 @@ export interface CallItem {
   duration_s: number;
   channel: string;
   /** outgoing: Sannidhi called the member · incoming: the member rang Sannidhi */
-  direction: "outgoing" | "incoming";
+  direction: 'outgoing' | 'incoming';
   status: StatusValue | null;
   summary: string | null;
   key_quote: string | null;
@@ -315,8 +305,8 @@ export interface DueRing {
 
 export interface TalkCall {
   id: number;
-  channel: "app" | "phone";
-  status: "ringing" | "accepted" | "declined" | "missed" | "ended" | "dialed";
+  channel: 'app' | 'phone';
+  status: 'ringing' | 'accepted' | 'declined' | 'missed' | 'ended' | 'dialed';
   caller_id: string;
   caller_name: string;
   callee_id: string;
@@ -335,36 +325,36 @@ export interface Contact {
   role: Role;
   about: string;
   relation: string;
-  reach_by: "app" | "phone";
+  reach_by: 'app' | 'phone';
   phone: string | null;
 }
 
 export interface CallLogItem {
-  kind: "person" | "sannidhi";
+  kind: 'person' | 'sannidhi';
   id: number;
   at: string;
-  direction: "outgoing" | "incoming";
+  direction: 'outgoing' | 'incoming';
   other_id: string | null;
   other_name: string;
   other_relation: string;
-  channel: "app" | "phone";
-  outcome: "answered" | "missed" | "declined" | "dialed" | "ringing";
+  channel: 'app' | 'phone';
+  outcome: 'answered' | 'missed' | 'declined' | 'dialed' | 'ringing';
   duration_s: number | null;
   check_in_status: StatusValue | null;
   summary: string | null;
 }
 
 export interface Reach {
-  reach_by: "app" | "phone";
+  reach_by: 'app' | 'phone';
   phone: string;
 }
 
 // ---------- admin: the AI setup (services/api/app/ai_setup.py) ----------
 
-export type AiProvider = "anthropic" | "openai" | "gemini" | "openrouter";
+export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'openrouter';
 /** Sannidhi's voice in calls (services/api/app/tts.py). */
-export type VoiceProvider = "openai" | "gemini" | "sarvam";
-export type AiKeyName = AiProvider | "sarvam" | "wispr";
+export type VoiceProvider = 'openai' | 'gemini' | 'sarvam';
+export type AiKeyName = AiProvider | 'sarvam' | 'wispr';
 
 export interface VoiceProviderInfo {
   name: VoiceProvider;
@@ -377,14 +367,14 @@ export interface VoiceProviderInfo {
 export interface AiKeyState {
   set: boolean;
   hint: string | null;
-  source: "admin" | "env" | null;
+  source: 'admin' | 'env' | null;
 }
 
 export interface AiSetup {
-  provider: AiProvider | "";
+  provider: AiProvider | '';
   model: string;
   summary_model: string;
-  voice_provider: VoiceProvider | "";
+  voice_provider: VoiceProvider | '';
   voice: string;
   voice_model: string;
   keys: Record<AiKeyName, AiKeyState>;
@@ -403,10 +393,10 @@ export interface AiSetup {
 }
 
 export interface AiSetupIn {
-  provider?: AiProvider | "";
+  provider?: AiProvider | '';
   model?: string;
   summary_model?: string;
-  voice_provider?: VoiceProvider | "";
+  voice_provider?: VoiceProvider | '';
   voice?: string;
   voice_model?: string;
   /** A new key replaces the saved one; '' removes it; left out keeps it. */
