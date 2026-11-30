@@ -17,6 +17,7 @@ export interface Mic {
 const LOOPBACK = /stereo mix|what u hear|wave out|loopback|monitor of/i;
 const GENERIC =
   /^(headset|headphones?|microphone( array)?|external microphone|mic(rophone)? input|line in)$/i;
+const HEADSET = /headset|headphone|earphone|earbud|\bbuds\b|airpods/i;
 const CHIP = /realtek|intel|amd|high definition audio|conexant|cirrus|synaptics|smart sound/i;
 
 /** Turn the system's name ("Headset (OnePlus Nord Buds 2r) (Bluetooth)") into a short
@@ -63,6 +64,14 @@ export function describeMic(raw: string): Pick<Mic, 'label' | 'detail' | 'kind'>
       kind: 'bluetooth',
     };
   }
+  // Wired or USB headphones: "Headphones (Realtek(R) Audio)", "Headset (Jabra Evolve 20)".
+  if (HEADSET.test(base)) {
+    return {
+      label: device ?? base,
+      detail: usb ? 'USB headset' : 'Headset',
+      kind: 'headset',
+    };
+  }
   if (GENERIC.test(base) && device) {
     return { label: device, detail: usb ? `USB · ${base}` : base, kind: usb ? 'usb' : 'mic' };
   }
@@ -71,9 +80,6 @@ export function describeMic(raw: string): Pick<Mic, 'label' | 'detail' | 'kind'>
     (chip && GENERIC.test(base))
   ) {
     return { label: 'Built-in microphone', detail: chip ?? base, kind: 'builtin' };
-  }
-  if (/headset|headphone/i.test(base)) {
-    return { label: device ?? base, detail: 'Headset', kind: 'headset' };
   }
   return {
     label: base || raw,
@@ -126,6 +132,60 @@ async function listDevices(kind: 'audioinput' | 'audiooutput'): Promise<Mic[]> {
       out.push({ id: d.deviceId, ...info });
     });
   return out;
+}
+
+const SEEN_KEY = 'sannidhi.headsetsSeen';
+const ROUTE_EVENT = 'sannidhi:audio-route';
+
+const isHeadset = (d: MediaDeviceInfo) =>
+  !!d.label &&
+  d.deviceId !== 'default' &&
+  d.deviceId !== 'communications' &&
+  !(d.kind === 'audioinput' && LOOPBACK.test(d.label)) &&
+  (HEADSET.test(d.label) || describeMic(d.label).kind === 'bluetooth');
+
+/**
+ * Headphones or a headset just connected: the call moves to them, the mic and the speaker
+ * both (the two halves of one headset share a groupId). Each headset switches once when it
+ * shows up, so picking the laptop speaker afterwards sticks until it is plugged in again.
+ * Unplugged, the saved choice is gone and the call falls back to the system default.
+ */
+export async function switchToHeadset() {
+  if (!micsSupported()) return;
+  const all = await navigator.mediaDevices.enumerateDevices();
+  if (!all.some((d) => d.label)) return; // names come once the mic is allowed
+  let seen: string[] = [];
+  try {
+    seen = JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]') as string[];
+  } catch {
+    /* start fresh */
+  }
+  const headsets = all.filter(isHeadset);
+  const fresh = headsets.find((d) => !seen.includes(d.groupId || d.deviceId));
+  const now = [...new Set(headsets.map((d) => d.groupId || d.deviceId))];
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify(now));
+  } catch {
+    /* private mode */
+  }
+  if (!fresh) return;
+  const group = (kind: MediaDeviceKind) =>
+    headsets.find(
+      (d) => d.kind === kind && (d.groupId || d.deviceId) === (fresh.groupId || fresh.deviceId),
+    ) ?? headsets.find((d) => d.kind === kind);
+  const mic = group('audioinput')?.deviceId;
+  const speaker = speakersSupported() ? group('audiooutput')?.deviceId : undefined;
+  if (mic) saveMic(mic);
+  if (speaker) saveSpeaker(speaker);
+  window.dispatchEvent(new CustomEvent(ROUTE_EVENT, { detail: { mic, speaker } }));
+}
+
+/** The call moved to a headset on its own: the pickers show it and the live call follows. */
+export function onHeadsetRoute(fn: (to: { mic?: string; speaker?: string }) => void) {
+  if (typeof window === 'undefined') return () => {};
+  const handler = (e: Event) => fn((e as CustomEvent<{ mic?: string; speaker?: string }>).detail);
+  window.addEventListener(ROUTE_EVENT, handler);
+  return () => window.removeEventListener(ROUTE_EVENT, handler);
 }
 
 /** Names are only shown once the browser has let the page use a microphone. */

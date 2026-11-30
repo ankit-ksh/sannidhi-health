@@ -24,3 +24,6 @@ export const openMic = async (_id: string): Promise<never> => {
   throw new Error('Not on phones');
 };
 export const meter = async (_id: string, _onLevel: (level: number) => void) => () => {};
+/** Phones move a call to wired or Bluetooth headphones themselves. */
+export const switchToHeadset = async () => {};
+export const onHeadsetRoute = (_fn: (to: { mic?: string; speaker?: string }) => void) => () => {};

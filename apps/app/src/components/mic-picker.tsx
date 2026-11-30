@@ -18,6 +18,7 @@ import {
   type Mic,
   micsHaveNames,
   micsSupported,
+  onHeadsetRoute,
   onMicsChange,
   listSpeakers,
   savedMic,
@@ -25,6 +26,7 @@ import {
   savedSpeaker,
   saveSpeaker,
   speakersSupported,
+  switchToHeadset,
   testSpeaker,
 } from '@/lib/voice/mics';
 
@@ -61,6 +63,7 @@ export function MicPicker({
   const supported = Platform.OS === 'web' && micsSupported();
 
   const refresh = useCallback(async () => {
+    await switchToHeadset().catch(() => {});
     const [list, hasNames] = await Promise.all([listMics(), micsHaveNames()]);
     setMics(list);
     setNamed(hasNames);
@@ -71,6 +74,16 @@ export function MicPicker({
     void Promise.resolve().then(refresh);
     return onMicsChange(() => void refresh());
   }, [supported, refresh]);
+
+  // Headphones plugged in: the call moves to their mic.
+  useEffect(() => {
+    if (!supported) return;
+    return onHeadsetRoute(({ mic }) => {
+      if (!mic) return;
+      setValue(mic);
+      onChange?.(mic);
+    });
+  }, [supported, onChange]);
 
   // Nothing chosen yet, or the chosen mic was unplugged: the system default.
   const chosen = mics.some((m) => m.id === value) ? value : (mics[0]?.id ?? '');
@@ -193,6 +206,16 @@ export function SpeakerPicker({ onChange }: { onChange?: (id: string) => void })
     void Promise.resolve().then(refresh);
     return onMicsChange(() => void refresh());
   }, [supported, refresh]);
+
+  // Headphones plugged in: the call plays in them.
+  useEffect(() => {
+    if (!supported) return;
+    return onHeadsetRoute(({ speaker }) => {
+      if (!speaker) return;
+      setValue(speaker);
+      onChange?.(speaker);
+    });
+  }, [supported, onChange]);
 
   if (!supported || list.length < 1) return null;
   const chosen = list.some((s) => s.id === value) ? value : (list[0]?.id ?? '');
